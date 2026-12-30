@@ -1,0 +1,1252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>静态路由和默认路由，差在哪</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0e27'/%3E%3Ctext x='32' y='43' font-size='24' text-anchor='middle' fill='%234aa8ff'%3ES%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0a0e27; --panel:#141a3a; --line:#2a336a; --txt:#e8ecff; --dim:#9aa6d8;
+    --green:#3ddc84; --red:#ff5b6e; --blue:#4aa8ff; --gold:#ffd76a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{min-height:100%;background:#05071a;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;color:var(--txt);}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:100vh;padding:10px;}
+  .stage-wrap{width:100%;max-width:min(1280px, calc(100vw - 20px), calc((100vh - 104px) * 16 / 9));flex:0 0 auto;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.5);}
+  svg{display:block;width:100%;height:auto;flex:0 0 auto;aspect-ratio:1280/720;background:var(--bg);}
+  .controls{width:100%;max-width:min(1280px, calc(100vw - 20px), calc((100vh - 104px) * 16 / 9));flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);border:1px solid var(--line);border-top:none;border-radius:0 0 14px 14px;}
+  .btn{width:44px;height:44px;border-radius:50%;border:none;background:linear-gradient(145deg,#3a46a0,#232c66);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:0 0 auto;transition:transform .15s,filter .15s;}
+  .btn:hover{filter:brightness(1.2);}
+  .btn:active{transform:scale(.93);}
+  .progress-track{flex:1;position:relative;cursor:pointer;padding:12px 0;}
+  .progress-track::before{content:"";position:absolute;left:0;right:0;top:50%;height:10px;transform:translateY(-50%);background:#05071a;border:1px solid var(--line);border-radius:999px;}
+  .progress-fill{position:absolute;top:50%;height:10px;transform:translateY(-50%);left:0;width:0%;background:linear-gradient(90deg,#3a46a0,#7a86ff);border-radius:999px;}
+  .progress-thumb{position:absolute;top:50%;width:18px;height:18px;background:#fff;border-radius:50%;transform:translate(-50%,-50%);left:0%;box-shadow:0 0 10px rgba(122,134,255,.8);pointer-events:none;}
+  .time-label{font-variant-numeric:tabular-nums;font-size:13px;color:var(--dim);width:150px;text-align:right;flex:0 0 auto;}
+  .frame-label{font-variant-numeric:tabular-nums;font-size:12px;color:var(--dim);width:120px;text-align:center;flex:0 0 auto;}
+  @media (max-width:760px){
+    body{padding:6px;}
+    .stage-wrap,.controls{max-width:calc(100vw - 12px);border-radius:10px;}
+    .controls{gap:8px;padding:8px 10px;}
+    .btn{width:36px;height:36px;font-size:15px;}
+    .progress-track{padding:10px 0;}
+    .progress-track::before,.progress-fill{height:8px;}
+    .progress-thumb{width:14px;height:14px;}
+    .time-label{width:auto;font-size:11px;}
+    .frame-label{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<div class="stage-wrap">
+<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" aria-label="静态路由和默认路由的差别：一条管一小段，一条管全部">
+  <defs>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <text x="40" y="46" font-size="14" fill="#7a86ff" letter-spacing="1">静态路由 · 默认路由</text>
+
+  <!-- 四幕导航 -->
+  <g id="chips" opacity="0">
+    <rect id="chB0" x="40" y="62" width="110" height="26" rx="13" fill="#0b1024" stroke="#1a2144" stroke-width="1"/>
+    <text id="chT0" x="95" y="79" text-anchor="middle" font-size="11" fill="#3d456e">① 命令进表</text>
+    <rect id="chB1" x="158" y="62" width="110" height="26" rx="13" fill="#0b1024" stroke="#1a2144" stroke-width="1"/>
+    <text id="chT1" x="213" y="79" text-anchor="middle" font-size="11" fill="#3d456e">② 管多大一片</text>
+    <rect id="chB2" x="276" y="62" width="110" height="26" rx="13" fill="#0b1024" stroke="#1a2144" stroke-width="1"/>
+    <text id="chT2" x="331" y="79" text-anchor="middle" font-size="11" fill="#3d456e">③ 两条都中</text>
+    <rect id="chB3" x="394" y="62" width="110" height="26" rx="13" fill="#0b1024" stroke="#1a2144" stroke-width="1"/>
+    <text id="chT3" x="449" y="79" text-anchor="middle" font-size="11" fill="#3d456e">④ 只有默认</text>
+  </g>
+
+  <!-- 开场 -->
+  <g id="open" opacity="0">
+    <text x="640" y="276" text-anchor="middle" font-size="38" font-weight="800" fill="#ffffff" letter-spacing="2">静态路由和默认路由，差在哪？</text>
+    <text x="640" y="330" text-anchor="middle" font-size="19" fill="#9aa6d8" letter-spacing="1">同一条命令，一条管一小段，一条管全部</text>
+    <line x1="520" y1="370" x2="760" y2="370" stroke="#4aa8ff" stroke-width="2" opacity="0.5"/>
+    <circle id="oscan" cx="520" cy="370" r="3" fill="#4aa8ff" opacity="0"/>
+    <line x1="196" y1="430" x2="1104" y2="430" stroke="#232c66" stroke-width="1" stroke-dasharray="5 6"/>
+    <g id="o1" opacity="0"><rect id="orb1" x="190" y="426" width="8" height="8" rx="2" fill="#4aa8ff"/><text x="210" y="434" font-size="13.5" fill="#8fc4ff">一条命令，表里长一行</text><text x="210" y="456" font-size="11" fill="#5f6ba8">先看它怎么落进路由表</text></g>
+    <g id="o2" opacity="0"><rect id="orb2" x="586" y="426" width="8" height="8" rx="2" fill="#ffd76a"/><text x="606" y="434" font-size="13.5" fill="#ffd76a">默认路由 = 0.0.0.0/0</text><text x="606" y="456" font-size="11" fill="#5f6ba8">目的写全零，掩码也写零</text></g>
+    <g id="o3" opacity="0"><rect id="orb3" x="982" y="426" width="8" height="8" rx="2" fill="#3ddc84"/><text x="1002" y="434" font-size="13.5" fill="#3ddc84">三场转发，看谁被选中</text><text x="1002" y="456" font-size="11" fill="#5f6ba8">都命中时，掩码长的先走</text></g>
+  </g>
+
+  <!-- 命令行 -->
+  <g id="con" opacity="0">
+    <rect x="60" y="170" width="760" height="230" rx="10" fill="#080c22" stroke="#2a336a" stroke-width="1.5"/>
+    <rect x="60" y="170" width="760" height="30" rx="10" fill="#0f1430"/>
+    <rect x="60" y="190" width="760" height="10" fill="#0f1430"/>
+    <circle cx="78" cy="185" r="4" fill="#ff5b6e" opacity="0.8"/>
+    <circle cx="94" cy="185" r="4" fill="#ffd76a" opacity="0.8"/>
+    <circle cx="110" cy="185" r="4" fill="#3ddc84" opacity="0.8"/>
+    <text x="130" y="189" font-size="10.5" fill="#5f6ba8">R1 · 配置视图</text>
+
+    <text id="waitMsg" x="80" y="240" font-size="12" fill="#4a5480" opacity="0">还没写命令 —— 表里只有直连那一行</text>
+    <text id="c0" x="80" y="226" font-size="12.5" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#7a86ff"></text>
+    <text id="c1" x="80" y="266" font-size="12.5" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#e8ecff"></text>
+    <text id="c2" x="80" y="306" font-size="12.5" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#e8ecff"></text>
+    <text id="c3" x="80" y="346" font-size="12.5" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#e8ecff"></text>
+    <rect id="c4hi" x="234" y="366" width="80" height="26" rx="5" fill="#ffd76a" fill-opacity="0.13" stroke="#ffd76a" stroke-width="1" opacity="0"/>
+    <text id="c4" x="80" y="386" font-size="12.5" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#ffd76a"></text>
+    <text id="cnote" x="80" y="380" font-size="11" fill="#5f6ba8" opacity="0">同一个模板：ip route-static 目的 掩码 下一跳</text>
+    <rect id="fldHi" x="234" y="252" width="84" height="20" rx="4" fill="#4aa8ff" fill-opacity="0.16" stroke="#4aa8ff" stroke-width="1" opacity="0"/>
+    <rect id="w1" x="213" y="367" width="26" height="18" rx="3" fill="#ffd76a" fill-opacity="0.18" stroke="#ffd76a" stroke-width="1" opacity="0"/>
+    <rect id="w2" x="239" y="367" width="26" height="18" rx="3" fill="#ffd76a" fill-opacity="0.18" stroke="#ffd76a" stroke-width="1" opacity="0"/>
+    <rect id="w3" x="264" y="367" width="37" height="18" rx="3" fill="#ffd76a" fill-opacity="0.18" stroke="#ffd76a" stroke-width="1" opacity="0"/>
+  </g>
+
+  <!-- 拓扑（仅建表段） -->
+  <g id="topo" opacity="0">
+    <g id="tpNet0" opacity="0">
+      <rect x="60" y="470" width="150" height="50" rx="8" fill="#0d1330" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="135" y="490" text-anchor="middle" font-size="12" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#9aa6d8">10.0.0.0/24</text>
+      <text x="135" y="508" text-anchor="middle" font-size="9.5" fill="#4a5480">直连 G0/0</text>
+    </g>
+    <line id="tpL0" x1="210" y1="495" x2="280" y2="495" stroke="#4aa8ff" stroke-width="2.4"/>
+    <line id="tpU0" x1="325" y1="470" x2="325" y2="436" stroke="#4aa8ff" stroke-width="2" opacity="0.6"/>
+    <line id="tpU1" x1="325" y1="436" x2="400" y2="436" stroke="#4aa8ff" stroke-width="2" opacity="0.6"/>
+    <text id="tpG02" x="352" y="430" font-size="9.5" fill="#7a86ff" opacity="0">G0/2</text>
+    <g id="tpOut" opacity="0">
+      <rect id="tpOutR" x="400" y="416" width="170" height="40" rx="8" fill="#0d1330" stroke="#2a336a" stroke-width="1.2"/>
+      <text id="tpOutT" x="420" y="442" font-size="11.5" fill="#9aa6d8">外网 · 202.100.0.1</text>
+    </g>
+    <rect x="280" y="470" width="90" height="50" rx="8" fill="#141a3a" stroke="#4aa8ff" stroke-width="2"/>
+    <text x="325" y="500" text-anchor="middle" font-size="13" fill="#e8ecff">R1</text>
+    <line id="tpL1" x1="370" y1="495" x2="450" y2="495" stroke="#4aa8ff" stroke-width="2.4"/>
+    <text x="376" y="486" font-size="9.5" fill="#7a86ff">G0/1</text>
+    <text x="444" y="486" text-anchor="end" font-size="9.5" fill="#7a86ff">G0/0</text>
+    <rect x="450" y="470" width="90" height="50" rx="8" fill="#141a3a" stroke="#4aa8ff" stroke-width="2"/>
+    <text x="495" y="500" text-anchor="middle" font-size="13" fill="#e8ecff">R2</text>
+    <text x="495" y="534" text-anchor="middle" font-size="9.5" fill="#4a5480">192.168.12.2</text>
+    <line id="tpL2" x1="540" y1="495" x2="600" y2="432" stroke="#4aa8ff" stroke-width="2" opacity="0.7"/>
+    <line id="tpL3" x1="540" y1="495" x2="600" y2="494" stroke="#4aa8ff" stroke-width="2" opacity="0.7"/>
+    <line id="tpL4" x1="540" y1="495" x2="600" y2="556" stroke="#4aa8ff" stroke-width="2" opacity="0.7"/>
+    <g id="tpN1" opacity="0">
+      <rect id="tpN1r" x="600" y="412" width="238" height="40" rx="8" fill="#0d1330" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="620" y="437" font-size="12" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#c6cdf2">192.168.1.0/24</text>
+      <text x="822" y="437" text-anchor="end" font-size="9.5" fill="#4a5480">G0/1</text>
+    </g>
+    <g id="tpN2" opacity="0">
+      <rect id="tpN2r" x="600" y="474" width="238" height="40" rx="8" fill="#0d1330" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="620" y="499" font-size="12" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#c6cdf2">192.168.2.0/24</text>
+      <text x="822" y="499" text-anchor="end" font-size="9.5" fill="#4a5480">G0/2</text>
+    </g>
+    <g id="tpN3" opacity="0">
+      <rect id="tpN3r" x="600" y="536" width="238" height="40" rx="8" fill="#0d1330" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="620" y="561" font-size="12" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#c6cdf2">192.168.3.0/24</text>
+      <text x="822" y="561" text-anchor="end" font-size="9.5" fill="#4a5480">G0/3</text>
+    </g>
+    <text id="tpNote" x="905" y="470" font-size="11" fill="#5f6ba8" opacity="0">R1 只知道直连这一段</text>
+    <text id="tpNote2" x="905" y="492" font-size="11" fill="#5f6ba8" opacity="0">后面三段要走 R2，它不知道</text>
+  </g>
+
+  <!-- 路由表（仅建表段） -->
+  <g id="tpanel" opacity="0">
+    <rect id="tbodyRect" x="860" y="96" width="380" height="240" rx="10" fill="#080c22" stroke="#2a336a" stroke-width="1.5"/>
+    <rect x="860" y="96" width="380" height="52" rx="10" fill="#0f1430"/>
+    <rect x="860" y="136" width="380" height="12" fill="#0f1430"/>
+    <rect id="hhb1" x="898" y="115" width="66" height="17" rx="4" fill="#ffd76a" fill-opacity="0.15" opacity="0"/>
+    <rect id="hhb2" x="1018" y="115" width="40" height="17" rx="4" fill="#ffd76a" fill-opacity="0.15" opacity="0"/>
+    <rect id="hhb3" x="1104" y="115" width="104" height="17" rx="4" fill="#ffd76a" fill-opacity="0.15" opacity="0"/>
+    <text id="hh1" x="905" y="128" font-size="11.5" fill="#7a86ff">R1 路由表</text>
+    <text id="hh2" x="1038" y="128" text-anchor="middle" font-size="10.5" fill="#5f6ba8">掩码</text>
+    <text id="hh3" x="1156" y="128" text-anchor="middle" font-size="10.5" fill="#5f6ba8">下一跳 / 接口</text>
+    <line x1="860" y1="148" x2="1240" y2="148" stroke="#2a336a" stroke-width="1.2"/>
+    <text id="judge" x="1050" y="548" text-anchor="middle" font-size="12" fill="#9aa6d8"></text>
+  </g>
+  <g id="rows" opacity="0"></g>
+  <g id="flow" opacity="1">
+    <circle id="fl0" r="3.6" fill="#ffd76a" opacity="0"/><circle id="fl1" r="3.6" fill="#ffd76a" opacity="0"/>
+    <circle id="fl2" r="3.6" fill="#ffd76a" opacity="0"/><circle id="fl3" r="3.6" fill="#ffd76a" opacity="0"/>
+    <circle id="fl4" r="3.6" fill="#ffd76a" opacity="0"/>
+  </g>
+
+  <!-- ============ 地址轴 ============ -->
+  <g id="ruler" opacity="0">
+    <rect id="scan" x="100" y="330" width="70" height="18" fill="#ffd76a" opacity="0"/>
+    
+    <text id="rTitle" x="640" y="168" text-anchor="middle" font-size="19" fill="#8fc4ff" opacity="0">全部 IPv4 地址，摊成一条轴</text>
+    <text id="rNote1" x="640" y="404" text-anchor="middle" font-size="14" fill="#8fa2e0" opacity="0">最左是 0.0.0.0，最右是 255.255.255.255</text>
+    <text id="rNote2" x="640" y="434" text-anchor="middle" font-size="13" fill="#5f6ba8" opacity="0">中间这一整条，就是全部可用的 IPv4 地址</text>
+    <text id="rNote3" x="640" y="470" text-anchor="middle" font-size="13" fill="#5f6ba8" opacity="0">把目的地址落上去，看它盖住哪一段</text>
+    <line id="ax" x1="100" y1="324" x2="100" y2="324" stroke="#9aa6e0" stroke-width="4"/>
+    <text x="100" y="366" text-anchor="middle" font-size="11" fill="#5f6ba8">0.0.0.0</text>
+    <text x="1180" y="366" text-anchor="end" font-size="11" fill="#5f6ba8">255.255.255.255</text>
+
+    <rect id="defBar" x="100" y="302" width="0" height="14" rx="3" fill="#ffd76a" fill-opacity="0.30" stroke="#ffd76a" stroke-width="1.2" opacity="0"/>
+    <rect id="defSweep" x="100" y="302" width="150" height="14" rx="3" fill="#ffffff" fill-opacity="0.16" opacity="0"/>
+    <g id="segs"></g>
+
+    <text id="defLab" x="112" y="342" font-size="10.5" fill="#fff2c0" opacity="0">0.0.0.0/0 · 0 位要匹配，整条轴都算</text>
+    <rect id="warp" x="500" y="302" width="0" height="14" rx="3" fill="#ffd76a" fill-opacity="0.40" opacity="0"/>
+    <circle id="preCur" cx="380" cy="324" r="4" fill="#ffffff" opacity="0"/>
+    <circle id="st0" r="2.6" fill="#ffd76a" opacity="0"/><circle id="st1" r="2.6" fill="#ffd76a" opacity="0"/><circle id="st2" r="2.6" fill="#ffd76a" opacity="0"/>
+
+    <g id="cur" opacity="0">
+      <line id="curLine" x1="100" y1="262" x2="100" y2="262" stroke="#ffffff" stroke-width="1" stroke-dasharray="4 4" opacity="0.5"/>
+      <polygon id="curTri" points="94,256 106,256 100,266" fill="#ffffff"/>
+      <circle id="curDot" cx="100" cy="324" r="5" fill="#ffffff"/>
+      <text id="curLab" x="100" y="246" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">192.168.3.7</text>
+    </g>
+
+    <g id="cardA" opacity="0">
+      <rect id="cardAr" x="100" y="396" width="520" height="48" rx="9" fill="#0b1024" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="122" y="426" font-size="12" fill="#5f6ba8">明细</text>
+      <text id="cardAnet" x="172" y="426" font-size="14" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#8fc4ff">192.168.3.0/24</text>
+      <text id="cardAtip" x="598" y="426" text-anchor="end" font-size="11.5" fill="#8fc4ff">盖住轴上的一小段</text>
+    </g>
+    <g id="cardB" opacity="0">
+      <rect id="cardBr" x="100" y="452" width="520" height="48" rx="9" fill="#0b1024" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="122" y="482" font-size="12" fill="#5f6ba8">默认</text>
+      <text x="172" y="482" font-size="14" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#ffd76a">0.0.0.0/0</text>
+      <text id="cardBtip" x="598" y="482" text-anchor="end" font-size="11.5" fill="#ffd76a">盖住整条轴</text>
+    </g>
+
+    <g id="cmp" opacity="0">
+      <text x="900" y="400" font-size="10.5" fill="#5f6ba8">它管多大一片</text>
+      <rect id="cmpB" x="900" y="410" width="0" height="10" rx="2" fill="#ffd76a" fill-opacity="0.12" stroke="#ffd76a" stroke-width="1"/>
+      <text id="cmpBt" x="1060" y="419" font-size="9.5" fill="#ffd76a">/0 整条轴</text>
+      <rect id="cmpBs" x="900" y="410" width="24" height="10" rx="2" fill="#ffffff" fill-opacity="0.22" opacity="0"/>
+      <rect id="cmpA" x="900" y="428" width="0" height="10" rx="2" fill="#4aa8ff" fill-opacity="0.22" stroke="#4aa8ff" stroke-width="1"/>
+      <text id="cmpAt" x="952" y="437" font-size="9.5" fill="#8fc4ff">/24</text>
+    </g>
+    <g id="exits" opacity="0">
+      <text x="870" y="196" font-size="10" fill="#5f6ba8">R1 从哪个口出去</text>
+      <rect id="exR1" x="860" y="210" width="64" height="40" rx="8" fill="#141a3a" stroke="#4aa8ff" stroke-width="1.6"/>
+      <text x="892" y="236" text-anchor="middle" font-size="12" fill="#e8ecff">R1</text>
+      <line id="exL0" x1="924" y1="230" x2="990" y2="196" stroke="#4aa8ff" stroke-width="1.6" opacity="0.55"/>
+      <line id="exL1" x1="924" y1="230" x2="990" y2="232" stroke="#4aa8ff" stroke-width="1.6" opacity="0.55"/>
+      <line id="exL2" x1="924" y1="230" x2="990" y2="268" stroke="#4aa8ff" stroke-width="1.6" opacity="0.55"/>
+      <rect id="exB0" x="990" y="182" width="250" height="28" rx="6" fill="#0d1330" stroke="#2a336a" stroke-width="1.2"/>
+      <text id="exT0" x="1004" y="201" font-size="10.5" fill="#9aa6d8">G0/0 · 10.0.0.0/24 直连</text>
+      <rect id="exB1" x="990" y="218" width="250" height="28" rx="6" fill="#0d1330" stroke="#2a336a" stroke-width="1.2"/>
+      <text id="exT1" x="1004" y="237" font-size="10.5" fill="#9aa6d8">G0/1 · 经 R2 到三个网段</text>
+      <rect id="exB2" x="990" y="254" width="250" height="28" rx="6" fill="#0d1330" stroke="#2a336a" stroke-width="1.2"/>
+      <text id="exT2" x="1004" y="273" font-size="10.5" fill="#9aa6d8">G0/2 · 202.100.0.1 外网</text>
+    </g>
+    <text id="why" x="690" y="426" font-size="17" font-weight="700" fill="#ffffff" opacity="0"></text>
+    <text id="why2" x="690" y="458" font-size="12.5" fill="#9aa6d8" opacity="0"></text>
+
+    <g id="vd" opacity="0">
+      <rect x="100" y="514" width="1080" height="56" rx="10" fill="#0b1024" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="124" y="548" font-size="12" fill="#5f6ba8">转发结论</text>
+      <text id="vd2" x="1156" y="549" text-anchor="end" font-size="15" font-weight="700" fill="#3ddc84"></text>
+    </g>
+    <text id="ft" x="640" y="590" text-anchor="middle" font-size="15" fill="#9aa6d8" opacity="0"></text>
+    <g id="recap" opacity="0">
+      <g id="rc1" opacity="0">
+        <rect id="rcB1" x="100" y="400" width="640" height="42" rx="8" fill="#0b1024" stroke="#2a336a" stroke-width="1.2"/>
+        <text id="rcT1" x="124" y="426" font-size="12.5" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#9aa6d8">192.168.3.7</text>
+        <text x="278" y="426" font-size="12" fill="#4a5480">→</text>
+        <text x="304" y="426" font-size="12.5" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#4aa8ff">G0/1</text>
+        <text id="rcG1" x="716" y="426" text-anchor="end" font-size="12" fill="#7a86aa">明细接住</text>
+      </g>
+      <g id="rc2" opacity="0">
+        <rect id="rcB2" x="100" y="452" width="640" height="42" rx="8" fill="#0b1024" stroke="#2a336a" stroke-width="1.2"/>
+        <text id="rcT2" x="124" y="478" font-size="12.5" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#9aa6d8">192.168.4.7</text>
+        <text x="278" y="478" font-size="12" fill="#4a5480">→</text>
+        <text x="304" y="478" font-size="12.5" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#4aa8ff">G0/2</text>
+        <text id="rcG2" x="716" y="478" text-anchor="end" font-size="12" fill="#7a86aa">默认接住</text>
+      </g>
+      <g id="rc3" opacity="0">
+        <rect id="rcB3" x="100" y="504" width="640" height="42" rx="8" fill="#0b1024" stroke="#2a336a" stroke-width="1.2"/>
+        <text id="rcT3" x="124" y="530" font-size="12.5" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#9aa6d8">8.8.8.8</text>
+        <text x="278" y="530" font-size="12" fill="#4a5480">→</text>
+        <text x="304" y="530" font-size="12.5" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#4aa8ff">G0/2</text>
+        <text id="rcG3" x="716" y="530" text-anchor="end" font-size="12" fill="#7a86aa">默认接住</text>
+      </g>
+      <text id="rcC1" x="768" y="424" font-size="16" font-weight="700" fill="#3ddc84" opacity="0">明细接住，走明细</text>
+      <text id="rcC1s" x="768" y="448" font-size="11.5" fill="#7f8fbf" opacity="0">只管自己那一小段</text>
+      <text id="rcC2" x="768" y="496" font-size="16" font-weight="700" fill="#ffd76a" opacity="0">默认接住，走默认</text>
+      <text id="rcC2s" x="768" y="520" font-size="11.5" fill="#7f8fbf" opacity="0">够不着的全兜住</text>
+      <text id="rcC3" x="768" y="566" font-size="12.5" fill="#9aa6d8" opacity="0">不会两条都接不住</text>
+    </g>
+
+  </g>
+
+  <!-- 总结对照表 -->
+  <g id="sum" opacity="0">
+    <text x="640" y="120" text-anchor="middle" font-size="20" font-weight="700" fill="#ffffff">四步走完，收成一张表</text>
+    <rect x="280" y="146" width="720" height="366" rx="10" fill="#0a1024" stroke="#2a336a" stroke-width="1.2"/>
+    <rect x="281.5" y="147.5" width="717" height="54" rx="8" fill="#121838"/>
+    <text x="400" y="182" text-anchor="middle" font-size="12" fill="#5f6ba8">比较项</text>
+    <text x="620" y="182" text-anchor="middle" font-size="13" font-weight="700" fill="#4aa8ff">静态路由</text>
+    <text x="880" y="182" text-anchor="middle" font-size="13" font-weight="700" fill="#ffd76a">默认路由</text>
+    <line x1="280" y1="202" x2="1000" y2="202" stroke="#2a336a" stroke-width="1"/>
+    <line x1="280" y1="264" x2="1000" y2="264" stroke="#1a2148" stroke-width="1"/>
+    <line x1="280" y1="326" x2="1000" y2="326" stroke="#1a2148" stroke-width="1"/>
+    <line x1="280" y1="388" x2="1000" y2="388" stroke="#1a2148" stroke-width="1"/>
+    <line x1="280" y1="450" x2="1000" y2="450" stroke="#1a2148" stroke-width="1"/>
+    <g id="s0" opacity="0">
+      <rect x="281.5" y="203" width="717" height="60" fill="#0d1330"/>
+      <text x="400" y="240" text-anchor="middle" font-size="12" fill="#9aa6d8">目的写法</text>
+      <text x="620" y="240" text-anchor="middle" font-size="12.5" fill="#8fc4ff">一个具体网段 /24</text>
+      <text x="880" y="240" text-anchor="middle" font-size="12.5" fill="#ffd76a">0.0.0.0/0</text>
+      <line x1="280" y1="264" x2="1000" y2="264" stroke="#1e2650" stroke-width="1"/>
+    </g>
+    <g id="s1" opacity="0">
+      <text x="400" y="302" text-anchor="middle" font-size="12" fill="#9aa6d8">掩码</text>
+      <text x="620" y="302" text-anchor="middle" font-size="12.5" fill="#8fc4ff">24 位</text>
+      <text x="880" y="302" text-anchor="middle" font-size="12.5" fill="#ffd76a">0 位</text>
+      <line x1="280" y1="326" x2="1000" y2="326" stroke="#1e2650" stroke-width="1"/>
+    </g>
+    <g id="s2" opacity="0">
+      <rect x="281.5" y="327" width="717" height="60" fill="#0d1330"/>
+      <text x="400" y="364" text-anchor="middle" font-size="12" fill="#9aa6d8">覆盖范围</text>
+      <text x="620" y="364" text-anchor="middle" font-size="12.5" fill="#8fc4ff">轴上一小段</text>
+      <text x="880" y="364" text-anchor="middle" font-size="12.5" fill="#ffd76a">整条轴</text>
+      <line x1="280" y1="388" x2="1000" y2="388" stroke="#1e2650" stroke-width="1"/>
+    </g>
+    <g id="s3" opacity="0">
+      <text x="400" y="426" text-anchor="middle" font-size="12" fill="#9aa6d8">谁先赢</text>
+      <text x="620" y="426" text-anchor="middle" font-size="12.5" fill="#3ddc84">范围小的先</text>
+      <text x="880" y="426" text-anchor="middle" font-size="12.5" fill="#ffd76a">永远排最后</text>
+      <line x1="280" y1="450" x2="1000" y2="450" stroke="#1e2650" stroke-width="1"/>
+    </g>
+    <g id="s4" opacity="0">
+      <rect x="281.5" y="451" width="717" height="60" fill="#0d1330"/>
+      <text x="400" y="488" text-anchor="middle" font-size="12" fill="#9aa6d8">本质</text>
+      <text x="620" y="488" text-anchor="middle" font-size="12.5" fill="#8fc4ff">手工写进表</text>
+      <text x="880" y="488" text-anchor="middle" font-size="12.5" fill="#3ddc84">目的全零的静态路由</text>
+      <line x1="280" y1="512" x2="1000" y2="512" stroke="#1e2650" stroke-width="1"/>
+    </g>
+    <rect id="rowSweep" x="281.5" y="202" width="717" height="60" fill="#ffd76a" opacity="0"/>
+    <rect id="hp0" x="281.5" y="202" width="717" height="60" fill="#4aa8ff" opacity="0"/>
+    <rect id="hp1" x="281.5" y="264" width="717" height="60" fill="#4aa8ff" opacity="0"/>
+    <rect id="hp2" x="281.5" y="326" width="717" height="60" fill="#4aa8ff" opacity="0"/>
+    <rect id="hp3" x="281.5" y="388" width="717" height="60" fill="#4aa8ff" opacity="0"/>
+    <rect id="hp4" x="281.5" y="450" width="717" height="60" fill="#4aa8ff" opacity="0"/>
+    <text id="sline" x="640" y="556" text-anchor="middle" font-size="14" fill="#9aa6d8" opacity="0">一条管准，一条管全：内网写明细，出口写默认</text>
+  </g>
+
+  <!-- 随堂测验 -->
+  <g id="quiz" opacity="0">
+    <text x="640" y="150" text-anchor="middle" font-size="21" font-weight="700" fill="#ffffff">随堂小测验</text>
+    <rect id="qbar" x="380" y="252" width="0" height="3" rx="1.5" fill="#4aa8ff" opacity="0.75"/>
+    <g id="q1g" opacity="0">
+      <text x="640" y="233" text-anchor="middle" font-size="19" fill="#e8ecff">第一题：默认路由的掩码为什么是 0？</text>
+      <g id="q1a" opacity="0"><rect x="380" y="278" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+        <circle cx="414" cy="301" r="14" fill="#232c66"/><text x="414" y="306" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">A</text>
+        <text x="450" y="306" font-size="15" fill="#e8ecff">0 表示不限定任何一位，整条轴都盖</text></g>
+      <g id="q1b" opacity="0"><rect x="380" y="348" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+        <circle cx="414" cy="371" r="14" fill="#232c66"/><text x="414" y="376" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">B</text>
+        <text x="450" y="376" font-size="15" fill="#e8ecff">0 只是占位，没有实际含义</text></g>
+      <g id="q1c" opacity="0"><rect x="380" y="418" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+        <circle cx="414" cy="441" r="14" fill="#232c66"/><text x="414" y="446" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">C</text>
+        <text x="450" y="446" font-size="15" fill="#e8ecff">和明细一样，也要求 24 位</text></g>
+      <text id="q1x" x="640" y="505" text-anchor="middle" font-size="14" fill="#3ddc84" opacity="0">正确：A —— 不限定任何一位，所以整条轴都归它</text>
+    </g>
+
+    <g id="q2g" opacity="0">
+      <text x="640" y="233" text-anchor="middle" font-size="19" fill="#e8ecff">第二题：明细和默认都能匹配，按哪条转发？</text>
+      <g id="q2a" opacity="0"><rect x="380" y="278" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+        <circle cx="414" cy="301" r="14" fill="#232c66"/><text x="414" y="306" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">A</text>
+        <text x="450" y="306" font-size="15" fill="#e8ecff">总是默认路由先</text></g>
+      <g id="q2b" opacity="0"><rect x="380" y="348" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+        <circle cx="414" cy="371" r="14" fill="#232c66"/><text x="414" y="376" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">B</text>
+        <text x="450" y="376" font-size="15" fill="#e8ecff">覆盖范围更小的那条明细</text></g>
+      <g id="q2c" opacity="0"><rect x="380" y="418" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+        <circle cx="414" cy="441" r="14" fill="#232c66"/><text x="414" y="446" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">C</text>
+        <text x="450" y="446" font-size="15" fill="#e8ecff">两条负载分担</text></g>
+      <text id="q2x" x="640" y="505" text-anchor="middle" font-size="14" fill="#3ddc84" opacity="0">正确：B —— 一小段比整条轴更具体，它赢</text>
+    </g>
+
+    <g id="q3g" opacity="0">
+      <text x="640" y="233" text-anchor="middle" font-size="19" fill="#e8ecff">第三题：默认路由和静态路由是什么关系？</text>
+      <g id="q3a" opacity="0"><rect x="380" y="278" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+        <circle cx="414" cy="301" r="14" fill="#232c66"/><text x="414" y="306" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">A</text>
+        <text x="450" y="306" font-size="15" fill="#e8ecff">两种完全不同的协议</text></g>
+      <g id="q3b" opacity="0"><rect x="380" y="348" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+        <circle cx="414" cy="371" r="14" fill="#232c66"/><text x="414" y="376" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">B</text>
+        <text x="450" y="376" font-size="15" fill="#e8ecff">就是目的写全零的静态路由</text></g>
+      <g id="q3c" opacity="0"><rect x="380" y="418" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+        <circle cx="414" cy="441" r="14" fill="#232c66"/><text x="414" y="446" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">C</text>
+        <text x="450" y="446" font-size="15" fill="#e8ecff">默认路由只能靠动态协议学</text></g>
+      <text id="q3x" x="640" y="505" text-anchor="middle" font-size="14" fill="#3ddc84" opacity="0">正确：B —— 一条命令，两种参数</text>
+    </g>
+  </g>
+
+  <!-- 片尾 -->
+  <g id="end" opacity="0">
+    <text id="e1" x="640" y="250" text-anchor="middle" font-size="27" font-weight="800" fill="#ffffff" opacity="0">明细管一段，默认管剩下</text>
+    <g id="endBits" opacity="0"></g>
+    <text id="e2" x="640" y="452" text-anchor="middle" font-size="16" fill="#9aa6d8" opacity="0">同一张表，同一条命令：ip route-static</text>
+    <text id="e3" x="640" y="520" text-anchor="middle" font-size="22" fill="#4aa8ff" letter-spacing="4" opacity="0">本节课到这里，感谢观看！</text>
+  </g>
+
+  <g>
+    <rect x="0" y="620" width="1280" height="54" fill="#05071a" opacity="0.82"/>
+    <text id="subtitle" x="640" y="654" text-anchor="middle" font-size="22" fill="#e8ecff"></text>
+  </g>
+</svg>
+</div>
+
+<div class="controls">
+  <button class="btn" id="playBtn" title="播放 / 暂停">▶</button>
+  <div class="progress-track" id="track">
+    <div class="progress-fill" id="fill"></div>
+    <div class="progress-thumb" id="thumb"></div>
+  </div>
+  <span class="frame-label" id="frameLabel">0 / 10800</span>
+  <span class="time-label" id="timeLabel">00:00 / 06:00</span>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var FPS = 30, TOTAL_FRAMES = 10800, START_FRAME = 0;
+  var playing=false, currentFrame=0, startTime=0, pausedElapsed=0, rafId=null;
+
+  var SUBS = [
+    [    0,    66, "这节课只讲一件事。"],
+    [   66,   184, "一条配置命令，怎么变成包走哪个口。"],
+    [  184,   302, "静态路由和默认路由，命令长得一样。"],
+    [  302,   414, "差别只在一处：它管多大一片地址。"],
+    [  414,   500, "第一步：命令怎么进表。"],
+    [  500,   600, "看 R1 现在手里有什么。"],
+    [  600,   720, "直连的 10.0.0.0/24，它有。"],
+    [  720,   860, "后面三段要走 R2，它不知道。"],
+    [  860,   980, "第一条：目的写网段，掩码 24。"],
+    [  980,  1120, "下一跳交给 R2，192.168.12.2。"],
+    [ 1120,  1240, "写进表里，就是一行。"],
+    [ 1240,  1380, "换个网段，模板不动。"],
+    [ 1380,  1520, "第三段，照样一行。"],
+    [ 1520,  1620, "最后一条，写法不同。"],
+    [ 1620,  1730, "目的全零，掩码也零。"],
+    [ 1730,  1830, "下一跳指外网出口。"],
+    [ 1830,  1900, "剩下的全交给它。"],
+    [ 1900,  1947, "第二步，管多大。"],
+    [ 1947,  2100, "左边 0.0.0.0，右边 255.255.255.255。"],
+    [ 2100,  2207, "所有可用的 IPv4 地址，都排在上面。"],
+    [ 2207,  2320, "一条 /24 的静态路由，就是轴上一小段。"],
+    [ 2320,  2407, "四小段各管一片，互不重叠。"],
+    [ 2407,  2470, "段和段之间是空的。"],
+    [ 2470,  2555, "现在把默认路由放上去。"],
+    [ 2555,  2660, "目的 0.0.0.0，掩码 0。"],
+    [ 2660,  2760, "掩码 0 位，一位都不要求匹配。"],
+    [ 2760,  2860, "所以它从最左，一直盖到最右。"],
+    [ 2860,  2922, "整条轴都算它的。"],
+    [ 2922,  3040, "任何地址它都能匹配，这就是兜底。"],
+    [ 3040,  3182, "第三步：这个地址，归哪条管。"],
+    [ 3182,  3280, "来一个包，目的 192.168.3.7。"],
+    [ 3280,  3438, "它落在 192.168.3.0/24 这一小段里。"],
+    [ 3438,  3533, "这一行命中，出口是 G0/1。"],
+    [ 3533,  3629, "同时，它也落在默认那一条上。"],
+    [ 3629,  3718, "默认也命中，两条都盖着它。"],
+    [ 3718,  3800, "两条都中，到底听谁的？"],
+    [ 3800,  3858, "规则：掩码长的赢。"],
+    [ 3858,  3960, "24 位比 0 位长，所以明细赢。"],
+    [ 3960,  4032, "所以从 G0/1 出去。"],
+    [ 4032,  4116, "默认被压暗，不是它错了。"],
+    [ 4116,  4200, "这叫最长匹配，越具体越优先。"],
+    [ 4200,  4326, "换一个地址：192.168.4.7。"],
+    [ 4326,  4420, "它不在任何一个 /24 段里。"],
+    [ 4420,  4499, "四条明细，一条都盖不到。"],
+    [ 4499,  4592, "轴上四小段，它一段都没碰上。"],
+    [ 4592,  4680, "它落在段与段之间的空当里。"],
+    [ 4680,  4800, "但默认那条还在，它盖住整条轴。"],
+    [ 4800,  4868, "于是这个包走默认。"],
+    [ 4868,  4929, "从 G0/2 出去。"],
+    [ 4929,  5011, "这就是默认路由的用处。"],
+    [ 5011,  5112, "写不出、写不完的地址，全交给它。"],
+    [ 5112,  5203, "注意，不是猜，是它也命中。"],
+    [ 5203,  5304, "出口一条默认，公网就都通了。"],
+    [ 5304,  5400, "不用给每个公网地址写一行。"],
+    [ 5400,  5520, "再看一个公网地址：8.8.8.8。"],
+    [ 5520,  5580, "它在轴的最左边。"],
+    [ 5580,  5671, "四条明细，一段都够不着。"],
+    [ 5671,  5720, "明细全落空。"],
+    [ 5720,  5783, "只有默认盖着它。"],
+    [ 5783,  5860, "所以从 G0/2 出去。"],
+    [ 5860,  5963, "这就是最典型的默认路由场景。"],
+    [ 5963,  6035, "上公网，全靠这一条。"],
+    [ 6035,  6074, "好，回头看一下。"],
+    [ 6074,  6189, "三场地址，其实只有两种结果。"],
+    [ 6189,  6294, "要么明细接住，要么默认接住。"],
+    [ 6294,  6361, "不会两条都接不住。"],
+    [ 6361,  6426, "这就是默认路由的意义。"],
+    [ 6426,  6548, "该写的网段写清楚，剩下的留给默认。"],
+    [ 6548,  6620, "一条管得准，一条管得全。"],
+    [ 6620,  6720, "四步走完，收成一张表。"],
+    [ 6720,  6776, "第一行，目的写法。"],
+    [ 6776,  6840, "静态路由写具体网段。"],
+    [ 6840,  6887, "第二行，掩码。"],
+    [ 6887,  6960, "明细 24 位，默认 0 位。"],
+    [ 6960,  7014, "第三行，覆盖范围。"],
+    [ 7014,  7080, "轴上一小段，和整条轴。"],
+    [ 7080,  7128, "第四行，谁先赢。"],
+    [ 7128,  7200, "掩码长的先，默认垫底。"],
+    [ 7200,  7242, "第五行，本质。"],
+    [ 7242,  7320, "它就是目的全零的静态路由。"],
+    [ 7320,  7424, "默认路由不是新命令，还是同一条。"],
+    [ 7424,  7505, "只是一行特殊的静态路由。"],
+    [ 7505,  7615, "该写的网段写清楚，剩下的留给默认。"],
+    [ 7615,  7700, "这几句，就是整节课的结论。"],
+    [ 7700,  7794, "记住管多大一片，就记住了全部。"],
+    [ 7794,  7857, "掩码位数决定管辖范围。"],
+    [ 7857,  7929, "这张表可以截图背下来。"],
+    [ 7929,  8000, "写表的时候就照这个来。"],
+    [ 8000,  8060, "第一题。"],
+    [ 8060,  8260, "默认路由的掩码，为什么是 0？"],
+    [ 8260,  8400, "因为 0 位表示一位都不要求。"],
+    [ 8400,  8510, "所以整条地址轴，都归它管。"],
+    [ 8510,  8600, "这也是它能兜底的原因。"],
+    [ 8600,  8660, "第二题。"],
+    [ 8660,  8860, "明细和默认都能匹配，按哪条转发？"],
+    [ 8860,  9000, "按掩码更长的那条明细。"],
+    [ 9000,  9110, "它更具体，更贴近这个地址。"],
+    [ 9110,  9200, "默认永远只当兜底。"],
+    [ 9200,  9260, "第三题。"],
+    [ 9260,  9460, "默认路由和静态路由，是什么关系？"],
+    [ 9460,  9600, "它是静态路由的一种。"],
+    [ 9600,  9710, "同一条命令，只是目的填全零。"],
+    [ 9710,  9800, "所以它不是另一种协议。"],
+    [ 9800,  9844, "三句话带走。"],
+    [ 9844,  9913, "第一句，明细管一段。"],
+    [ 9913,  9998, "它只负责自己那一片地址。"],
+    [ 9998, 10066, "第二句，默认管剩下。"],
+    [10066, 10162, "写不到的公网地址，全交给它。"],
+    [10162, 10244, "第三句，掩码长的先匹配。"],
+    [10244, 10347, "两条都中时，这是唯一的规矩。"],
+    [10347, 10435, "所以写表的时候，先写明细。"],
+    [10435, 10547, "最后再补一条 0.0.0.0/0。"],
+    [10547, 10629, "内网写清楚，出口留兜底。"],
+    [10629, 10718, "自己敲一遍，比看十遍有用。"],
+    [10718, 10800, "本节课到这里，感谢观看。"],
+  ];
+
+  function $(id){ return document.getElementById(id); }
+  function t(a,b,f){ return Math.min(1,Math.max(0,(f-a)/(b-a))); }
+  function ease(p){ return 0.5-0.5*Math.cos(Math.PI*p); }
+  function lerp(a,b,p){ return a+(b-a)*p; }
+  function appear(a,b,f){ return f<a?0:Math.min(1,(f-a)/20); }
+  function setOpacity(el,op){ if(el) el.setAttribute("opacity", Math.round(op*100)/100); }
+  var SVGNS="http://www.w3.org/2000/svg";
+  function mk(tag,attrs,parent){
+    var el=document.createElementNS(SVGNS,tag);
+    for(var k in attrs) el.setAttribute(k,attrs[k]);
+    if(parent) parent.appendChild(el);
+    return el;
+  }
+
+  /* ---------- 地址轴：四条明细段 ---------- */
+  var SEGS = [
+    {x:170, w:84, net:"10.0.0.0/24",    nh:"直连 G0/0"},
+    {x:400, w:84, net:"192.168.1.0/24", nh:"G0/1"},
+    {x:490, w:84, net:"192.168.2.0/24", nh:"G0/1"},
+    {x:580, w:84, net:"192.168.3.0/24", nh:"G0/1"}
+  ];
+  var SEG_T=[2010,2060,2110,2160];
+
+  var segR=[], segL=[];
+  (function buildSegs(){
+    var host=$("segs");
+    for(var i=0;i<SEGS.length;i++){
+      var s=SEGS[i];
+      segR.push(mk("rect",{x:s.x,y:302,width:s.w,height:14,rx:3,
+        fill:"#12283f",stroke:"#4aa8ff","stroke-width":"1.2"},host));
+      var lb=mk("text",{x:s.x+s.w/2,y:294,"text-anchor":"middle","font-size":"9","font-family":"ui-monospace,Menlo,Consolas,monospace",fill:"#8fc4ff"},host);
+      lb.textContent=s.net; segL.push(lb);
+    }
+  })();
+
+  /* ---------- 片尾迷你轴 ---------- */
+  var ebitEl=null;
+  (function buildEndBits(){
+    var host=$("endBits");
+    var X0=380, X1=900, Y=336;
+    mk("line",{x1:X0,y1:Y,x2:X1,y2:Y,stroke:"#4a5490","stroke-width":"1.5"},host);
+    mk("text",{x:X0,y:Y+26,"text-anchor":"middle","font-size":"10",fill:"#5f6ba8"},host).textContent="0.0.0.0";
+    mk("text",{x:X1,y:Y+26,"text-anchor":"middle","font-size":"10",fill:"#5f6ba8"},host).textContent="255.255.255.255";
+    for(var i=0;i<4;i++){
+      mk("rect",{x:440+i*105,y:Y-14,width:31,height:13,rx:2,fill:"#12283f",stroke:"#4aa8ff","stroke-width":"1"},host);
+    }
+    mk("rect",{x:X0,y:Y+38,width:X1-X0,height:15,rx:3,fill:"#ffd76a","fill-opacity":"0.14",stroke:"#ffd76a","stroke-width":"1"},host);
+    mk("text",{x:X0+9,y:Y+50,"font-size":"9.5",fill:"#ffd76a"},host).textContent="0.0.0.0/0 盖住整条";
+    ebitEl=mk("circle",{cx:X0,cy:Y,r:3,fill:"#ffffff",opacity:"0"},host);
+    mk("text",{x:640,y:Y-28,"text-anchor":"middle","font-size":"11.5",fill:"#8fc4ff"},host).textContent="四条明细：轴上的四小段";
+  })();
+
+  /* ---------- 建表段的路由表 ---------- */
+  var tb=[], tn=[], tm=[], th=[], ti=[], tmark=[];
+  var AP=[520, 980, 1340, 1460, 1640];
+  var TR=[{net:"10.0.0.0",nh:"直连",ifc:"G0/0"},{net:"192.168.1.0",nh:"192.168.12.2",ifc:"G0/1"},{net:"192.168.2.0",nh:"192.168.12.2",ifc:"G0/1"},{net:"192.168.3.0",nh:"192.168.12.2",ifc:"G0/1"},{net:"0.0.0.0",nh:"202.100.0.1",ifc:"G0/2"}];
+  var TY=[148,224,300,376,452];
+  (function buildTable(){
+    var host=$("rows");
+    for(var i=0;i<5;i++){
+      var y=TY[i];
+      tb.push(mk("rect",{x:866,y:y+4,width:364,height:62,rx:8,fill:"#0d1330",stroke:"#232c66","stroke-width":"1.2"},host));
+      var n1=mk("text",{x:905,y:y+38,"font-size":"12.5","font-family":"ui-monospace,Menlo,Consolas,monospace",fill:"#c6cdf2"},host);
+      n1.textContent=TR[i].net; tn.push(n1);
+      var m1=mk("text",{x:1038,y:y+38,"text-anchor":"middle","font-size":"12","font-family":"ui-monospace,Menlo,Consolas,monospace",fill:"#9aa6d8"},host);
+      m1.textContent="/"+(i===4?0:24); tm.push(m1);
+      var h1=mk("text",{x:1078,y:y+38,"font-size":"9.8","font-family":"ui-monospace,Menlo,Consolas,monospace",fill:"#9aa6d8"},host);
+      h1.textContent=TR[i].nh; th.push(h1);
+      var i1=mk("text",{x:1220,y:y+38,"text-anchor":"end","font-size":"10.5",fill:"#7a86ff"},host);
+      i1.textContent=TR[i].ifc; ti.push(i1);
+      var bd=mk("text",{x:1214,y:y+20,"text-anchor":"end","font-size":"9.5",fill:"#3ddc84"},host);
+      bd.textContent=""; tmark.push(bd);
+    }
+  })();
+
+  var STY={
+    normal:{stroke:"#232c66",fill:"#0d1330",txt:"#c6cdf2"},
+    dim:{stroke:"#1b2350",fill:"#0b0f28",txt:"#7a86aa"},
+    miss:{stroke:"#ff5b6e",fill:"#2a1220",txt:"#ff9aa6"},
+    hit:{stroke:"#3ddc84",fill:"#0a2a1c",txt:"#3ddc84"}
+  };
+  function setRowState(i,key,mark,mc,op){
+    var s=STY[key]||STY.normal;
+    tb[i].setAttribute("stroke",s.stroke); tb[i].setAttribute("fill",s.fill);
+    tn[i].setAttribute("fill",key==="normal"?"#c6cdf2":s.txt);
+    tm[i].setAttribute("fill",key==="normal"?"#9aa6d8":s.txt);
+    th[i].setAttribute("fill",key==="normal"?"#9aa6d8":s.txt);
+    ti[i].setAttribute("fill",key==="normal"?"#7a86ff":s.txt);
+    tmark[i].textContent=mark||""; tmark[i].setAttribute("fill",mc||"#3ddc84");
+    tb[i].setAttribute("opacity",op); tn[i].setAttribute("opacity",op);
+    tm[i].setAttribute("opacity",op); th[i].setAttribute("opacity",op); ti[i].setAttribute("opacity",op);
+  }
+
+  function drawConsole(f){
+    var on=(f>=500 && f<1900);
+    setOpacity($("con"), on ? t(500,560,f)*(1-t(1840,1890,f)) : 0);
+    if(!on) return;
+    var L0="[R1] ip route-static 192.168.1.0 24 192.168.12.2";
+    var L1="[R1] ip route-static 192.168.2.0 24 192.168.12.2";
+    var L2="[R1] ip route-static 192.168.3.0 24 192.168.12.2";
+    var L3="[R1] ip route-static 0.0.0.0 0 202.100.0.1";
+    $("c0").textContent = f>=860 ? L0 : "";
+    $("c1").textContent = f>=1240 ? L1 : "";
+    $("c2").textContent = f>=1380 ? L2 : "";
+    $("c3").textContent = f>=1560 ? L3 : "";
+    $("c4").textContent = "";
+    setOpacity($("c4hi"), 0);
+    setOpacity($("cnote"), appear(1810,1860,f));
+    setOpacity($("waitMsg"), t(600,660,f)*(1-t(810,850,f)));
+
+    var CP=[860,1240,1380,1560], CMDY=[226,266,306,346], ROWY=[255,331,407,483];
+    for(var qp=0;qp<4;qp++){
+      if(f>=CP[qp] && f<CP[qp]+40){
+        var pg=(f-CP[qp])/40;
+        $("fl"+qp).setAttribute("cx",(818+42*pg).toFixed(1));
+        $("fl"+qp).setAttribute("cy",(CMDY[qp]-4+(ROWY[qp]-CMDY[qp]+4)*ease(pg)).toFixed(1));
+        setOpacity($("fl"+qp), 0.95*Math.sin(Math.PI*Math.min(1,pg*1.05)));
+      } else setOpacity($("fl"+qp),0);
+    }
+
+    var fld=$("fldHi");
+    if(f>=920 && f<990){ fld.setAttribute("x","236"); fld.setAttribute("y","213"); fld.setAttribute("width","86"); fld.setAttribute("height","18"); setOpacity(fld,0.95); }
+    else if(f>=990 && f<1200){ fld.setAttribute("x","349"); fld.setAttribute("y","213"); fld.setAttribute("width","92"); fld.setAttribute("height","18"); setOpacity(fld,0.95); }
+    else if(f>=1580 && f<1770){ fld.setAttribute("x","236"); fld.setAttribute("y","333"); fld.setAttribute("width","55"); fld.setAttribute("height","18"); setOpacity(fld,0.95); }
+    else setOpacity(fld,0);
+
+    var wON=[0,0,0];
+    for(var wi=0;wi<3;wi++){
+      setOpacity($("w"+(wi+1)), wON[wi]*0.95);
+      $("w"+(wi+1)).setAttribute("fill-opacity", (wON[wi]?(0.10+0.13*Math.abs(Math.cos(f/15))):0).toFixed(2));
+      setOpacity($("hhb"+(wi+1)), wON[wi]*0.9);
+      $("hhb"+(wi+1)).setAttribute("fill-opacity", (wON[wi]?(0.08+0.11*Math.abs(Math.cos(f/15))):0).toFixed(2));
+      $("hh"+(wi+1)).setAttribute("fill", wON[wi]?"#ffd76a":(wi===0?"#7a86ff":"#5f6ba8"));
+    }
+  }
+
+  function drawTopo(f){
+    var on=(f>=540 && f<1900);
+    setOpacity($("topo"), on ? t(540,600,f)*(1-t(1830,1878,f)) : 0);
+    if(!on) return;
+    setOpacity($("tpNet0"), t(600,660,f));
+    setOpacity($("tpL0"), t(660,700,f));
+    setOpacity($("tpL1"), t(720,760,f));
+    setOpacity($("tpN1"), t(780,830,f));
+    setOpacity($("tpN2"), t(820,870,f));
+    setOpacity($("tpN3"), t(860,910,f));
+    setOpacity($("tpL2"), 0.7*t(780,830,f));
+    setOpacity($("tpL3"), 0.7*t(820,870,f));
+    setOpacity($("tpL4"), 0.7*t(860,910,f));
+    setOpacity($("tpNote"), t(610,670,f)*(1-t(880,940,f)));
+    setOpacity($("tpNote2"), t(740,800,f)*(1-t(900,960,f)));
+    var names=["tpN1","tpN2","tpN3"];
+    var segY=[412,474,536];
+    var hl=[0,0,0];
+    if(f>=920 && f<1200) hl[0]=1;
+    else if(f>=1200 && f<1360) hl[1]=1;
+    else if(f>=1360 && f<1540) hl[2]=1;
+    for(var i=0;i<3;i++){
+      var r=$(names[i]+"r");
+      r.setAttribute("stroke", hl[i]?"#ffd76a":"#2a336a");
+      r.setAttribute("stroke-width", hl[i]?(1.6+1.2*Math.abs(Math.cos(f/14))).toFixed(2):"1.2");
+      r.setAttribute("fill", hl[i]?"#131a36":"#0d1330");
+    }
+    // 默认路由段：R2 出口整体兜住
+    var dfl=(f>=1580 && f<1846);
+    setOpacity($("tpOut"), t(1560,1620,f));
+    var uo=t(1540,1590,f);
+    $("tpU0").setAttribute("opacity",(dfl?0.98:0.55*uo).toFixed(2));
+    $("tpU1").setAttribute("opacity",(dfl?0.98:0.55*uo).toFixed(2));
+    $("tpU0").setAttribute("stroke", dfl?"#ffd76a":"#4aa8ff");
+    $("tpU1").setAttribute("stroke", dfl?"#ffd76a":"#4aa8ff");
+    $("tpU0").setAttribute("stroke-width", dfl?"2.6":"2");
+    $("tpU1").setAttribute("stroke-width", dfl?"2.6":"2");
+    setOpacity($("tpG02"), uo);
+    $("tpOutR").setAttribute("stroke", dfl?"#ffd76a":"#2a336a");
+    $("tpOutR").setAttribute("fill", dfl?"#131a36":"#0d1330");
+    $("tpOutR").setAttribute("stroke-width", dfl?(1.2+0.9*Math.abs(Math.cos(f/14))).toFixed(2):"1.2");
+    $("tpOutT").setAttribute("fill", dfl?"#ffd76a":"#9aa6d8");
+    $("tpOut").setAttribute("opacity", dfl?1:t(1560,1620,f));
+    $("tpL1").setAttribute("stroke", dfl?"#2a336a":"#4aa8ff");
+    $("tpL2").setAttribute("stroke", dfl?"#2a336a":"#4aa8ff");
+    $("tpL3").setAttribute("stroke", dfl?"#2a336a":"#4aa8ff");
+    $("tpL4").setAttribute("stroke", dfl?"#2a336a":"#4aa8ff");
+    $("tpL1").setAttribute("opacity", dfl?"0.3":"1");
+  }
+
+
+  /* ---------- 三场收两行（回顾段 5860-6600） ---------- */
+  function drawRecap(f){
+    var R=$("recap");
+    if(f<5860 || f>=6600){ setOpacity(R,0); return; }
+    var items=[
+      {g:"rc1",b:"rcB1",t0:5940,t1:5992,hi:6180,col:"#3ddc84",bg:"#0b2a1c"},
+      {g:"rc2",b:"rcB2",t0:6040,t1:6092,hi:6240,col:"#ffd76a",bg:"#221d08"},
+      {g:"rc3",b:"rcB3",t0:6100,t1:6152,hi:6240,col:"#ffd76a",bg:"#221d08"}
+    ];
+    for(var i=0;i<3;i++){
+      var it=items[i], p=ease(t(it.t0,it.t1,f)), g=$(it.g), box=$(it.b);
+      g.setAttribute("transform","translate("+(26*(1-p)).toFixed(1)+",0)");
+      var on = (f>=it.hi);
+      var pulse = 0.92+0.30*Math.abs(Math.cos(f/16));
+      box.setAttribute("stroke", on?it.col:"#2a336a");
+      box.setAttribute("stroke-width", on?(1.5*pulse).toFixed(2):"1.2");
+      box.setAttribute("fill", on?it.bg:"#0b1024");
+      $("rcT"+(i+1)).setAttribute("fill", on?it.col:"#9aa6d8");
+      $("rcG"+(i+1)).setAttribute("fill", on?it.col:"#7a86aa");
+      setOpacity(g, ease(t(it.t0,it.t1,f)) * (1-ease(t(6520,6600,f))));
+    }
+    var c1=ease(t(6195,6252,f)), c2=ease(t(6270,6330,f)), c3=ease(t(6335,6395,f));
+    var out=1-ease(t(6520,6600,f));
+    setOpacity($("rcC1"), c1*out); setOpacity($("rcC1s"), c1*out);
+    setOpacity($("rcC2"), c2*out); setOpacity($("rcC2s"), c2*out);
+    setOpacity($("rcC3"), c3*out);
+    setOpacity(R, 1);
+    /* 旧判定层让位，把画面交给回顾 */
+    var k=1-ease(t(5865,5930,f));
+    if(k<1){
+      ["cardA","cardB","why","why2","vd","ft"].forEach(function(id){
+        var el=$(id); if(!el) return;
+        var o=parseFloat(el.getAttribute("opacity")||"1");
+        el.setAttribute("opacity", (o*k).toFixed(2));
+      });
+      var cu=$("cur"); if(cu){ var co=parseFloat(cu.getAttribute("opacity")||"1"); cu.setAttribute("opacity",(0.45*co).toFixed(2)); }
+    }
+  }
+
+  function drawTablePanel(f){
+    var on=f>=560 && f<1900;
+    setOpacity($("tpanel"), on ? t(560,620,f)*(1-t(1840,1890,f)) : 0);
+    setOpacity($("rows"), on ? t(580,620,f)*(1-t(1840,1890,f)) : 0);
+    if(!on) return;
+    for(var i=0;i<5;i++){
+      var p=t(AP[i],AP[i]+18,f);
+      if(p<=0){ setRowState(i,"normal","","",0); continue; }
+      var e=ease(p), dy=(1-e)*10;
+      tb[i].setAttribute("y",(TY[i]+4+dy).toFixed(1));
+      tn[i].setAttribute("y",(TY[i]+38+dy).toFixed(1));
+      tm[i].setAttribute("y",(TY[i]+38+dy).toFixed(1));
+      th[i].setAttribute("y",(TY[i]+38+dy).toFixed(1));
+      tmark[i].setAttribute("y",(TY[i]+20+dy).toFixed(1));
+      setRowState(i,"normal","","",p);
+    }
+    if(f>=520) setRowState(0,"normal","自动","#5f6ba8",1);
+    if(f>=1640) setRowState(4,"normal","✓ 兜底","#ffd76a",1);
+    var pmax=0;
+    for(var j=0;j<5;j++){
+      var ph=t(AP[j],AP[j]+18,f);
+      if(ph>0) pmax=Math.max(pmax, 214+76*j*ease(ph));
+    }
+    var bottom=Math.max(240, pmax+44);
+    $("tbodyRect").setAttribute("height",(bottom-96).toFixed(1));
+    $("judge").setAttribute("y",(bottom-16).toFixed(1));
+    $("judge").textContent = f<1640 ? "写入中…" : "五行就位：一条直连 + 三条明细 + 一条兜底";
+    $("judge").setAttribute("fill", f<1640 ? "#9aa6d8" : "#ffd76a");
+    var lastN=-1;
+    for(var z=0;z<5;z++){ if(AP[z]<=f) lastN=z; }
+    if(lastN>=0 && tb[lastN]) tb[lastN].setAttribute("stroke-width",(1.2+0.55*Math.abs(Math.cos(f/13))).toFixed(2));
+  }
+
+  /* ---------- 三场：一张轴，三个落点 ---------- */
+  var CASES=[
+    {dest:"192.168.3.7", cx:622, seg:3,   net:"192.168.3.0/24", nh:"G0/1"},
+    {dest:"192.168.4.7", cx:706, seg:-1,  net:"没有一段盖住它",  nh:"G0/2"},
+    {dest:"8.8.8.8",     cx:130, seg:-1,  net:"没有一段盖住它",  nh:"G0/2"}
+  ];
+  var T_CUR=[3040,4200,5400];
+
+  function caseOf(f){
+    if(f<4200) return 0;
+    if(f<5400) return 1;
+    return 2;
+  }
+
+  function segStyle(i,st){
+    var r=segR[i], l=segL[i];
+    if(st==="idle"){ r.setAttribute("fill","#182a45"); r.setAttribute("stroke","#5fb2ff"); r.setAttribute("stroke-width","1.5"); l.setAttribute("fill","#9ecbff"); }
+    else if(st==="hit"){ r.setAttribute("fill","#0a2a1c"); r.setAttribute("stroke","#3ddc84"); r.setAttribute("stroke-width","2.4"); l.setAttribute("fill","#3ddc84"); }
+    else if(st==="win"){ r.setAttribute("fill","#123c26"); r.setAttribute("stroke","#3ddc84"); r.setAttribute("stroke-width","2.8"); l.setAttribute("fill","#3ddc84"); }
+    else if(st==="miss"){ r.setAttribute("fill","#241a35"); r.setAttribute("stroke","#7a4d72"); r.setAttribute("stroke-width","1.2"); l.setAttribute("fill","#8b7bb0"); }
+  }
+
+  function drawRuler(f){
+    var on = f>=1900 && f<6620;
+    setOpacity($("ruler"), on ? t(1900,1940,f)*(1-t(6560,6620,f)) : 0);
+    if(!on) return;
+    setOpacity($("rTitle"), t(1900,1980,f)*(1-t(2260,2320,f)));
+    setOpacity($("rNote1"), t(2020,2080,f)*(1-t(2320,2360,f)));
+    setOpacity($("rNote2"), t(2120,2180,f)*(1-t(2320,2360,f)));
+    setOpacity($("rNote3"), t(2210,2270,f)*(1-t(2320,2360,f)));
+
+    /* 轴生长 */
+    var g=ease(t(1900,2060,f));
+    var axEnd=100+1080*g;
+    $("ax").setAttribute("x2",axEnd.toFixed(1));
+    $("ax").setAttribute("opacity",g>0?1:0);
+
+    /* 四段贴上；被默认条压过的段变暗，表达“被盖住” */
+    var coverEnd=100+1080*ease(t(2470,2640,f));
+    for(var i=0;i<4;i++){
+      var p=t(SEG_T[i],SEG_T[i]+36,f);
+      var cv=0;
+      if(f>=2470){
+        var sx=SEGS[i].x, sw=SEGS[i].w;
+        cv=Math.max(0,Math.min(1,(coverEnd-sx)/sw));
+      }
+      setOpacity(segR[i],p*(1-0.72*cv));
+      setOpacity(segL[i],p*(1-0.30*cv));
+      /* 第三幕起：默认条退到背景，四段浮出，让“落在哪一段”看得见 */
+      if(f>=3040) cv *= (1-ease(t(3040,3110,f)));
+      var opv=p*(1-0.72*cv);
+      if(p>0){
+        var dy=(1-ease(p))*8;
+        segR[i].setAttribute("y",(302+dy+3.5*cv).toFixed(1));
+        segR[i].setAttribute("height",(14-7*cv).toFixed(1));
+      }
+    }
+
+    if(f>=5900 && f<6560){ var sp=((f-5900)%120)/120; $("scan").setAttribute("opacity","0.20"); $("scan").setAttribute("x",(100+sp*(1080-70)).toFixed(1)); }
+    else $("scan").setAttribute("opacity","0");
+    /* 默认条：从左拉到右 */
+    var dg=ease(t(2470,2640,f));
+    var dw=1080*dg;
+    setOpacity($("defBar"), dg>0?1:0);
+    $("defBar").setAttribute("width",dw.toFixed(1));
+    setOpacity($("defLab"), dg>=1?1:0);
+
+    /* ---------- 游标 ---------- */
+    var ci=caseOf(f);
+    var C=CASES[ci];
+    var cx=622;
+    if(f>=4200) cx=lerp(622,706,ease(t(4200,4408,f)));
+    if(f>=5400) cx=lerp(706,165,ease(t(5400,5530,f)));
+
+    var curOn = f>=T_CUR[0];
+    setOpacity($("cur"), curOn?1:0);
+    if(curOn){
+      var dropT = (ci===0) ? ease(t(3130,3270,f)) : 1;
+      var y1=262, y2=lerp(262,340,dropT), dy2=lerp(256,309,dropT);
+      $("curLine").setAttribute("x1",cx.toFixed(1));
+      $("curLine").setAttribute("x2",cx.toFixed(1));
+      $("curLine").setAttribute("y2",y2.toFixed(1));
+      $("curTri").setAttribute("points",(cx-6)+","+(dy2-8)+" "+(cx+6)+","+(dy2-8)+" "+cx+","+(dy2+2));
+      $("curDot").setAttribute("cx",cx.toFixed(1));
+      $("curDot").setAttribute("cy",dy2.toFixed(1));
+      $("curLab").setAttribute("x",cx.toFixed(1));
+      $("curLab").textContent=C.dest;
+    }
+
+    /* ---------- 命中判定 ---------- */
+    var hitT=[3280,4420,5560];
+    var defT=[3420,4680,5720];
+    var loseT=3800;
+    var vdT=[3960,4800,5840];
+
+    var segHitIdx=-1;
+    if(ci===0 && f>=hitT[0]) segHitIdx=3;
+
+    var defHit=false, defLose=false;
+    if(f>=defT[ci]) defHit=true;
+    if(ci===0 && f>=loseT) defLose=true;
+
+    for(var s=0;s<4;s++){
+      var st="idle";
+      if(ci===0){
+        if(s===3){ st = (f>=hitT[0]) ? ((f>=loseT)?"win":"hit") : "idle"; }
+        else if(f>=hitT[0]) st="miss";
+      } else {
+        if(f>=hitT[ci]){
+          st = (ci===1 && s===3 && f<hitT[1]+120) ? "miss" : "miss";
+        }
+      }
+      segStyle(s,st);
+    }
+    /* 每一场：默认条退场→四段/IP 先讲完，再到该它出场时盖回来 */
+    var DBAR=[3533,4680,5720];
+    if(f>=3040){
+      var dT=DBAR[ci], dOp;
+      if(f<dT) dOp=1-ease(t(3040,3120,f));
+      else dOp=ease(t(dT,dT+96,f));
+      setOpacity($("defBar"), dOp);
+      setOpacity($("defLab"), dOp);
+    }
+
+    /* 命中的那一段抬起来发光，避免被压成暗影看不清 */
+    for(var s3=0;s3<4;s3++){
+      if(ci===0 && s3===3 && f>=hitT[0]){
+        segR[3].setAttribute("height","18"); segR[3].setAttribute("y","300");
+        segR[3].setAttribute("filter","url(#glow)");
+      } else if(segR[s3].getAttribute("filter")) segR[s3].removeAttribute("filter");
+    }
+
+    if(!defLose) $("defLab").setAttribute("fill","#ffd76a");
+    if(!defHit){ $("defBar").setAttribute("fill","#ffd76a"); $("defBar").setAttribute("fill-opacity","0.14"); $("defBar").setAttribute("stroke","#ffd76a"); }
+    else if(defLose){ $("defBar").setAttribute("fill","#8a7434"); $("defBar").setAttribute("fill-opacity","0.10"); $("defBar").setAttribute("stroke","#8a7434"); $("defLab").setAttribute("fill","#8a7434"); }
+    else { $("defBar").setAttribute("fill","#ffd76a"); $("defBar").setAttribute("fill-opacity","0.34"); $("defBar").setAttribute("stroke","#ffd76a"); }
+
+    /* ---------- 出口拓扑 ---------- */
+    setOpacity($("exits"), t(2160,2240,f)*(1-t(6480,6540,f)));
+    var exHi=[0,0,0];
+
+    if(f>=3280 && f<4200) exHi[1]=1;
+    if((f>=4680 && f<5400) || (f>=5720 && f<6480)) exHi[2]=1;
+    var exB=["exB0","exB1","exB2"], exT=["exT0","exT1","exT2"], exL=["exL0","exL1","exL2"];
+    for(var eh=0;eh<3;eh++){
+      $(exB[eh]).setAttribute("stroke", exHi[eh]?"#ffd76a":"#2a336a");
+      $(exB[eh]).setAttribute("fill", exHi[eh]?"#131a36":"#0d1330");
+      $(exB[eh]).setAttribute("stroke-width", exHi[eh]?(1.2+0.9*Math.abs(Math.cos(f/14))).toFixed(2):"1.2");
+      $(exT[eh]).setAttribute("fill", exHi[eh]?"#ffd76a":"#9aa6d8");
+      $(exL[eh]).setAttribute("stroke", exHi[eh]?"#ffd76a":"#4aa8ff");
+      $(exL[eh]).setAttribute("stroke-width", exHi[eh]?"2.6":"1.6");
+      $(exL[eh]).setAttribute("opacity", exHi[eh]?"0.95":"0.55");
+    }
+    $("exR1").setAttribute("stroke", (exHi[0]||exHi[1]||exHi[2])?"#ffd76a":"#4aa8ff");
+
+    /* ---------- 判定卡 ---------- */
+    setOpacity($("cardA"), t(2350,2390,f));
+    var cbOp=1;
+    if(f>=3040 && f<3533) cbOp=0.26;
+    else if(f>=3533 && f<3629) cbOp=0.26+0.74*ease(t(3533,3629,f));
+    setOpacity($("cardB"), t(2420,2460,f)*cbOp);
+    var cAok=(segHitIdx>=0);
+    if(f<3040){
+      $("cardAnet").textContent="四条明细";
+      $("cardAr").setAttribute("stroke","#2a336a");
+      $("cardAnet").setAttribute("fill","#8fc4ff");
+      $("cardAtip").textContent="各管轴上的一小段";
+      $("cardAtip").setAttribute("fill","#5f6ba8");
+    }
+    $("cardAnet").textContent = (f<3040) ? "四条明细" : C.net;
+    var cAok2=(segHitIdx>=0);
+    if(f>=hitT[ci]){
+      $("cardAr").setAttribute("stroke", cAok?"#3ddc84":"#3a3350");
+      $("cardAnet").setAttribute("fill", cAok?"#3ddc84":"#7a86aa");
+      $("cardAtip").textContent = cAok ? "命中 · 盖住一小段" : "一段都没盖住";
+      $("cardAtip").setAttribute("fill", cAok?"#3ddc84":"#7a86aa");
+    } else {
+      $("cardAr").setAttribute("stroke","#2a336a");
+      $("cardAnet").setAttribute("fill","#8fc4ff");
+      $("cardAtip").textContent = (f<3040) ? "各管轴上的一小段" : "比对中…";
+      $("cardAtip").setAttribute("fill","#5f6ba8");
+    }
+    $("cardBr").setAttribute("stroke", defLose?"#6a5a30":"#ffd76a");
+    if(f<defT[ci]){ $("cardBtip").textContent="盖住整条轴"; $("cardBtip").setAttribute("fill","#a08a4a"); }
+    else {
+      $("cardBtip").textContent = defLose ? "也命中，但范围大，排后" : "命中 · 盖住整条轴";
+      $("cardBtip").setAttribute("fill", defLose?"#a08a4a":"#ffd76a");
+    }
+
+    /* ---------- 右侧说明 ---------- */
+    var why="", why2="", wo=0;
+    if(ci===0 && f>=2640 && f<3080){ why="掩码 0：不限定任何一位"; why2="所以它从最左，一直盖到最右"; wo=t(2660,2700,f); }
+    if(ci===0 && f>=3080 && f<3280){ why="这个地址，落在哪一段？"; why2="先看明细，再看默认"; wo=t(3090,3130,f); }
+    if(ci===0 && f>=3280 && f<3420){ why="落在第三段：192.168.3.0/24"; why2="这一段，就是明细的第 3 行"; wo=t(3290,3330,f); }
+    if(ci===0 && f>=3420 && f<3629){ why="再看默认这一条"; why2="同一个地址，它也接得住"; wo=t(3430,3470,f); }
+    if(ci===0 && f>=3629 && f<3840){ why="两条都中，听谁的？"; why2="一个盖一小段，一个盖整条轴"; wo=t(3639,3679,f); }
+    if(ci===0 && f>=3840){ why="掩码长的赢"; why2="24 位比 0 位长，所以明细先走"; wo=t(3840,3880,f); }
+    if(ci===1 && f>=4360 && f<4700){ why="它落在段与段之间"; why2="四个网段，一个都没碰上"; wo=t(4370,4410,f); }
+    if(ci===1 && f>=4700){ why="只有默认盖着它"; why2="四条明细，一段都够不着"; wo=t(4700,4740,f); }
+    if(ci===2 && f>=5480 && f<5640){ why="换一个很远的地址"; why2="看还有哪一条接得住"; wo=t(5490,5530,f); }
+    if(ci===2 && f>=5640){ why="四条明细都盖不到"; why2="公网地址不在任何一段内"; wo=t(5640,5680,f); }
+    $("why").textContent=why; $("why2").textContent=why2;
+    setOpacity($("why"),wo); setOpacity($("why2"),wo);
+
+    /* ---------- 结论条 ---------- */
+    var vd=(f<3040)?"待判定：等一个目的地址":"正在判定…", vc="#5f6ba8", vo=t(2400,2440,f);
+    if(f>=3040 && f<3280){ vd="待定：先看它落在哪一段"; }
+    else if(f>=3280 && f<3533){ vd="明细第 3 行命中 → G0/1"; vc="#3ddc84"; }
+    else if(f>=3533 && f<3629){ vd="默认这一条，也在候选里"; vc="#ffd76a"; }
+    else if(f>=3629 && f<3960 && ci===0){ vd="两条都命中：比掩码，24 位对 0 位"; vc="#ffd76a"; }
+    else if(ci>=1 && f<hitT[ci]){ vd="详情：四条明细逐条比，都不匹配"; }
+    else if(ci>=1 && f>=hitT[ci] && f<vdT[ci]){ vd="明细全落空，只剩默认那一条"; vc="#ffd76a"; }
+    if(f>=vdT[ci]){
+      if(ci===0){ vd="192.168.3.0/24 · 从 G0/1 出去"; vc="#3ddc84"; }
+      else if(ci===1){ vd="0.0.0.0/0（兜底）· 从 G0/2 出去"; vc="#ffd76a"; }
+      else { vd="0.0.0.0/0（兜底）· 从 G0/2 出去"; vc="#ffd76a"; }
+      vo=1;
+    }
+    $("vd2").textContent=vd; $("vd2").setAttribute("fill",vc);
+    setOpacity($("vd"),vo);
+
+    /* ---------- 底部一句 ---------- */
+    var ft="", fo=0;
+    if(ci===0 && f>=4100){ ft="默认那条还在表里，只是这次没轮到它"; fo=t(4100,4140,f); }
+    if(ci===1 && f>=5060){ ft="表里没写这一行，不会报错，只会悄悄走默认"; fo=t(5060,5100,f); }
+    if(ci===2 && f>=6000){ ft="写不完的公网地址，一条默认就够"; fo=t(6000,6040,f); }
+    if(f>=6560){ ft="明细管一小段，默认管剩下——这就是它们的分工"; fo=t(6560,6600,f); }
+    $("ft").textContent=ft; setOpacity($("ft"),fo);
+
+    if(f>=2640 && f<3040){
+      var sw=((f-2640)%200)/200;
+      $("defSweep").setAttribute("x",(100+sw*(1080-150)).toFixed(1));
+      setOpacity($("defSweep"), 0.9*Math.sin(Math.PI*sw)*(1-t(2980,3040,f)));
+    } else setOpacity($("defSweep"),0);
+    if(f>=2640 && f<3420 && !defHit){
+      $("defBar").setAttribute("fill-opacity",(0.28+0.08*Math.sin((f-2640)/14)).toFixed(3));
+    }
+
+    if(ci===0 && f>=3640 && f<4110){
+      setOpacity($("cmp"), t(3480,3520,f)*(1-t(4040,4090,f)));
+      var cg=ease(t(3490,3560,f)), cwin=(f>=3800);
+      $("cmpA").setAttribute("width",(46*cg).toFixed(1));
+      $("cmpA").setAttribute("stroke", cwin?"#3ddc84":"#4aa8ff");
+      $("cmpA").setAttribute("fill-opacity", cwin?"0.34":"0.22");
+      $("cmpB").setAttribute("width",(150*cg).toFixed(1));
+      $("cmpB").setAttribute("stroke", cwin?"#6a5a30":"#ffd76a");
+      $("cmpB").setAttribute("fill-opacity", cwin?"0.05":"0.14");
+      $("cmpAt").setAttribute("x",(946+46*cg).toFixed(1));
+      $("cmpAt").setAttribute("fill", cwin?"#3ddc84":"#8fc4ff");
+      $("cmpBt").setAttribute("fill", cwin?"#6a5a30":"#ffd76a");
+    } else setOpacity($("cmp"),0);
+    if(ci===0 && f>=3560 && f<3800){
+      var bs=((f-3560)%120)/120;
+      $("cmpBs").setAttribute("x",(900+bs*126).toFixed(1));
+      setOpacity($("cmpBs"), 0.9*Math.sin(Math.PI*bs));
+    } else setOpacity($("cmpBs"),0);
+
+    if(f>=2170 && f<2350){
+      var pq=((f-2170)%180)/180;
+      $("preCur").setAttribute("cx",(300+520*pq).toFixed(1));
+      setOpacity($("preCur"), 0.85*Math.sin(Math.PI*pq));
+    } else setOpacity($("preCur"),0);
+
+    if((ci===1 && f>=4420 && f<4700) || (ci===2 && f>=5560 && f<5840)){
+      var stB=(ci===1)?4420:5560;
+      for(var sq=0;sq<4;sq++){
+        var sqt=(f-stB-sq*50)/70;
+        if(sqt>0 && sqt<1) segR[sq].setAttribute("y",(302-Math.sin(Math.PI*sqt)*5).toFixed(1));
+        else segR[sq].setAttribute("y","302");
+      }
+    }
+
+    if(ci===1 && f>=4800 && f<5100){
+      var wp=ease(t(4800,4975,f)), ww=460*wp;
+      $("warp").setAttribute("x",(706-ww/2).toFixed(1));
+      $("warp").setAttribute("width",ww.toFixed(1));
+      setOpacity($("warp"), 0.62*(1-t(5040,5100,f)));
+    } else setOpacity($("warp"),0);
+
+    if(ci===1 && f>=5100 && f<5400){
+      for(var sk=0;sk<3;sk++){
+        var sq2=((f-5100+sk*44)%132)/132;
+        $("st"+sk).setAttribute("cx",(1100-940*sq2).toFixed(1));
+        $("st"+sk).setAttribute("cy","339");
+        setOpacity($("st"+sk), 0.9*Math.sin(Math.PI*sq2));
+      }
+    } else { setOpacity($("st0"),0); setOpacity($("st1"),0); setOpacity($("st2"),0); }
+  }
+
+  function drawSummary(f){
+    var on=f>=6620 && f<8010;
+    setOpacity($("sum"), on ? t(6620,6680,f)*(1-t(7940,8000,f)) : 0);
+    if(!on) return;
+    var ST=[6720,6840,6960,7080,7200];
+    for(var i=0;i<5;i++){
+      setOpacity($("s"+i), t(ST[i],ST[i]+40,f));
+      var pp=t(ST[i],ST[i]+80,f);
+      setOpacity($("hp"+i), (pp>0&&pp<1)?(0.11*(1-pp)):0);
+    }
+    setOpacity($("sline"), appear(7320,7360,f));
+    if(f>=7350 && f<7940){
+      var yp=((f-7350)%550)/550;
+      $("rowSweep").setAttribute("y",(202+248*yp).toFixed(1));
+      setOpacity($("rowSweep"), 0.10);
+    } else setOpacity($("rowSweep"),0);
+
+    /* 每一行从右滑入并短暂高亮，逐行把表填满 */
+    var RY=[202,264,326,388,450];
+    for(var gi=0;gi<5;gi++){
+      var pg=ease(t(ST[gi],ST[gi]+46,f));
+      var gr=$("s"+gi);
+      if(gr) gr.setAttribute("transform","translate("+(16*(1-pg)).toFixed(1)+",0)");
+    }
+  }
+
+  function drawQuiz(f){
+    var on=f>=8000 && f<9810;
+    setOpacity($("quiz"), on?t(8000,8040,f):0);
+    if(!on) return;
+    var lf=f-8000, qi=Math.min(2,Math.floor(lf/600)), t0=lf-qi*600;
+    var ansKey=["a","b","b"], L=["a","b","c"];
+    for(var g=1;g<=3;g++){
+      setOpacity($("q"+g+"g"), g===qi+1?1:0);
+      setOpacity($("q"+g+"x"), (g===qi+1 && t0>=260)?1:0);
+    }
+    for(var oi=0;oi<3;oi++){
+      var oid="q"+(qi+1)+L[oi];
+      if(t0<8+oi*10){ setOpacity($(oid),0); continue; }
+      qopt(oid, t0>=260?(L[oi]===ansKey[qi]?"right":"wrong"):"normal");
+    }
+    var bp=Math.min(1,t0/260);
+    $("qbar").setAttribute("width",(520*bp).toFixed(1));
+    $("qbar").setAttribute("fill", t0>=260?"#3ddc84":"#4aa8ff");
+    setOpacity($("qbar"), t0>=260?0.55:0.8);
+    if(t0>=260){
+      var rEl=$("q"+(qi+1)+ansKey[qi]);
+      if(rEl){ var rr2=rEl.querySelector("rect"); if(rr2) rr2.setAttribute("stroke-opacity",(0.55+0.45*Math.abs(Math.cos(f/19))).toFixed(2)); }
+    }
+  }
+
+  function qopt(id,mode){
+    var g=$(id); if(!g) return;
+    setOpacity(g,1);
+    var rc=g.querySelector("rect"), cc=g.querySelector("circle"), tx=g.querySelectorAll("text");
+    var right=mode==="right", wrong=mode==="wrong";
+    rc.setAttribute("stroke", right?"#3ddc84":wrong?"#5a64a8":"#4aa8ff");
+    rc.setAttribute("fill", right?"#0a2a1c":wrong?"#101533":"#12283f");
+    if(cc) cc.setAttribute("fill", right?"#3ddc84":wrong?"#2a336a":"#232c66");
+    if(tx[0]) tx[0].setAttribute("fill", right?"#05071a":"#e8ecff");
+    if(tx[1]) tx[1].setAttribute("fill", right?"#3ddc84":wrong?"#7a86ff":"#e8ecff");
+  }
+
+  function drawEnd(f){
+    setOpacity($("end"), f>=9800?1:0);
+    setOpacity($("e1"), appear(9840,9900,f));
+    setOpacity($("endBits"), appear(9940,10000,f));
+    setOpacity($("e2"), appear(10120,10180,f));
+    setOpacity($("e3"), appear(10460,10520,f));
+    if(f>=9940 && ebitEl){
+      var eq=((f-9940)%150)/150;
+      ebitEl.setAttribute("cx",(380+520*eq).toFixed(1));
+      setOpacity(ebitEl, 0.85*Math.sin(Math.PI*eq));
+    }
+  }
+
+  function draw(frame){
+    var f=Math.min(TOTAL_FRAMES,Math.max(START_FRAME,frame));
+    setOpacity($("open"), t(4,24,f)*(1-t(430,470,f)));
+    setOpacity($("o1"), t(60,86,f)*(1-t(430,470,f)));
+    setOpacity($("o2"), t(120,146,f)*(1-t(430,470,f)));
+    setOpacity($("o3"), t(180,206,f)*(1-t(430,470,f)));
+    if(f>=60 && f<470){
+      var oc=((f-60)%140)/140;
+      $("oscan").setAttribute("cx",(520+240*oc).toFixed(1));
+      setOpacity($("oscan"), 0.85*Math.sin(Math.PI*oc)*(1-t(430,470,f)));
+      for(var ob=1;ob<=3;ob++){
+        var oph=((f-60-(ob-1)*46)%138)/138;
+        $("orb"+ob).setAttribute("fill-opacity",(0.45+0.55*Math.abs(Math.cos(Math.PI*oph))).toFixed(2));
+      }
+    } else setOpacity($("oscan"),0);
+    drawConsole(f);
+    drawTopo(f);
+    drawTablePanel(f);
+    drawRuler(f);
+    drawRecap(f);
+    drawSummary(f);
+    drawQuiz(f);
+    drawEnd(f);
+    /* 四幕导航 */
+    var CHB=[[414,1900],[1900,3040],[3040,4200],[4200,6560]];
+    setOpacity($("chips"), t(414,478,f)*(1-t(6460,6560,f)));
+    if(f>=414 && f<6560){
+      for(var cq=0;cq<4;cq++){
+        var a0=CHB[cq][0], a1=CHB[cq][1];
+        var bq=$("chB"+cq), tq=$("chT"+cq);
+        if(f>=a0 && f<a1){
+          bq.setAttribute("fill","#12304f"); bq.setAttribute("stroke","#4aa8ff");
+          bq.setAttribute("stroke-width",(1.3+0.5*Math.abs(Math.cos(f/16))).toFixed(2));
+          tq.setAttribute("fill","#8fc4ff");
+        } else if(f>=a1){
+          bq.setAttribute("fill","#0d1330"); bq.setAttribute("stroke","#2a336a"); bq.setAttribute("stroke-width","1");
+          tq.setAttribute("fill","#6b78b0");
+        } else {
+          bq.setAttribute("fill","#0b1024"); bq.setAttribute("stroke","#1a2144"); bq.setAttribute("stroke-width","1");
+          tq.setAttribute("fill","#3d456e");
+        }
+      }
+    }
+
+    var sub="";
+    for(var s=0;s<SUBS.length;s++){
+      if(f>=SUBS[s][0] && f<SUBS[s][1]){ sub=SUBS[s][2]; break; }
+    }
+    $("subtitle").textContent=sub;
+
+    var pct=(f/TOTAL_FRAMES)*100;
+    fill.style.width=pct+"%";
+    thumb.style.left=pct+"%";
+    frameLabel.textContent=f+" / "+TOTAL_FRAMES;
+    var sec=Math.floor(f/FPS), tot=Math.floor(TOTAL_FRAMES/FPS);
+    timeLabel.textContent=pad(sec)+" / "+pad(tot);
+  }
+  function pad(s){
+    var m=Math.floor(s/60), r=s%60;
+    return String(m).padStart(2,"0")+":"+String(r).padStart(2,"0");
+  }
+
+  var playBtn=$("playBtn"), track=$("track"), fill=$("fill"), thumb=$("thumb"),
+      frameLabel=$("frameLabel"), timeLabel=$("timeLabel");
+
+  function nowMs(){ return performance.now(); }
+  function play(){
+    if(playing) return;
+    if(currentFrame>=TOTAL_FRAMES) currentFrame=START_FRAME;
+    startTime=nowMs()-pausedElapsed;
+    playing=true; playBtn.textContent="⏸"; loop();
+  }
+  function pause(){
+    if(!playing) return;
+    pausedElapsed=nowMs()-startTime; playing=false; playBtn.textContent="▶";
+  }
+  function toggle(){ playing?pause():play(); }
+  function loop(){
+    if(!playing) return;
+    var elapsed=nowMs()-startTime;
+    currentFrame=Math.floor(elapsed/1000*FPS);
+    if(currentFrame>=TOTAL_FRAMES){ currentFrame=TOTAL_FRAMES; draw(currentFrame); pause(); return; }
+    draw(currentFrame);
+    rafId=requestAnimationFrame(loop);
+  }
+  playBtn.addEventListener("click",toggle);
+
+  var dragging=false;
+  function seekFromEvent(e){
+    var rect=track.getBoundingClientRect();
+    var x=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;
+    var ratio=Math.min(1,Math.max(0,x/rect.width));
+    currentFrame=Math.round(ratio*TOTAL_FRAMES);
+    var ms=currentFrame/FPS*1000;
+    if(playing){ startTime=nowMs()-ms; } else { pausedElapsed=ms; }
+    draw(currentFrame);
+  }
+  track.addEventListener("pointerdown",function(e){ dragging=true; track.setPointerCapture(e.pointerId); seekFromEvent(e); });
+  track.addEventListener("pointermove",function(e){ if(dragging) seekFromEvent(e); });
+  track.addEventListener("pointerup",function(){ dragging=false; });
+  track.addEventListener("pointercancel",function(){ dragging=false; });
+  document.addEventListener("keydown",function(e){ if(e.code==="Space"){ e.preventDefault(); toggle(); } });
+
+  draw(START_FRAME);
+})();
+</script>
+</body>
+</html>

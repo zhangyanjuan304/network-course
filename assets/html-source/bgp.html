@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BGP 跨自治系统路由微课动画</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0e27'/%3E%3Ctext x='32' y='43' font-size='24' text-anchor='middle' fill='%234aa8ff'%3EB%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0a0e27; --panel:#141a3a; --line:#2a336a; --txt:#e8ecff; --dim:#9aa6d8;
+    --green:#3ddc84; --red:#ff5b6e; --blue:#4aa8ff; --gold:#ffd76a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{min-height:100%;background:#05071a;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;color:var(--txt);}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:100vh;padding:12px;}
+  .stage-wrap{width:100%;max-width:1280px;flex:0 0 auto;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.5);}
+  svg{display:block;width:100%;height:auto;flex:0 0 auto;aspect-ratio:1280/720;background:var(--bg);}
+  .controls{width:100%;max-width:1280px;flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:12px 16px;background:var(--panel);border:1px solid var(--line);border-top:none;border-radius:0 0 14px 14px;}
+  .btn{width:44px;height:44px;border-radius:50%;border:none;background:linear-gradient(145deg,#3a46a0,#232c66);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:0 0 auto;transition:transform .15s,filter .15s;}
+  .btn:hover{filter:brightness(1.2);}
+  .btn:active{transform:scale(.93);}
+  .progress-track{flex:1;position:relative;cursor:pointer;padding:12px 0;}
+  .progress-track::before{content:"";position:absolute;left:0;right:0;top:50%;height:10px;transform:translateY(-50%);background:#05071a;border:1px solid var(--line);border-radius:999px;}
+  .progress-fill{position:absolute;top:50%;height:10px;transform:translateY(-50%);left:0;width:0%;background:linear-gradient(90deg,#3a46a0,#7a86ff);border-radius:999px;}
+  .progress-thumb{position:absolute;top:50%;width:18px;height:18px;background:#fff;border-radius:50%;transform:translate(-50%,-50%);left:0%;box-shadow:0 0 10px rgba(122,134,255,.8);pointer-events:none;}
+  .time-label{font-variant-numeric:tabular-nums;font-size:13px;color:var(--dim);width:150px;text-align:right;flex:0 0 auto;}
+  .frame-label{font-variant-numeric:tabular-nums;font-size:12px;color:var(--dim);width:120px;text-align:center;flex:0 0 auto;}
+</style>
+</head>
+<body>
+
+<div class="stage-wrap">
+<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" aria-label="BGP 跨自治系统路由动画舞台">
+  <defs>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowStrong" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="devFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232c66"/><stop offset="1" stop-color="#12173a"/>
+    </linearGradient>
+    <linearGradient id="hotFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#123a52"/><stop offset="1" stop-color="#0d2438"/>
+    </linearGradient>
+    <linearGradient id="okFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d2f22"/><stop offset="1" stop-color="#0a2419"/>
+    </linearGradient>
+    <linearGradient id="badFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a1420"/><stop offset="1" stop-color="#220d16"/>
+    </linearGradient>
+    <marker id="arB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4aa8ff"/>
+    </marker>
+    <marker id="arD" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3a46a0"/>
+    </marker>
+    <marker id="arG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3ddc84"/>
+    </marker>
+    <marker id="arR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#ff5b6e"/>
+    </marker>
+  </defs>
+
+  <!-- ================= 第一段：为什么需要 BGP ================= -->
+  <g id="stage1" opacity="0">
+    <text id="s1-top" x="640" y="46" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff" opacity="0">BGP · 跨自治系统的路由</text>
+    <text id="s1-ctx" x="640" y="96" text-anchor="middle" font-size="13" fill="#9aa6d8" letter-spacing="1" opacity="0">一个企业内网 · 一个个外部自治系统 · 跨网路由如何传递</text>
+
+    <g id="s1-title" opacity="0">
+      <text x="640" y="252" text-anchor="middle" font-size="44" font-weight="800" fill="#ffffff" letter-spacing="3">BGP：跨自治系统传路由</text>
+      <text x="640" y="306" text-anchor="middle" font-size="22" fill="#9aa6d8" letter-spacing="2">Border Gateway Protocol · 外部网关协议</text>
+      <text x="640" y="354" text-anchor="middle" font-size="16" fill="#7a86ff" letter-spacing="2">邻居会话 · 路径属性 · AS_PATH · 选路防环 · 双归属</text>
+    </g>
+
+    <line id="s1-link" x1="260" y1="302" x2="260" y2="548" stroke="#3a46a0" stroke-width="1.6" opacity="0"/>
+    <text id="s1-net" x="280" y="430" text-anchor="start" font-size="12.5" fill="#c6cdf2" opacity="0">10.0.0.0/8</text>
+
+    <g id="s1-pc1" opacity="0">
+      <rect x="200" y="548" width="120" height="56" rx="8" fill="#0f1430" stroke="#2a336a" stroke-width="1.3"/>
+      <text x="260" y="572" text-anchor="middle" font-size="11.5" font-weight="700" fill="#c6cdf2">PC1</text>
+      <text x="260" y="590" text-anchor="middle" font-size="9.5" fill="#8f9bd0">10.0.0.10</text>
+    </g>
+    <g id="s1-r1" opacity="0">
+      <rect id="s1-r1box" x="195" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/>
+      <text x="260" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R1</text>
+      <text x="260" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">10.0.0.1</text>
+    </g>
+
+    <line id="s1-outlink" x1="325" y1="269" x2="900" y2="269" stroke="#5a64a8" stroke-width="1.6" stroke-dasharray="7 6" opacity="0"/>
+    <text id="s1-outlabel" x="612" y="256" text-anchor="middle" font-size="11" fill="#7a86ff" opacity="0">跨 AS 链路 · 待 BGP 建立</text>
+    <g id="s1-other" opacity="0">
+      <rect x="900" y="236" width="300" height="130" rx="16" fill="#0f1430" stroke="#3a46a0" stroke-width="1.5" stroke-dasharray="7 6"/>
+      <text x="1050" y="290" text-anchor="middle" font-size="15" font-weight="700" fill="#c6cdf2">其他自治系统</text>
+      <text x="1050" y="320" text-anchor="middle" font-size="12" fill="#9aa6d8">成千上万的网络</text>
+    </g>
+
+    <text id="s1-ask" x="640" y="196" text-anchor="middle" font-size="26" font-weight="700" fill="#ffd76a" opacity="0">跨系统之间的路由，交给谁来传？</text>
+
+    <g id="s1-card" opacity="0">
+      <rect x="380" y="386" width="520" height="80" rx="12" fill="#101533" stroke="#2a336a" stroke-width="1.4"/>
+      <text x="640" y="416" text-anchor="middle" font-size="13" fill="#9aa6d8">内部协议 OSPF / IS-IS 只管一个 AS 内</text>
+      <text x="640" y="446" text-anchor="middle" font-size="13" fill="#4aa8ff">跨 AS 的路由交换，由 BGP 负责</text>
+    </g>
+  </g>
+
+  <!-- ================= 第二段：邻居会话 ================= -->
+  <g id="stage2" opacity="0">
+    <g id="s2-a1" opacity="0">
+      <rect x="50" y="150" width="260" height="250" rx="16" fill="none" stroke="#2a336a" stroke-width="1.5" stroke-dasharray="7 6"/>
+      <text x="70" y="174" font-size="12" fill="#7a86ff">AS 100 · 企业内网</text>
+    </g>
+    <g id="s2-a2" opacity="0">
+      <rect x="330" y="150" width="360" height="250" rx="16" fill="none" stroke="#2a336a" stroke-width="1.5" stroke-dasharray="7 6"/>
+      <text x="350" y="174" font-size="12" fill="#7a86ff">AS 200 · 运营商骨干</text>
+    </g>
+    <g id="s2-a3" opacity="0">
+      <rect x="740" y="150" width="220" height="250" rx="16" fill="none" stroke="#2a336a" stroke-width="1.5" stroke-dasharray="7 6"/>
+      <text x="760" y="174" font-size="12" fill="#7a86ff">AS 300 · 对端网络</text>
+    </g>
+
+    <line id="s2-l12" x1="245" y1="269" x2="335" y2="269" stroke="#3a46a0" stroke-width="1.6" opacity="0"/>
+    <line id="s2-l23" x1="465" y1="269" x2="535" y2="269" stroke="#3a46a0" stroke-width="1.6" opacity="0"/>
+    <line id="s2-l34" x1="665" y1="269" x2="755" y2="269" stroke="#3a46a0" stroke-width="1.6" opacity="0"/>
+    <text id="s2-lb1" x="290" y="258" text-anchor="middle" font-size="10" fill="#9aa6d8" opacity="0">EBGP</text>
+    <text id="s2-lb2" x="500" y="258" text-anchor="middle" font-size="10" fill="#9aa6d8" opacity="0">IBGP</text>
+    <text id="s2-lb3" x="710" y="258" text-anchor="middle" font-size="10" fill="#9aa6d8" opacity="0">EBGP</text>
+
+    <g id="s2-r1" opacity="0">
+      <rect id="s2-r1box" x="115" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/>
+      <text x="180" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R1</text>
+      <text x="180" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">10.0.0.1</text>
+    </g>
+    <g id="s2-r2" opacity="0">
+      <rect id="s2-r2box" x="335" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/>
+      <text x="400" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R2</text>
+      <text x="400" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">203.0.113.1</text>
+    </g>
+    <g id="s2-r3" opacity="0">
+      <rect id="s2-r3box" x="535" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/>
+      <text x="600" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R3</text>
+      <text x="600" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">203.0.113.5</text>
+    </g>
+    <g id="s2-r4" opacity="0">
+      <rect id="s2-r4box" x="755" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/>
+      <text x="820" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R4</text>
+      <text x="820" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">172.16.0.1</text>
+    </g>
+
+    <line id="s2-p1" x1="180" y1="548" x2="180" y2="302" stroke="#3a46a0" stroke-width="1.4" opacity="0"/>
+    <line id="s2-p2" x1="820" y1="548" x2="820" y2="302" stroke="#3a46a0" stroke-width="1.4" opacity="0"/>
+    <g id="s2-pc1" opacity="0">
+      <rect x="120" y="548" width="120" height="56" rx="8" fill="#0f1430" stroke="#2a336a" stroke-width="1.3"/>
+      <text x="180" y="572" text-anchor="middle" font-size="11.5" font-weight="700" fill="#c6cdf2">PC1</text>
+      <text x="180" y="590" text-anchor="middle" font-size="9.5" fill="#8f9bd0">10.0.0.10</text>
+    </g>
+    <g id="s2-s1" opacity="0">
+      <rect x="760" y="548" width="120" height="56" rx="8" fill="#0f1430" stroke="#2a336a" stroke-width="1.3"/>
+      <text x="820" y="572" text-anchor="middle" font-size="11.5" font-weight="700" fill="#c6cdf2">服务器</text>
+      <text x="820" y="590" text-anchor="middle" font-size="9.5" fill="#8f9bd0">172.16.0.10</text>
+    </g>
+
+    <g id="s2-st1" opacity="0"><rect x="230" y="54" width="130" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/><text x="295" y="70" text-anchor="middle" font-size="11" fill="#5f6ba8">Idle</text></g>
+    <g id="s2-st2" opacity="0"><rect x="374" y="54" width="130" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/><text x="439" y="70" text-anchor="middle" font-size="11" fill="#5f6ba8">Connect</text></g>
+    <g id="s2-st3" opacity="0"><rect x="518" y="54" width="130" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/><text x="583" y="70" text-anchor="middle" font-size="10.5" fill="#5f6ba8">OpenSent</text></g>
+    <g id="s2-st4" opacity="0"><rect x="662" y="54" width="130" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/><text x="727" y="70" text-anchor="middle" font-size="10.5" fill="#5f6ba8">OpenConfirm</text></g>
+    <g id="s2-st5" opacity="0"><rect x="806" y="54" width="130" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/><text x="871" y="70" text-anchor="middle" font-size="11" fill="#5f6ba8">Established</text></g>
+
+    <g id="s2-cfg" opacity="0">
+      <rect x="1000" y="150" width="260" height="140" rx="12" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="1018" y="174" font-size="11.5" font-weight="700" fill="#c6cdf2">配置 · R1 启动 BGP 并指定邻居</text>
+      <line x1="1018" y1="184" x2="1242" y2="184" stroke="#2a336a" stroke-width="1"/>
+      <rect x="1012" y="196" width="236" height="46" rx="6" fill="#05071a" stroke="#2a336a" stroke-width="1"/>
+      <text x="1020" y="214" font-size="10"><tspan fill="#5f6ba8">bgp 100</tspan></text>
+      <text x="1020" y="232" font-size="10"><tspan fill="#4aa8ff">peer 203.0.113.1</tspan><tspan fill="#c6cdf2"> as-number </tspan><tspan fill="#ffd76a">200</tspan></text>
+      <text x="1018" y="270" font-size="9.5" fill="#9aa6d8">邻居手工指定，基于 TCP 179 建立会话</text>
+    </g>
+
+    <g id="s2-pkt" opacity="0">
+      <rect x="0" y="0" width="64" height="22" rx="6" fill="#2a2410" stroke="#ffd76a" stroke-width="1.4"/>
+      <text x="32" y="15" text-anchor="middle" font-size="10" font-weight="700" fill="#ffd76a">TCP 179</text>
+    </g>
+  </g>
+
+  <!-- ================= 第三段：UPDATE 宣告路由 ================= -->
+  <g id="stage3" opacity="0">
+    <g id="s3-a1" opacity="0"><rect x="50" y="150" width="260" height="250" rx="16" fill="none" stroke="#2a336a" stroke-width="1.5" stroke-dasharray="7 6"/><text x="70" y="174" font-size="12" fill="#7a86ff">AS 100 · 企业内网</text></g>
+    <g id="s3-a2" opacity="0"><rect x="330" y="150" width="360" height="250" rx="16" fill="none" stroke="#2a336a" stroke-width="1.5" stroke-dasharray="7 6"/><text x="350" y="174" font-size="12" fill="#7a86ff">AS 200 · 运营商骨干</text></g>
+    <g id="s3-a3" opacity="0"><rect x="740" y="150" width="220" height="250" rx="16" fill="none" stroke="#2a336a" stroke-width="1.5" stroke-dasharray="7 6"/><text x="760" y="174" font-size="12" fill="#7a86ff">AS 300 · 对端网络</text></g>
+
+    <line id="s3-l12" x1="245" y1="269" x2="335" y2="269" stroke="#3a46a0" stroke-width="1.6" opacity="0"/>
+    <line id="s3-l23" x1="465" y1="269" x2="535" y2="269" stroke="#3a46a0" stroke-width="1.6" opacity="0"/>
+    <line id="s3-l34" x1="665" y1="269" x2="755" y2="269" stroke="#3a46a0" stroke-width="1.6" opacity="0"/>
+
+    <g id="s3-r1" opacity="0"><rect id="s3-r1box" x="115" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="180" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R1</text><text x="180" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">10.0.0.1</text></g>
+    <g id="s3-r2" opacity="0"><rect id="s3-r2box" x="335" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="400" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R2</text><text x="400" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">203.0.113.1</text></g>
+    <g id="s3-r3" opacity="0"><rect id="s3-r3box" x="535" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="600" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R3</text><text x="600" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">203.0.113.5</text></g>
+    <g id="s3-r4" opacity="0"><rect id="s3-r4box" x="755" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="820" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R4</text><text x="820" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">172.16.0.1</text></g>
+
+    <line id="s3-p1" x1="180" y1="548" x2="180" y2="302" stroke="#3a46a0" stroke-width="1.4" opacity="0"/>
+    <line id="s3-p2" x1="820" y1="548" x2="820" y2="302" stroke="#3a46a0" stroke-width="1.4" opacity="0"/>
+    <g id="s3-pc1" opacity="0"><rect x="120" y="548" width="120" height="56" rx="8" fill="#0f1430" stroke="#2a336a" stroke-width="1.3"/><text x="180" y="572" text-anchor="middle" font-size="11.5" font-weight="700" fill="#c6cdf2">PC1</text><text x="180" y="590" text-anchor="middle" font-size="9.5" fill="#8f9bd0">10.0.0.10</text></g>
+    <g id="s3-s1" opacity="0"><rect x="760" y="548" width="120" height="56" rx="8" fill="#0f1430" stroke="#2a336a" stroke-width="1.3"/><text x="820" y="572" text-anchor="middle" font-size="11.5" font-weight="700" fill="#c6cdf2">服务器</text><text x="820" y="590" text-anchor="middle" font-size="9.5" fill="#8f9bd0">172.16.0.10</text></g>
+
+    <g id="s3-panel" opacity="0">
+      <rect x="1000" y="150" width="260" height="190" rx="12" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="1018" y="176" font-size="12" font-weight="700" fill="#c6cdf2">UPDATE 报文携带</text>
+      <line x1="1018" y1="186" x2="1242" y2="186" stroke="#2a336a" stroke-width="1"/>
+      <text id="s3-pref" x="1018" y="214" font-size="11" fill="#9aa6d8">目标前缀 <tspan fill="#ffd76a">203.0.113.0/24</tspan></text>
+      <text id="s3-attr1" x="1018" y="242" font-size="11" fill="#5f6ba8">NEXT_HOP · 下一跳</text>
+      <text id="s3-attr2" x="1018" y="270" font-size="11" fill="#5f6ba8">AS_PATH · 路径序列</text>
+      <text id="s3-attr3" x="1018" y="298" font-size="11" fill="#5f6ba8">LOCAL_PREF · 本地优先级</text>
+      <text id="s3-attr4" x="1018" y="326" font-size="11" fill="#5f6ba8">MED · 多出口鉴别符</text>
+    </g>
+    <g id="s3-table" opacity="0">
+      <rect x="1000" y="360" width="260" height="150" rx="12" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="1050" y="388" text-anchor="middle" font-size="11" font-weight="700" fill="#5f6ba8">前缀</text>
+      <text x="1160" y="388" text-anchor="middle" font-size="11" font-weight="700" fill="#5f6ba8">下一跳</text>
+      <text x="1220" y="388" text-anchor="middle" font-size="11" font-weight="700" fill="#5f6ba8">状态</text>
+      <line x1="1018" y1="400" x2="1242" y2="400" stroke="#2a336a" stroke-width="1"/>
+      <text x="1050" y="432" text-anchor="middle" font-size="10.5" fill="#e8ecff">203.0.113.0/24</text>
+      <text x="1160" y="432" text-anchor="middle" font-size="10.5" fill="#e8ecff">203.0.113.1</text>
+      <text x="1220" y="432" text-anchor="middle" font-size="10.5" fill="#3ddc84">Established</text>
+      <text x="1130" y="480" text-anchor="middle" font-size="10" fill="#9aa6d8">先存入 BGP 路由表，再参与选路</text>
+    </g>
+
+    <g id="s3-pkt" opacity="0">
+      <rect x="0" y="0" width="118" height="32" rx="6" fill="#123a52" stroke="#4aa8ff" stroke-width="1.4"/>
+      <text x="59" y="13" text-anchor="middle" font-size="10" font-weight="700" fill="#4aa8ff">UPDATE</text>
+      <text x="59" y="26" text-anchor="middle" font-size="9" fill="#ffd76a">203.0.113.0/24</text>
+    </g>
+  </g>
+
+  <!-- ================= 第四段：AS_PATH 防环 ================= -->
+  <g id="stage4" opacity="0">
+    <g id="s4-a1" opacity="0"><rect x="50" y="150" width="260" height="250" rx="16" fill="none" stroke="#2a336a" stroke-width="1.5" stroke-dasharray="7 6"/><text x="70" y="174" font-size="12" fill="#7a86ff">AS 100 · 企业内网</text></g>
+    <g id="s4-a2" opacity="0"><rect x="330" y="150" width="360" height="250" rx="16" fill="none" stroke="#2a336a" stroke-width="1.5" stroke-dasharray="7 6"/><text x="350" y="174" font-size="12" fill="#7a86ff">AS 200 · 运营商骨干</text></g>
+    <g id="s4-a3" opacity="0"><rect x="740" y="150" width="220" height="250" rx="16" fill="none" stroke="#2a336a" stroke-width="1.5" stroke-dasharray="7 6"/><text x="760" y="174" font-size="12" fill="#7a86ff">AS 300 · 对端网络</text></g>
+
+    <line id="s4-l12" x1="245" y1="269" x2="335" y2="269" stroke="#3a46a0" stroke-width="1.6" opacity="0"/>
+    <line id="s4-l23" x1="465" y1="269" x2="535" y2="269" stroke="#3a46a0" stroke-width="1.6" opacity="0"/>
+    <line id="s4-l34" x1="665" y1="269" x2="755" y2="269" stroke="#3a46a0" stroke-width="1.6" opacity="0"/>
+
+    <g id="s4-r1" opacity="0"><rect id="s4-r1box" x="115" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="180" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R1</text><text x="180" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">10.0.0.1</text></g>
+    <g id="s4-r2" opacity="0"><rect id="s4-r2box" x="335" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="400" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R2</text><text x="400" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">203.0.113.1</text></g>
+    <g id="s4-r3" opacity="0"><rect id="s4-r3box" x="535" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="600" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R3</text><text x="600" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">203.0.113.5</text></g>
+    <g id="s4-r4" opacity="0"><rect id="s4-r4box" x="755" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="820" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R4</text><text x="820" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">172.16.0.1</text></g>
+
+    <text id="s4-ptitle" x="120" y="128" text-anchor="middle" font-size="14" font-weight="700" fill="#c6cdf2" opacity="0">AS_PATH：</text>
+    <text id="s4-front" x="286" y="129" text-anchor="end" font-size="11" fill="#9aa6d8" opacity="0">← 最前面</text>
+    <g id="s4-a100" opacity="0"><rect x="520" y="104" width="90" height="40" rx="10" fill="#161d44" stroke="#4aa8ff" stroke-width="1.5"/><text x="565" y="129" text-anchor="middle" font-size="12" font-weight="700" fill="#4aa8ff">AS 100</text></g>
+    <g id="s4-a200" opacity="0"><rect x="410" y="104" width="90" height="40" rx="10" fill="#161d44" stroke="#4aa8ff" stroke-width="1.5"/><text x="455" y="129" text-anchor="middle" font-size="12" font-weight="700" fill="#4aa8ff">AS 200</text></g>
+    <g id="s4-a300" opacity="0"><rect x="300" y="104" width="90" height="40" rx="10" fill="#161d44" stroke="#4aa8ff" stroke-width="1.5"/><text x="345" y="129" text-anchor="middle" font-size="12" font-weight="700" fill="#4aa8ff">AS 300</text></g>
+
+    <g id="s4-pkt" opacity="0">
+      <rect x="0" y="0" width="128" height="34" rx="6" fill="#123a52" stroke="#4aa8ff" stroke-width="1.4"/>
+      <text x="64" y="14" text-anchor="middle" font-size="10" font-weight="700" fill="#4aa8ff">UPDATE</text>
+      <text id="s4-pktpath" x="64" y="27" text-anchor="middle" font-size="9" fill="#ffd76a">AS_PATH: 100</text>
+    </g>
+
+    <g id="s4-drop" opacity="0">
+      <line x1="802" y1="348" x2="838" y2="378" stroke="#ff5b6e" stroke-width="3" stroke-linecap="round"/>
+      <line x1="838" y1="348" x2="802" y2="378" stroke="#ff5b6e" stroke-width="3" stroke-linecap="round"/>
+      <text x="820" y="404" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ff5b6e">路径含本 AS 号 → 丢弃</text>
+    </g>
+    <text id="s4-note" x="640" y="596" text-anchor="middle" font-size="13" fill="#ffd76a" opacity="0">EBGP 收到路径里已有自己 AS 号的路由，直接丢弃</text>
+  </g>
+
+  <!-- ================= 第五段：BGP 选路 ================= -->
+  <g id="stage5" opacity="0">
+    <g id="s5-a1" opacity="0"><rect x="375" y="120" width="195" height="100" rx="16" fill="none" stroke="#2a336a" stroke-width="1.5" stroke-dasharray="7 6"/><text x="395" y="144" font-size="12" fill="#7a86ff">AS 100</text></g>
+    <g id="s5-a2" opacity="0"><rect x="70" y="216" width="500" height="170" rx="16" fill="none" stroke="#2a336a" stroke-width="1.5" stroke-dasharray="7 6"/><text x="90" y="232" font-size="12" fill="#7a86ff">AS 200</text></g>
+    <g id="s5-a3" opacity="0"><rect x="700" y="150" width="200" height="180" rx="16" fill="none" stroke="#2a336a" stroke-width="1.5" stroke-dasharray="7 6"/><text x="720" y="174" font-size="12" fill="#7a86ff">AS 300</text></g>
+
+    <line id="s5-l12" x1="240" y1="256" x2="430" y2="183" stroke="#3a46a0" stroke-width="1.6" opacity="0"/>
+    <line id="s5-l14" x1="560" y1="183" x2="735" y2="256" stroke="#3a46a0" stroke-width="1.6" opacity="0"/>
+    <line id="s5-l23" x1="240" y1="282" x2="430" y2="355" stroke="#5a64a8" stroke-width="1.4" stroke-dasharray="6 5" opacity="0"/>
+    <line id="s5-l34" x1="560" y1="355" x2="735" y2="282" stroke="#5a64a8" stroke-width="1.4" stroke-dasharray="6 5" opacity="0"/>
+    <text id="s5-lb1" x="335" y="212" text-anchor="middle" font-size="10" fill="#9aa6d8" opacity="0">EBGP</text>
+    <text id="s5-lb2" x="335" y="328" text-anchor="middle" font-size="10" fill="#9aa6d8" opacity="0">IBGP</text>
+
+    <g id="s5-r2" opacity="0"><rect id="s5-r2box" x="110" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="175" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R2</text><text x="175" y="286" text-anchor="middle" font-size="9.5" fill="#9aa6d8">决策 · 203.0.113.1</text></g>
+    <g id="s5-r1" opacity="0"><rect id="s5-r1box" x="430" y="150" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="495" y="180" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R1</text><text x="495" y="200" text-anchor="middle" font-size="9.5" fill="#9aa6d8">10.0.0.1</text></g>
+    <g id="s5-r3" opacity="0"><rect id="s5-r3box" x="430" y="322" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="495" y="352" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R3</text><text x="495" y="372" text-anchor="middle" font-size="9.5" fill="#9aa6d8">203.0.113.5</text></g>
+    <g id="s5-r4" opacity="0"><rect id="s5-r4box" x="735" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="800" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R4</text><text x="800" y="286" text-anchor="middle" font-size="9.5" fill="#9aa6d8">172.16.0.1</text></g>
+
+    <text id="s5-tagA" x="495" y="236" text-anchor="middle" font-size="11" font-weight="700" fill="#3ddc84" opacity="0">路径 A · 经 R1</text>
+    <text id="s5-tagA2" x="495" y="252" text-anchor="middle" font-size="10" fill="#9aa6d8" opacity="0">EBGP · Local Pref 200</text>
+    <text id="s5-tagB" x="495" y="410" text-anchor="middle" font-size="11" font-weight="700" fill="#9aa6d8" opacity="0">路径 B · 经 R3</text>
+    <text id="s5-tagB2" x="495" y="426" text-anchor="middle" font-size="10" fill="#9aa6d8" opacity="0">IBGP · Local Pref 100</text>
+    <text id="s5-prefix" x="800" y="222" text-anchor="middle" font-size="10.5" fill="#ffd76a" opacity="0">目标前缀 203.0.113.0/24</text>
+    <g id="s5-legend" opacity="0">
+      <line x1="120" y1="470" x2="156" y2="470" stroke="#3a46a0" stroke-width="1.6"/>
+      <text x="164" y="474" font-size="11" fill="#9aa6d8">实线 · 路径 A 候选</text>
+      <line x1="340" y1="470" x2="376" y2="470" stroke="#5a64a8" stroke-width="1.4" stroke-dasharray="6 5"/>
+      <text x="384" y="474" font-size="11" fill="#9aa6d8">虚线 · 路径 B 备选</text>
+    </g>
+
+    <g id="s5-cmp" opacity="0">
+      <rect x="1000" y="150" width="260" height="270" rx="12" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="1052" y="180" text-anchor="middle" font-size="11" font-weight="700" fill="#5f6ba8">比较项</text>
+      <text x="1150" y="180" text-anchor="middle" font-size="11" font-weight="700" fill="#3ddc84">路径 A</text>
+      <text x="1210" y="180" text-anchor="middle" font-size="11" font-weight="700" fill="#9aa6d8">路径 B</text>
+      <line x1="1018" y1="192" x2="1242" y2="192" stroke="#2a336a" stroke-width="1"/>
+
+      <g id="s5-row1" opacity="0">
+        <rect x="1010" y="204" width="240" height="26" rx="6" fill="#161d44"/>
+        <text x="1052" y="221" text-anchor="middle" font-size="10.5" fill="#c6cdf2">Local Pref</text>
+        <text id="s5-v1a" x="1150" y="221" text-anchor="middle" font-size="10.5" fill="#ffd76a">200</text>
+        <text id="s5-v1b" x="1210" y="221" text-anchor="middle" font-size="10.5" fill="#9aa6d8">100</text>
+        <text id="s5-b1" x="1244" y="221" text-anchor="end" font-size="9.5" font-weight="700" fill="#3ddc84">A 优</text>
+      </g>
+      <g id="s5-row2" opacity="0">
+        <rect x="1010" y="236" width="240" height="26" rx="6" fill="#161d44"/>
+        <text x="1052" y="253" text-anchor="middle" font-size="10.5" fill="#c6cdf2">AS_PATH</text>
+        <text id="s5-v2a" x="1150" y="253" text-anchor="middle" font-size="10.5" fill="#c6cdf2">2 跳</text>
+        <text id="s5-v2b" x="1210" y="253" text-anchor="middle" font-size="10.5" fill="#c6cdf2">2 跳</text>
+        <text id="s5-b2" x="1244" y="253" text-anchor="end" font-size="9.5" font-weight="700" fill="#9aa6d8">持平</text>
+      </g>
+      <g id="s5-row3" opacity="0">
+        <rect x="1010" y="268" width="240" height="26" rx="6" fill="#161d44"/>
+        <text x="1052" y="285" text-anchor="middle" font-size="10.5" fill="#c6cdf2">起源码</text>
+        <text id="s5-v3a" x="1150" y="285" text-anchor="middle" font-size="10.5" fill="#c6cdf2">IGP</text>
+        <text id="s5-v3b" x="1210" y="285" text-anchor="middle" font-size="10.5" fill="#c6cdf2">IGP</text>
+        <text id="s5-b3" x="1244" y="285" text-anchor="end" font-size="9.5" font-weight="700" fill="#9aa6d8">持平</text>
+      </g>
+      <g id="s5-row4" opacity="0">
+        <rect x="1010" y="300" width="240" height="26" rx="6" fill="#161d44"/>
+        <text x="1052" y="317" text-anchor="middle" font-size="10.5" fill="#c6cdf2">MED</text>
+        <text id="s5-v4a" x="1150" y="317" text-anchor="middle" font-size="10.5" fill="#c6cdf2">100</text>
+        <text id="s5-v4b" x="1210" y="317" text-anchor="middle" font-size="10.5" fill="#c6cdf2">100</text>
+        <text id="s5-b4" x="1244" y="317" text-anchor="end" font-size="9.5" font-weight="700" fill="#9aa6d8">持平</text>
+      </g>
+      <g id="s5-row5" opacity="0">
+        <rect x="1010" y="332" width="240" height="26" rx="6" fill="#161d44"/>
+        <text x="1052" y="349" text-anchor="middle" font-size="10.5" fill="#c6cdf2">IGP 开销</text>
+        <text id="s5-v5a" x="1150" y="349" text-anchor="middle" font-size="10.5" fill="#c6cdf2">相同</text>
+        <text id="s5-v5b" x="1210" y="349" text-anchor="middle" font-size="10.5" fill="#c6cdf2">相同</text>
+        <text id="s5-b5" x="1244" y="349" text-anchor="end" font-size="9.5" font-weight="700" fill="#9aa6d8">持平</text>
+      </g>
+      <g id="s5-row6" opacity="0">
+        <rect x="1010" y="364" width="240" height="26" rx="6" fill="#161d44"/>
+        <text x="1052" y="381" text-anchor="middle" font-size="10.5" fill="#c6cdf2">路由类型</text>
+        <text id="s5-v6a" x="1150" y="381" text-anchor="middle" font-size="10.5" fill="#c6cdf2">EBGP</text>
+        <text id="s5-v6b" x="1210" y="381" text-anchor="middle" font-size="10.5" fill="#c6cdf2">IBGP</text>
+        <text id="s5-b6" x="1244" y="381" text-anchor="end" font-size="9.5" font-weight="700" fill="#3ddc84">A 优</text>
+      </g>
+      <text x="1130" y="404" text-anchor="middle" font-size="10" fill="#7a86ff">依次比较，先比出高下即停</text>
+    </g>
+    <text id="s5-decide" x="175" y="222" text-anchor="middle" font-size="11" font-weight="700" fill="#9aa6d8" opacity="0">比较中…</text>
+    <text id="s5-win" x="640" y="596" text-anchor="middle" font-size="14" font-weight="700" fill="#3ddc84" opacity="0">胜出路径进入 IP 路由表转发，其余留作备用</text>
+  </g>
+
+  <!-- ================= 第六段：保活与撤销 ================= -->
+  <g id="stage6" opacity="0">
+    <line id="s6-l12" x1="245" y1="269" x2="335" y2="269" stroke="#3a46a0" stroke-width="1.6" opacity="0"/>
+    <line id="s6-l23" x1="465" y1="269" x2="535" y2="269" stroke="#3a46a0" stroke-width="1.6" opacity="0"/>
+    <line id="s6-l34" x1="665" y1="269" x2="755" y2="269" stroke="#3a46a0" stroke-width="1.6" opacity="0"/>
+
+    <g id="s6-r1" opacity="0"><rect id="s6-r1box" x="115" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="180" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R1</text><text x="180" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">10.0.0.1</text></g>
+    <g id="s6-r2" opacity="0"><rect id="s6-r2box" x="335" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="400" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R2</text><text x="400" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">203.0.113.1</text></g>
+    <g id="s6-r3" opacity="0"><rect id="s6-r3box" x="535" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="600" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R3</text><text x="600" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">203.0.113.5</text></g>
+    <g id="s6-r4" opacity="0"><rect id="s6-r4box" x="755" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="820" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R4</text><text x="820" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">172.16.0.1</text></g>
+
+    <g id="s6-x" opacity="0">
+      <line x1="483" y1="255" x2="517" y2="283" stroke="#ff5b6e" stroke-width="3" stroke-linecap="round"/>
+      <line x1="517" y1="255" x2="483" y2="283" stroke="#ff5b6e" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <text id="s6-down" x="500" y="330" text-anchor="middle" font-size="11.5" font-weight="700" fill="#ff5b6e" opacity="0">会话 Down · 撤销前缀</text>
+
+    <g id="s6-panel" opacity="0">
+      <rect x="1000" y="160" width="260" height="160" rx="12" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="1018" y="188" font-size="12" font-weight="700" fill="#c6cdf2">会话保活</text>
+      <line x1="1018" y1="198" x2="1242" y2="198" stroke="#2a336a" stroke-width="1"/>
+      <text x="1018" y="228" font-size="11.5" fill="#9aa6d8">Keepalive 间隔 <tspan fill="#ffd76a">60 s</tspan></text>
+      <rect x="1018" y="238" width="224" height="8" rx="4" fill="#05071a" stroke="#2a336a" stroke-width="1"/>
+      <rect id="s6-bar1" x="1019" y="239" width="0" height="6" rx="3" fill="#4aa8ff"/>
+      <text x="1018" y="276" font-size="11.5" fill="#9aa6d8">Hold Time <tspan fill="#ffd76a">180 s</tspan>，超时判失效</text>
+      <rect x="1018" y="286" width="224" height="10" rx="5" fill="#05071a" stroke="#2a336a" stroke-width="1"/>
+      <rect id="s6-bar" x="1019" y="287" width="0" height="8" rx="4" fill="#ffd76a"/>
+    </g>
+    <text id="s6-fail" x="640" y="596" text-anchor="middle" font-size="14" font-weight="700" fill="#3ddc84" opacity="0">邻居断开即撤销前缀，流量切到备用路径</text>
+  </g>
+
+  <!-- ================= 第七段：双归属 ================= -->
+  <g id="stage7" opacity="0">
+    <line id="s7-l12" x1="285" y1="256" x2="535" y2="213" stroke="#3ddc84" stroke-width="2.4" opacity="0"/>
+    <line id="s7-l13" x1="285" y1="282" x2="535" y2="345" stroke="#5a64a8" stroke-width="1.4" stroke-dasharray="6 5" opacity="0"/>
+    <text id="s7-lb1" x="410" y="228" text-anchor="middle" font-size="10" fill="#9aa6d8" opacity="0">EBGP</text>
+    <text id="s7-lb2" x="410" y="326" text-anchor="middle" font-size="10" fill="#9aa6d8" opacity="0">EBGP</text>
+
+    <g id="s7-r1" opacity="0"><rect id="s7-r1box" x="155" y="236" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="220" y="266" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R1</text><text x="220" y="286" text-anchor="middle" font-size="10" fill="#9aa6d8">10.0.0.1</text></g>
+    <g id="s7-r2" opacity="0"><rect id="s7-r2box" x="535" y="180" width="130" height="66" rx="10" fill="url(#hotFill)" stroke="#3ddc84" stroke-width="2.2"/><text x="600" y="210" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R2</text><text x="600" y="230" text-anchor="middle" font-size="10" fill="#9aa6d8">运营商 A</text></g>
+    <g id="s7-r3" opacity="0"><rect id="s7-r3box" x="535" y="312" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/><text x="600" y="342" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R3</text><text x="600" y="362" text-anchor="middle" font-size="10" fill="#9aa6d8">运营商 B</text></g>
+    <g id="s7-badge" opacity="0"><rect x="520" y="266" width="160" height="30" rx="15" fill="#0d2f22" stroke="#3ddc84" stroke-width="1.4"/><text x="600" y="286" text-anchor="middle" font-size="11" font-weight="700" fill="#3ddc84">✓ 主用 · 最优</text></g>
+
+    <g id="s7-vip1" opacity="0"><rect x="415" y="54" width="260" height="58" rx="10" fill="#0d2f22" stroke="#3ddc84" stroke-width="1.6" stroke-dasharray="6 4"/><text x="545" y="78" text-anchor="middle" font-size="11.5" font-weight="700" fill="#3ddc84">主链路 · R2 · Local Pref 200</text><text x="545" y="99" text-anchor="middle" font-size="9.5" fill="#9aa6d8">平时优先走这条</text></g>
+    <g id="s7-vip2" opacity="0"><rect x="700" y="54" width="260" height="58" rx="10" fill="#161d44" stroke="#5a64a8" stroke-width="1.5" stroke-dasharray="6 4"/><text x="830" y="78" text-anchor="middle" font-size="11.5" font-weight="700" fill="#9aa6d8">备链路 · R3 · Local Pref 100</text><text x="830" y="99" text-anchor="middle" font-size="9.5" fill="#7a86ff">平时只待命</text></g>
+
+    <g id="s7-cfg" opacity="0">
+      <rect x="1000" y="180" width="260" height="130" rx="12" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="1018" y="204" font-size="11.5" font-weight="700" fill="#c6cdf2">配置 · 主用链路优先级</text>
+      <line x1="1018" y1="214" x2="1242" y2="214" stroke="#2a336a" stroke-width="1"/>
+      <rect x="1012" y="226" width="236" height="42" rx="6" fill="#05071a" stroke="#2a336a" stroke-width="1"/>
+      <text x="1020" y="252" font-size="10"><tspan fill="#4aa8ff">peer 203.0.113.1</tspan><tspan fill="#c6cdf2"> local-preference </tspan><tspan fill="#ffd76a">200</tspan></text>
+      <text x="1018" y="292" font-size="9.5" fill="#9aa6d8">主用链路优先级调高，备链路保持 100</text>
+    </g>
+    <text id="s7-note" x="640" y="596" text-anchor="middle" font-size="14" font-weight="700" fill="#3ddc84" opacity="0">主链路故障，流量自动切到备用链路</text>
+  </g>
+
+  <!-- ================= 第八段：回顾 · 对比 · 测验 ================= -->
+  <g id="stage8" opacity="0">
+    <text id="s8-title" x="640" y="96" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff">回顾 · 三件事</text>
+
+    <g id="s8-c1" opacity="0">
+      <rect x="170" y="232" width="270" height="150" rx="14" fill="#101533" stroke="#4aa8ff" stroke-width="1.8"/>
+      <text x="305" y="288" text-anchor="middle" font-size="17" font-weight="700" fill="#4aa8ff">① 邻居会话</text>
+      <text x="305" y="328" text-anchor="middle" font-size="12.5" fill="#9aa6d8">TCP 179，手工指定 Peer</text>
+      <text x="305" y="356" text-anchor="middle" font-size="11" fill="#5f6ba8">不自动发现，会话到 Established</text>
+    </g>
+    <g id="s8-c2" opacity="0">
+      <rect x="505" y="232" width="270" height="150" rx="14" fill="#101533" stroke="#7a86ff" stroke-width="1.8"/>
+      <text x="640" y="288" text-anchor="middle" font-size="17" font-weight="700" fill="#7a86ff">② 路径属性</text>
+      <text x="640" y="328" text-anchor="middle" font-size="12.5" fill="#9aa6d8">AS_PATH · 下一跳 · LocalPref · MED</text>
+      <text x="640" y="356" text-anchor="middle" font-size="11" fill="#5f6ba8">随 UPDATE 报文一起携带</text>
+    </g>
+    <g id="s8-c3" opacity="0">
+      <rect x="840" y="232" width="270" height="150" rx="14" fill="#101533" stroke="#3ddc84" stroke-width="1.8"/>
+      <text x="975" y="288" text-anchor="middle" font-size="17" font-weight="700" fill="#3ddc84">③ 选路防环</text>
+      <text x="975" y="328" text-anchor="middle" font-size="12.5" fill="#9aa6d8">按属性比较选出最优</text>
+      <text x="975" y="356" text-anchor="middle" font-size="11" fill="#5f6ba8">AS_PATH 防止跨网环路</text>
+    </g>
+
+    <g id="s8-key" opacity="0">
+      <text x="640" y="466" text-anchor="middle" font-size="26" font-weight="700" fill="#e8ecff">手工建邻居 · 带属性宣告 · 选优防环</text>
+    </g>
+
+    <text id="s8-ttl" x="640" y="146" text-anchor="middle" font-size="19" font-weight="700" fill="#8fa0ff" opacity="0">内部协议 IGP 和 BGP，差在哪</text>
+    <g id="s8-tbl" opacity="0">
+      <rect x="220" y="168" width="840" height="300" rx="12" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="330" y="204" text-anchor="middle" font-size="13" font-weight="700" fill="#9aa6d8">对比项</text>
+      <text x="640" y="204" text-anchor="middle" font-size="13" font-weight="700" fill="#ff8a5b">IGP 内部协议</text>
+      <text x="950" y="204" text-anchor="middle" font-size="13" font-weight="700" fill="#4aa8ff">BGP</text>
+      <line x1="220" y1="220" x2="1060" y2="220" stroke="#2a336a" stroke-width="1"/>
+      <g id="s8-r1" opacity="0">
+        <text x="330" y="262" text-anchor="middle" font-size="12.5" fill="#9aa6d8">作用域</text>
+        <text x="640" y="262" text-anchor="middle" font-size="12.5" fill="#c6cdf2">一个 AS 内</text>
+        <text x="950" y="262" text-anchor="middle" font-size="12.5" fill="#c6cdf2">跨 AS 之间</text>
+      </g>
+      <g id="s8-r2" opacity="0">
+        <text x="330" y="308" text-anchor="middle" font-size="12.5" fill="#9aa6d8">邻居发现</text>
+        <text x="640" y="308" text-anchor="middle" font-size="12.5" fill="#c6cdf2">自动发现邻居</text>
+        <text x="950" y="308" text-anchor="middle" font-size="12.5" fill="#c6cdf2">手工指定 peer</text>
+      </g>
+      <g id="s8-r3" opacity="0">
+        <text x="330" y="354" text-anchor="middle" font-size="12.5" fill="#9aa6d8">路由度量</text>
+        <text x="640" y="354" text-anchor="middle" font-size="12.5" fill="#c6cdf2">链路开销等</text>
+        <text x="950" y="354" text-anchor="middle" font-size="12.5" fill="#c6cdf2">路径属性与策略</text>
+      </g>
+      <g id="s8-r4" opacity="0">
+        <text x="330" y="400" text-anchor="middle" font-size="12.5" fill="#9aa6d8">更新方式</text>
+        <text x="640" y="400" text-anchor="middle" font-size="12.5" fill="#c6cdf2">泛洪刷新</text>
+        <text x="950" y="400" text-anchor="middle" font-size="12.5" fill="#c6cdf2">按邻居交换 UPDATE</text>
+      </g>
+      <g id="s8-r5" opacity="0">
+        <text x="330" y="446" text-anchor="middle" font-size="12.5" fill="#9aa6d8">防环机制</text>
+        <text x="640" y="446" text-anchor="middle" font-size="12.5" fill="#c6cdf2">区域与算法</text>
+        <text x="950" y="446" text-anchor="middle" font-size="12.5" fill="#c6cdf2">AS_PATH 防环</text>
+      </g>
+    </g>
+
+    <g id="s8-chain" opacity="0">
+      <g id="s8-ch1">
+        <rect x="230" y="270" width="230" height="86" rx="14" fill="#101533" stroke="#5a64a8" stroke-width="1.5"/>
+        <text x="345" y="320" text-anchor="middle" font-size="15" font-weight="700" fill="#c6cdf2">邻居 Established？</text>
+      </g>
+      <g id="s8-ch2">
+        <rect x="525" y="270" width="230" height="86" rx="14" fill="#101533" stroke="#5a64a8" stroke-width="1.5"/>
+        <text x="640" y="320" text-anchor="middle" font-size="15" font-weight="700" fill="#c6cdf2">前缀收到没？</text>
+      </g>
+      <g id="s8-ch3">
+        <rect x="820" y="270" width="230" height="86" rx="14" fill="#101533" stroke="#5a64a8" stroke-width="1.5"/>
+        <text x="935" y="320" text-anchor="middle" font-size="15" font-weight="700" fill="#c6cdf2">属性与策略？</text>
+      </g>
+      <line x1="460" y1="313" x2="525" y2="313" stroke="#3a46a0" stroke-width="2" marker-end="url(#arD)"/>
+      <line x1="755" y1="313" x2="820" y2="313" stroke="#3a46a0" stroke-width="2" marker-end="url(#arD)"/>
+    </g>
+    <g id="s8-q1" opacity="0"><text x="345" y="392" text-anchor="middle" font-size="12.5" fill="#3ddc84">会话起没起来？</text></g>
+    <g id="s8-q2" opacity="0"><text x="640" y="392" text-anchor="middle" font-size="12.5" fill="#3ddc84">邻居路由表里有没有？</text></g>
+    <g id="s8-q3" opacity="0"><text x="935" y="392" text-anchor="middle" font-size="12.5" fill="#3ddc84">选路有没有被拦？</text></g>
+
+    <g id="s8-quiz" opacity="0" transform="translate(0,70)">
+      <text x="640" y="118" text-anchor="middle" font-size="22" font-weight="700" fill="#ffffff">随堂小测验</text>
+
+      <g id="s8-q1g" opacity="0">
+        <text x="640" y="178" text-anchor="middle" font-size="19" fill="#e8ecff">第一题：BGP 邻居基于哪个 TCP 端口建立会话？</text>
+        <g id="s8-q1a" opacity="0">
+          <rect x="380" y="212" width="520" height="46" rx="12" fill="#161d44" stroke="#2a336a" stroke-width="1.4"/>
+          <circle cx="414" cy="235" r="14" fill="#232c66"/>
+          <text x="414" y="240" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">A</text>
+          <text x="450" y="240" font-size="16" fill="#c6cdf2">179 端口</text>
+        </g>
+        <g id="s8-q1b" opacity="0">
+          <rect x="380" y="268" width="520" height="46" rx="12" fill="#161d44" stroke="#2a336a" stroke-width="1.4"/>
+          <circle cx="414" cy="291" r="14" fill="#232c66"/>
+          <text x="414" y="296" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">B</text>
+          <text x="450" y="296" font-size="16" fill="#c6cdf2">520 端口</text>
+        </g>
+        <g id="s8-q1c" opacity="0">
+          <rect x="380" y="324" width="520" height="46" rx="12" fill="#161d44" stroke="#2a336a" stroke-width="1.4"/>
+          <circle cx="414" cy="347" r="14" fill="#232c66"/>
+          <text x="414" y="352" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">C</text>
+          <text x="450" y="352" font-size="16" fill="#c6cdf2">89 端口</text>
+        </g>
+        <text id="s8-q1x" x="640" y="410" text-anchor="middle" font-size="16" fill="#3ddc84" opacity="0">正确：A，BGP 基于 TCP 179 建立邻居会话</text>
+      </g>
+
+      <g id="s8-q2g" opacity="0">
+        <text x="640" y="178" text-anchor="middle" font-size="19" fill="#e8ecff">第二题：收到 AS_PATH 里包含本 AS 号的路由，怎么处理？</text>
+        <g id="s8-q2a" opacity="0">
+          <rect x="380" y="212" width="520" height="46" rx="12" fill="#161d44" stroke="#2a336a" stroke-width="1.4"/>
+          <circle cx="414" cy="235" r="14" fill="#232c66"/>
+          <text x="414" y="240" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">A</text>
+          <text x="450" y="240" font-size="16" fill="#c6cdf2">调高优先级后再使用</text>
+        </g>
+        <g id="s8-q2b" opacity="0">
+          <rect x="380" y="268" width="520" height="46" rx="12" fill="#161d44" stroke="#2a336a" stroke-width="1.4"/>
+          <circle cx="414" cy="291" r="14" fill="#232c66"/>
+          <text x="414" y="296" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">B</text>
+          <text x="450" y="296" font-size="16" fill="#c6cdf2">继续转发给其他邻居</text>
+        </g>
+        <g id="s8-q2c" opacity="0">
+          <rect x="380" y="324" width="520" height="46" rx="12" fill="#161d44" stroke="#2a336a" stroke-width="1.4"/>
+          <circle cx="414" cy="347" r="14" fill="#232c66"/>
+          <text x="414" y="352" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">C</text>
+          <text x="450" y="352" font-size="16" fill="#c6cdf2">直接丢弃，防止环路</text>
+        </g>
+        <text id="s8-q2x" x="640" y="410" text-anchor="middle" font-size="16" fill="#3ddc84" opacity="0">正确：C，路径绕回自己 AS，说明环路，直接丢弃</text>
+      </g>
+
+      <g id="s8-q3g" opacity="0">
+        <text x="640" y="178" text-anchor="middle" font-size="19" fill="#e8ecff">第三题：Local Preference 的比较规则是什么？</text>
+        <g id="s8-q3a" opacity="0">
+          <rect x="380" y="212" width="520" height="46" rx="12" fill="#161d44" stroke="#2a336a" stroke-width="1.4"/>
+          <circle cx="414" cy="235" r="14" fill="#232c66"/>
+          <text x="414" y="240" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">A</text>
+          <text x="450" y="240" font-size="16" fill="#c6cdf2">越小越优先</text>
+        </g>
+        <g id="s8-q3b" opacity="0">
+          <rect x="380" y="268" width="520" height="46" rx="12" fill="#161d44" stroke="#2a336a" stroke-width="1.4"/>
+          <circle cx="414" cy="291" r="14" fill="#232c66"/>
+          <text x="414" y="296" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">B</text>
+          <text x="450" y="296" font-size="16" fill="#c6cdf2">越大越优先</text>
+        </g>
+        <g id="s8-q3c" opacity="0">
+          <rect x="380" y="324" width="520" height="46" rx="12" fill="#161d44" stroke="#2a336a" stroke-width="1.4"/>
+          <circle cx="414" cy="347" r="14" fill="#232c66"/>
+          <text x="414" y="352" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">C</text>
+          <text x="450" y="352" font-size="16" fill="#c6cdf2">不参与选路</text>
+        </g>
+        <text id="s8-q3x" x="640" y="410" text-anchor="middle" font-size="16" fill="#3ddc84" opacity="0">正确：B，Local Preference 越大越优先，默认 100</text>
+      </g>
+    </g>
+
+    <g id="s8-end" opacity="0">
+      <text x="640" y="392" text-anchor="middle" font-size="30" font-weight="800" fill="#ffffff">一条 BGP 会话，一条最优路径，跨 AS 可达</text>
+      <text x="640" y="452" text-anchor="middle" font-size="20" fill="#9aa6d8">邻居手工指定，路径按策略选优，AS_PATH 防环</text>
+      <text x="640" y="548" text-anchor="middle" font-size="22" fill="#4aa8ff" letter-spacing="4">本节课到这里，感谢观看！</text>
+      <line x1="560" y1="498" x2="720" y2="498" stroke="#2a336a" stroke-width="1"/>
+    </g>
+  </g>
+
+  <!-- 六步导航 -->
+  <g id="stepper" opacity="0">
+    <g id="stp1">
+      <rect x="267" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="325" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">① 邻居会话</text>
+    </g>
+    <g id="stp2">
+      <rect x="393" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="451" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">② 宣告路由</text>
+    </g>
+    <g id="stp3">
+      <rect x="519" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="577" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">③ AS_PATH</text>
+    </g>
+    <g id="stp4">
+      <rect x="645" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="703" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">④ 选路比较</text>
+    </g>
+    <g id="stp5">
+      <rect x="771" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="829" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">⑤ 保活撤销</text>
+    </g>
+    <g id="stp6">
+      <rect x="897" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="955" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">⑥ 双归属</text>
+    </g>
+  </g>
+
+  <!-- 固定字幕条 -->
+  <g>
+    <rect x="0" y="620" width="1280" height="54" fill="#05071a" opacity="0.82"/>
+    <text id="subtitle" x="640" y="654" text-anchor="middle" font-size="22" fill="#e8ecff"></text>
+  </g>
+</svg>
+</div>
+
+<div class="controls">
+  <button class="btn" id="playBtn" title="播放 / 暂停">▶</button>
+  <div class="progress-track" id="track">
+    <div class="progress-fill" id="fill"></div>
+    <div class="progress-thumb" id="thumb"></div>
+  </div>
+  <span class="frame-label" id="frameLabel">0 / 10800</span>
+  <span class="time-label" id="timeLabel">00:00 / 06:00</span>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var FPS = 30, TOTAL_FRAMES = 10800, START_FRAME = 0;
+  var playing = false, currentFrame = 0, startTime = 0, pausedElapsed = 0, rafId = null;
+
+  var SUBS = [
+[4, 145, "本微课讲解 BGP 如何在自治系统之间传递路由。"],
+[153, 265, "企业内网里，OSPF、IS-IS 这类内部协议，"],
+[273, 368, "已经能把所有内网路由器打通。"],
+[376, 536, "可出了自己的网络，对面是成千上万的其他自治系统，"],
+[544, 682, "不可能让所有路由器互相跑同一种内部协议。"],
+[690, 786, "跨系统之间的路由，交给谁来传？"],
+[794, 901, "这就是 BGP，边界网关协议要解决的。"],
+[909, 1024, "内部协议管内网，BGP 管跨网，分工不同。"],
+[1090, 1208, "第一步，先和对端路由器建立邻居会话。"],
+[1216, 1344, "BGP 邻居叫对等体，必须手工指定对方地址，"],
+[1352, 1411, "不会自动发现邻居。"],
+[1419, 1558, "两台路由器之间先建立一条 TCP 连接，端口 179。"],
+[1566, 1722, "会话依次经过 Idle、Connect、OpenSent、OpenConfirm，"],
+[1730, 1858, "最后进入 Established，邻居才算建立完成。"],
+[1866, 1998, "和不同 AS 的邻居叫 EBGP，同一 AS 内的叫 IBGP。"],
+[2006, 2156, "配置上先启动 BGP，再用 peer 命令指定对端和 AS 号。"],
+[2164, 2274, "邻居地址和 AS 号配错，会话就起不来。"],
+[2282, 2414, "会话没建好之前，双方不交换任何路由前缀。"],
+[2530, 2640, "第二步，邻居建立之后，就开始交换路由前缀。"],
+[2648, 2798, "BGP 用 UPDATE 报文，把路由和路径属性一起发过去。"],
+[2806, 2929, "报文中带着目标前缀，比如 203.0.113.0/24。"],
+[2937, 3112, "每条路由还携带一组属性：下一跳、AS_PATH、本地优先级、MED。"],
+[3120, 3234, "对端收到后，先存进自己的 BGP 路由表，"],
+[3242, 3315, "再参与后续的选路比较。"],
+[3323, 3462, "路由只在邻居之间传递，不会在 AS 内自动扩散。"],
+[3470, 3579, "这也是 IBGP 邻居要逐跳配置的原因。"],
+[3587, 3726, "没通过 peer 宣告的网段，邻居路由表里看不到。"],
+[3790, 3913, "第三步，看 BGP 最重要的防环属性：AS_PATH。"],
+[3921, 4081, "路由每经过一个 AS，就把自己的 AS 号加到路径最前面。"],
+[4089, 4171, "从 AS100 出发，路径先是 100，"],
+[4179, 4252, "经过 AS200，变成 200、100，"],
+[4260, 4359, "再到 AS300，路径就是 300、200、100。"],
+[4367, 4506, "如果收到一条路由，路径里已经有自己的 AS 号，"],
+[4514, 4617, "说明路由绕了一圈回来，直接丢弃。"],
+[4750, 4885, "第四步，到同一个前缀往往有好几条 BGP 路径，"],
+[4893, 5018, "路由器要按优先级比较，只选出一条最优。"],
+[5026, 5161, "先比 Local Preference，本地优先级高的优先，"],
+[5169, 5217, "默认值是 100。"],
+[5225, 5343, "再比 AS_PATH 长度，经过的 AS 越少越优先。"],
+[5351, 5470, "然后看起源码，IGP 高于 EGP，高于不完整。"],
+[5478, 5572, "接着比 MED，MED 小的优先。"],
+[5612, 5740, "再看下一跳的 IGP 开销，开销小的优先；EBGP 邻居也优于 IBGP。"],
+[5748, 5866, "比较胜出的路径，才放进 IP 路由表转发。"],
+[5874, 5974, "其余路径留在 BGP 表中，作为备用。"],
+[5982, 6128, "选路规则可以被策略覆盖，规划时要先定优先级。"],
+[6250, 6339, "第五步，邻居之间要维持会话。"],
+[6347, 6452, "默认每 60 秒发一个 Keepalive 报文，"],
+[6460, 6603, "保持时间是 180 秒，超时没收到就判定邻居失效。"],
+[6611, 6714, "链路一旦断开，会话立刻进入 Down，"],
+[6722, 6838, "路由器撤销通过这条邻居学到的前缀，"],
+[6846, 6948, "流量自动切到剩下的备用路径上。"],
+[6956, 7045, "会话恢复后，再重新交换路由。"],
+[7053, 7192, "Keepalive 一直收到，会话就保持 Established。"],
+[7210, 7342, "第六步，企业出口可以双上联到两家运营商。"],
+[7350, 7448, "路由器同时和两家建立 BGP 会话，"],
+[7456, 7551, "收到两条去往同一前缀的路径。"],
+[7559, 7698, "用 Local Preference 指定主用链路，优先级 200，"],
+[7706, 7806, "备用链路优先级 100，平时只待命。"],
+[7814, 7939, "主链路出故障，流量就自动切到备用链路。"],
+[7947, 8079, "两条链路也可以按目的前缀分流，各走一半。"],
+[8087, 8212, "双归属让出口既有冗余，又能做策略控制。"],
+[8220, 8334, "两条路径同时存在，选路只挑最优那条走。"],
+[8350, 8443, "整个 BGP 的过程，其实就三件事。"],
+[8451, 8569, "手工建立邻居会话，携带属性宣告路由，"],
+[8577, 8702, "再按属性比较选出最优，并用 AS_PATH 防环。"],
+[8710, 8824, "和内部协议比，BGP 面向自治系统之间，"],
+[8832, 8944, "邻居手工指定，按策略选路，路径可控。"],
+[8952, 9080, "排障按顺序：先看邻居是不是 Established，"],
+[9088, 9225, "邻居没起来，先查 peer 地址、AS 号和 TCP 连通性。"],
+[9233, 9358, "前缀在但不通，再看选路属性和路由策略。"],
+[9600, 9731, "下面进入随堂小测验，检验一下学到的内容。"],
+[9748, 9868, "第一题：BGP 邻居基于哪个 TCP 端口建立会话？"],
+[9912, 9981, "答案是 A：179 端口。"],
+[9994, 10125, "第二题：收到 AS_PATH 里包含本 AS 号的路由，怎么处理？"],
+[10130, 10221, "答案是 C：直接丢弃，防止环路。"],
+[10238, 10356, "第三题：Local Preference 的比较规则是什么？"],
+[10363, 10461, "答案是 B：优先级越大越优先。"],
+[10500, 10602, "一条 BGP 会话，一条最优路径，跨 AS 可达。"],
+[10639, 10758, "本节课到这里，感谢观看。"],
+  ];
+
+  var STAGE_END = [1080, 2520, 3780, 4740, 6240, 7200, 8340, 10800];
+
+  function $(id){ return document.getElementById(id); }
+  function t(a,b,f){ return Math.min(1,Math.max(0,(f-a)/(b-a))); }
+  function ease(p){ return 0.5-0.5*Math.cos(Math.PI*p); }
+  function appear(a,b,f){ return f<a?0:Math.min(1,(f-a)/20); }
+  function setOpacity(el,op){ if(el) el.setAttribute("opacity", Math.round(Math.min(1,Math.max(0,op))*100)/100); }
+  function lerp(a,b,p){ return a+(b-a)*p; }
+
+  function pop(gid, cx, cy, start, f, dur){
+    var g=$(gid); if(!g) return;
+    dur = dur || 18;
+    var p = Math.min(1,(f-start)/dur);
+    if(p<=0){ setOpacity(g,0); return; }
+    var e = ease(p), k = 0.9+0.1*e, dy = (1-e)*14;
+    setOpacity(g, p);
+    g.setAttribute("transform","translate("+cx+","+(cy+dy).toFixed(1)+") scale("+k.toFixed(3)+") translate("+(-cx)+","+(-cy)+")");
+  }
+  function placePkt(gid, cx, cy){
+    var g=$(gid); if(!g) return;
+    var box=g.querySelector("rect"); if(!box) return;
+    var w=parseFloat(box.getAttribute("width")), h=parseFloat(box.getAttribute("height"));
+    g.setAttribute("transform","translate("+(cx-w/2)+","+(cy-h/2)+")");
+  }
+  function slidePre(gid,start,f,dur,dx){
+    var g=$(gid); if(!g) return;
+    var p=t(start,start+(dur||22),f);
+    if(p<=0){ setOpacity(g,0); return; }
+    var e=ease(p);
+    setOpacity(g,p);
+    g.setAttribute("transform","translate("+((1-e)*dx).toFixed(1)+",0)");
+  }
+  function nodeState(el, mode){
+    if(!el) return;
+    if(mode==="hot"){ el.setAttribute("stroke","#4aa8ff"); el.setAttribute("stroke-width","2.2"); el.setAttribute("fill","url(#hotFill)"); }
+    else if(mode==="ok"){ el.setAttribute("stroke","#3ddc84"); el.setAttribute("stroke-width","2.2"); el.setAttribute("fill","url(#okFill)"); }
+    else if(mode==="bad"){ el.setAttribute("stroke","#ff5b6e"); el.setAttribute("stroke-width","2.2"); el.setAttribute("fill","url(#badFill)"); }
+    else { el.setAttribute("stroke","#5a64a8"); el.setAttribute("stroke-width","1.5"); el.setAttribute("fill","url(#devFill)"); }
+  }
+  function rise(gid,start,f,dur){
+    var g=$(gid); if(!g) return;
+    var p=t(start,start+(dur||14),f);
+    setOpacity(g,p);
+    g.setAttribute("transform","translate(0,"+((1-ease(p))*12).toFixed(1)+")");
+  }
+  function qopt(id, mode){
+    var g=$(id); if(!g) return;
+    var rc=g.querySelector("rect"), cir=g.querySelector("circle"), tx=g.querySelectorAll("text");
+    var on = mode==="right", bad = mode==="wrong";
+    if(rc){
+      rc.setAttribute("fill", on?"#0d2f22":(bad?"#2a1220":"#161d44"));
+      rc.setAttribute("stroke", on?"#3ddc84":(bad?"#ff5b6e":"#2a336a"));
+      rc.setAttribute("stroke-width", (on||bad)?"1.8":"1.4");
+    }
+    if(cir) cir.setAttribute("fill", on?"#1d6b48":(bad?"#6b2130":"#232c66"));
+    if(tx[0]) tx[0].setAttribute("fill", on?"#3ddc84":"#e8ecff");
+    if(tx[1]) tx[1].setAttribute("fill", on?"#c8f5da":(bad?"#ffb3bd":"#c6cdf2"));
+  }
+
+  /* ---------- 第一段：为什么需要 BGP ---------- */
+  function drawStage1(f){
+    setOpacity($("s1-top"), t(20,40,f)*(1-t(880,900,f)));
+    setOpacity($("s1-ctx"), t(20,40,f)*(1-t(880,900,f)));
+    setOpacity($("s1-title"), t(4,24,f)*(1-t(74,98,f)));
+
+    setOpacity($("s1-net"), t(153,173,f));
+    setOpacity($("s1-pc1"), t(159,179,f));
+    setOpacity($("s1-r1"), t(186,206,f));
+    setOpacity($("s1-link"), t(166,186,f));
+
+    setOpacity($("s1-outlink"), t(376,396,f));
+    setOpacity($("s1-other"), t(376,396,f));
+    setOpacity($("s1-outlabel"), t(396,416,f));
+    setOpacity($("s1-ask"), t(690,712,f));
+    pop("s1-card",640,426,794,f,18);
+    setOpacity($("s1-card"), t(794,814,f));
+
+    /* 段尾留白：探测报文沿跨 AS 链路单向走一趟，保持画面有动态 */
+    if(f>=909 && f<1024){
+      var u=((f-909)/115);
+      var px=lerp(325,900,ease(Math.min(1,u)));
+      var probe=document.createElementNS("http://www.w3.org/2000/svg","circle");
+      probe.setAttribute("cx",px.toFixed(1)); probe.setAttribute("cy","269"); probe.setAttribute("r","4.5");
+      probe.setAttribute("fill","#4aa8ff"); probe.setAttribute("filter","url(#glow)");
+      probe.setAttribute("opacity",(Math.sin(Math.PI*Math.min(1,u))*0.9).toFixed(2));
+      $("stage1").appendChild(probe);
+      /* 只留最近一帧探针，避免堆积 */
+      var kids=$("stage1").querySelectorAll("circle");
+      for(var i=0;i<kids.length-1;i++){ if(kids[i].getAttribute("cy")==="269") $("stage1").removeChild(kids[i]); }
+    }
+  }
+
+  /* ---------- 第二段：邻居会话 ---------- */
+  function drawStage2(f){
+    setOpacity($("s2-a1"), t(1090,1110,f));
+    setOpacity($("s2-a2"), t(1096,1116,f));
+    setOpacity($("s2-a3"), t(1102,1122,f));
+    setOpacity($("s2-l12"), t(1116,1136,f));
+    setOpacity($("s2-l23"), t(1122,1142,f));
+    setOpacity($("s2-l34"), t(1128,1148,f));
+    setOpacity($("s2-lb1"), t(1160,1180,f));
+    setOpacity($("s2-lb2"), t(1166,1186,f));
+    setOpacity($("s2-lb3"), t(1172,1192,f));
+    pop("s2-r1",180,269,1116,f,18); setOpacity($("s2-r1"), t(1116,1136,f));
+    pop("s2-r2",400,269,1130,f,18); setOpacity($("s2-r2"), t(1130,1150,f));
+    pop("s2-r3",600,269,1144,f,18); setOpacity($("s2-r3"), t(1144,1164,f));
+    pop("s2-r4",820,269,1158,f,18); setOpacity($("s2-r4"), t(1158,1178,f));
+    setOpacity($("s2-p1"), t(1170,1190,f));
+    setOpacity($("s2-p2"), t(1176,1196,f));
+    setOpacity($("s2-pc1"), t(1170,1190,f));
+    setOpacity($("s2-s1"), t(1176,1196,f));
+
+    /* 状态机五步：随字幕依次点亮 */
+    var st=[["s2-st1",1566,1586],["s2-st2",1596,1616],["s2-st3",1626,1646],["s2-st4",1656,1676],["s2-st5",1730,1750]];
+    for(var i=0;i<st.length;i++){
+      var on=t(st[i][1],st[i][2],f);
+      var g=$(st[i][0]), rc=g.querySelector("rect"), tx=g.querySelector("text");
+      rc.setAttribute("fill", on>0.05?"#16305a":"#0d1130");
+      rc.setAttribute("stroke", on>0.05?"#4aa8ff":"#2a336a");
+      tx.setAttribute("fill", on>0.05?"#e8ecff":"#5f6ba8");
+      setOpacity(g,1);
+    }
+
+    pop("s2-cfg",1130,220,2006,f,20);
+    setOpacity($("s2-cfg"), t(2006,2026,f));
+
+    /* TCP 179 报文：R1 → R2 走一趟（1419–1558） */
+    if(f>=1419 && f<1558){
+      var u=((f-1419)/120);
+      placePkt("s2-pkt", lerp(245,335,ease(Math.min(1,u))), 269);
+      setOpacity($("s2-pkt"), Math.sin(Math.PI*Math.min(1,u))*0.95);
+    } else { setOpacity($("s2-pkt"),0); }
+
+    /* 段尾：会话 Established 后，保活小包沿主链路往返一趟 */
+    if(f>=2282 && f<2414){
+      var uu=((f-2282)/120);
+      var back=Math.floor(uu*2)%2===0;
+      var x=back?lerp(245,335,ease(uu%0.5*2)):lerp(335,245,ease(uu%0.5*2));
+      placePkt("s2-pkt", x, 269);
+      setOpacity($("s2-pkt"), 0.85);
+    }
+  }
+
+  /* ---------- 第三段：UPDATE 宣告 ---------- */
+  function drawStage3(f){
+    setOpacity($("s3-a1"), t(2530,2550,f));
+    setOpacity($("s3-a2"), t(2536,2556,f));
+    setOpacity($("s3-a3"), t(2542,2562,f));
+    setOpacity($("s3-l12"), t(2556,2576,f));
+    setOpacity($("s3-l23"), t(2562,2582,f));
+    setOpacity($("s3-l34"), t(2568,2588,f));
+    pop("s3-r1",180,269,2556,f,18); setOpacity($("s3-r1"), t(2556,2576,f));
+    pop("s3-r2",400,269,2570,f,18); setOpacity($("s3-r2"), t(2570,2590,f));
+    pop("s3-r3",600,269,2584,f,18); setOpacity($("s3-r3"), t(2584,2604,f));
+    pop("s3-r4",820,269,2598,f,18); setOpacity($("s3-r4"), t(2598,2618,f));
+    setOpacity($("s3-p1"), t(2610,2630,f));
+    setOpacity($("s3-p2"), t(2616,2636,f));
+    setOpacity($("s3-pc1"), t(2610,2630,f));
+    setOpacity($("s3-s1"), t(2616,2636,f));
+
+    pop("s3-panel",1130,245,2806,f,20); setOpacity($("s3-panel"), t(2806,2826,f));
+    setOpacity($("s3-pref"), t(2806,2826,f));
+    setOpacity($("s3-attr1"), t(2937,2957,f));
+    setOpacity($("s3-attr2"), t(2937,2957,f));
+    setOpacity($("s3-attr3"), t(2937,2957,f));
+    setOpacity($("s3-attr4"), t(2937,2957,f));
+    pop("s3-table",1130,435,3120,f,20); setOpacity($("s3-table"), t(3120,3140,f));
+
+    /* UPDATE 报文：R1→R2→R3→R4，三次逐跳（有限次） */
+    var hops=[[180,400,2648],[400,600,2860],[600,820,3072]];
+    var pkOn=false;
+    for(var i=0;i<hops.length;i++){
+      var h=hops[i], hu=(f-h[2])/110;
+      if(hu>=0 && hu<=1){
+        placePkt("s3-pkt", lerp(h[0],h[1],ease(hu)), 269);
+        setOpacity($("s3-pkt"), Math.sin(Math.PI*hu)*0.95);
+        pkOn=true;
+      }
+    }
+    if(!pkOn){
+      /* 段尾：已宣告前缀在链路上再确认一趟 */
+      if(f>=3587 && f<3726){
+        var uu=((f-3587)/120);
+        placePkt("s3-pkt", lerp(180,820,ease(Math.min(1,uu))), 269);
+        setOpacity($("s3-pkt"), Math.sin(Math.PI*Math.min(1,uu))*0.9);
+      } else { setOpacity($("s3-pkt"),0); }
+    }
+  }
+
+  /* ---------- 第四段：AS_PATH 防环 ---------- */
+  function drawStage4(f){
+    setOpacity($("s4-a1"), t(3790,3810,f));
+    setOpacity($("s4-a2"), t(3796,3816,f));
+    setOpacity($("s4-a3"), t(3802,3822,f));
+    setOpacity($("s4-l12"), t(3816,3836,f));
+    setOpacity($("s4-l23"), t(3822,3842,f));
+    setOpacity($("s4-l34"), t(3828,3848,f));
+    pop("s4-r1",180,269,3816,f,18); setOpacity($("s4-r1"), t(3816,3836,f));
+    pop("s4-r2",400,269,3830,f,18); setOpacity($("s4-r2"), t(3830,3850,f));
+    pop("s4-r3",600,269,3844,f,18); setOpacity($("s4-r3"), t(3844,3864,f));
+    pop("s4-r4",820,269,3858,f,18); setOpacity($("s4-r4"), t(3858,3878,f));
+
+    setOpacity($("s4-ptitle"), t(3921,3941,f));
+    setOpacity($("s4-front"), t(3921,3941,f));
+    /* AS 号 pill：新 AS 号从左侧滑入最前面，顺序 100 → 200 → 300 */
+    slidePre("s4-a100",4089,f,22,-28);
+    slidePre("s4-a200",4179,f,22,-28);
+    slidePre("s4-a300",4310,f,22,-28);
+
+    /* 到达哪个 AS，该路由器短暂高亮，对应 AS 号被插入路径 */
+    nodeState($("s4-r1box"), (f>=4089 && f<4124)?"hot":"dim");
+    nodeState($("s4-r2box"), (f>=4174 && f<4200)?"hot":"dim");
+    nodeState($("s4-r3box"), "dim");
+
+    /* UPDATE 报文逐跳携带当前 AS_PATH：100 → 200,100 → 300,200,100；iBGP 跳不重复加 AS 号 */
+    var px=180, pktOn=false, path="100";
+    if(f>=4089 && f<4124){ px=180; pktOn=true; }
+    else if(f>=4124 && f<4174){ px=lerp(180,400,ease(t(4124,4174,f))); pktOn=true; }
+    else if(f>=4174 && f<4190){ px=400; pktOn=true; path="200,100"; }
+    else if(f>=4190 && f<4255){ px=lerp(400,600,ease(t(4190,4255,f))); pktOn=true; path="200,100"; }
+    else if(f>=4255 && f<4310){ px=lerp(600,820,ease(t(4255,4310,f))); pktOn=true; path="200,100"; }
+    else if(f>=4310 && f<4359){ px=820; pktOn=true; path="300,200,100"; }
+    if(pktOn){
+      placePkt("s4-pkt",px,269);
+      $("s4-pktpath").textContent="AS_PATH: "+path;
+      setOpacity($("s4-pkt"),0.95);
+    } else { setOpacity($("s4-pkt"),0); }
+
+    var drop=f>=4367;
+    setOpacity($("s4-drop"), t(4367,4387,f));
+    nodeState($("s4-r4box"), drop?"bad":(f>=4310?"hot":"dim"));
+    setOpacity($("s4-note"), t(4514,4534,f));
+
+    /* 段尾：被丢弃的红色报文在 R4 前消散一次，保持画面有动态 */
+    if(f>=4617 && f<4740){
+      var uu=((f-4617)/115);
+      var probe=document.createElementNS("http://www.w3.org/2000/svg","circle");
+      probe.setAttribute("cx",lerp(820,760,ease(Math.min(1,uu))).toFixed(1));
+      probe.setAttribute("cy","366"); probe.setAttribute("r","4.5");
+      probe.setAttribute("fill","#ff5b6e"); probe.setAttribute("filter","url(#glow)");
+      probe.setAttribute("opacity",(Math.sin(Math.PI*Math.min(1,uu))*0.9).toFixed(2));
+      $("stage4").appendChild(probe);
+      var kids=$("stage4").querySelectorAll("circle");
+      for(var i=0;i<kids.length-1;i++){ if(kids[i].getAttribute("cy")==="366") $("stage4").removeChild(kids[i]); }
+    }
+  }
+
+  /* ---------- 第五段：BGP 选路 ---------- */
+  function drawStage5(f){
+    setOpacity($("s5-a1"), t(4750,4770,f));
+    setOpacity($("s5-a2"), t(4750,4770,f));
+    setOpacity($("s5-a3"), t(4750,4770,f));
+    setOpacity($("s5-l12"), t(4750,4770,f));
+    setOpacity($("s5-l14"), t(4760,4780,f));
+    setOpacity($("s5-l23"), t(4770,4790,f));
+    setOpacity($("s5-l34"), t(4780,4800,f));
+    setOpacity($("s5-lb1"), t(4800,4820,f));
+    setOpacity($("s5-lb2"), t(4800,4820,f));
+    pop("s5-r2",175,269,4770,f,18); setOpacity($("s5-r2"), t(4770,4790,f));
+    pop("s5-r1",495,183,4784,f,18); setOpacity($("s5-r1"), t(4784,4804,f));
+    pop("s5-r3",495,355,4798,f,18); setOpacity($("s5-r3"), t(4798,4818,f));
+    pop("s5-r4",800,269,4812,f,18); setOpacity($("s5-r4"), t(4812,4832,f));
+    setOpacity($("s5-prefix"), t(4812,4832,f));
+
+    pop("s5-cmp",1130,285,5026,f,20); setOpacity($("s5-cmp"), t(5026,5046,f));
+
+    /* 比较项逐行点亮：随旁白依次比 Local Pref、AS_PATH、起源码、MED、路由类型 */
+    var rows=[
+      {id:"s5-row1", start:5026, win:true},
+      {id:"s5-row2", start:5225, win:false},
+      {id:"s5-row3", start:5351, win:false},
+      {id:"s5-row4", start:5478, win:false},
+      {id:"s5-row5", start:5612, win:false},
+      {id:"s5-row6", start:5612, win:true}
+    ];
+    for(var ri=0;ri<rows.length;ri++){
+      var r=rows[ri], rn=ri+1;
+      setOpacity($(r.id), t(r.start,r.start+20,f));
+      setOpacity($("s5-b"+rn), t(r.start+18,r.start+36,f));
+      var va=$("s5-v"+rn+"a"), vb=$("s5-v"+rn+"b");
+      if(va){ va.setAttribute("fill", r.win?"#3ddc84":"#c6cdf2"); }
+      if(vb){ vb.setAttribute("fill", r.win?"#9aa6d8":"#c6cdf2"); }
+    }
+
+    var win=f>=5748;
+    var dc=$("s5-decide");
+    setOpacity(dc, t(5026,5046,f));
+    if(win){ dc.textContent="选定路径 A"; dc.setAttribute("fill","#3ddc84"); }
+    else { dc.textContent="比较中…"; dc.setAttribute("fill","#9aa6d8"); }
+    setOpacity($("s5-tagA"), t(5026,5046,f));
+    setOpacity($("s5-tagB"), t(5036,5056,f));
+    setOpacity($("s5-tagA2"), t(5026,5046,f));
+    setOpacity($("s5-tagB2"), t(5036,5056,f));
+    setOpacity($("s5-legend"), t(5036,5056,f));
+    $("s5-tagA").setAttribute("fill", win?"#3ddc84":"#9aa6d8");
+    $("s5-tagB").setAttribute("fill", win?"#5f6ba8":"#9aa6d8");
+    $("s5-tagA2").setAttribute("fill", win?"#3ddc84":"#9aa6d8");
+    $("s5-tagB2").setAttribute("fill", win?"#5f6ba8":"#9aa6d8");
+    $("s5-l12").setAttribute("stroke", win?"#3ddc84":"#3a46a0");
+    $("s5-l14").setAttribute("stroke", win?"#3ddc84":"#3a46a0");
+    $("s5-l23").setAttribute("stroke", win?"#3a3f66":"#5a64a8");
+    $("s5-l34").setAttribute("stroke", win?"#3a3f66":"#5a64a8");
+    nodeState($("s5-r1box"), win?"ok":"dim");
+    nodeState($("s5-r2box"), win?"hot":"dim");
+    nodeState($("s5-r3box"), "dim");
+    nodeState($("s5-r4box"), "dim");
+
+    setOpacity($("s5-win"), t(5748,5768,f));
+  }
+
+  /* ---------- 第六段：保活与撤销 ---------- */
+  function drawStage6(f){
+    setOpacity($("s6-l12"), t(6250,6270,f));
+    setOpacity($("s6-l23"), t(6256,6276,f));
+    setOpacity($("s6-l34"), t(6262,6282,f));
+    pop("s6-r1",180,269,6270,f,18); setOpacity($("s6-r1"), t(6270,6290,f));
+    pop("s6-r2",400,269,6284,f,18); setOpacity($("s6-r2"), t(6284,6304,f));
+    pop("s6-r3",600,269,6298,f,18); setOpacity($("s6-r3"), t(6298,6318,f));
+    pop("s6-r4",820,269,6312,f,18); setOpacity($("s6-r4"), t(6312,6332,f));
+
+    pop("s6-panel",1130,240,6347,f,20); setOpacity($("s6-panel"), t(6347,6367,f));
+
+    /* Hold Time 计时条：6460 起走，180s 折算到段内 200 帧 */
+    var prog=f<6460?0:Math.min(1,(f-6460)/200);
+    $("s6-bar").setAttribute("width",(224*prog).toFixed(1));
+    $("s6-bar1").setAttribute("width",(224*Math.min(1,(f-6347)/60)).toFixed(1));
+
+    var dead=f>=6611;
+    var backup=f>=6846;
+    setOpacity($("s6-x"), t(6611,6631,f));
+    setOpacity($("s6-down"), t(6611,6631,f));
+    nodeState($("s6-r2box"), dead?"bad":"dim");
+    $("s6-l34").setAttribute("stroke", backup?"#3ddc84":"#3a46a0");
+    nodeState($("s6-r3box"), backup?"hot":"dim");
+    setOpacity($("s6-fail"), t(6846,6866,f));
+  }
+
+  /* ---------- 第七段：双归属 ---------- */
+  function drawStage7(f){
+    setOpacity($("s7-l12"), t(7210,7230,f));
+    setOpacity($("s7-l13"), t(7220,7240,f));
+    setOpacity($("s7-lb1"), t(7240,7260,f));
+    setOpacity($("s7-lb2"), t(7240,7260,f));
+    pop("s7-r1",220,269,7230,f,18); setOpacity($("s7-r1"), t(7230,7250,f));
+    pop("s7-r2",600,213,7244,f,18); setOpacity($("s7-r2"), t(7244,7264,f));
+    pop("s7-r3",600,345,7258,f,18); setOpacity($("s7-r3"), t(7258,7278,f));
+
+    pop("s7-vip1",400,83,7559,f,20); setOpacity($("s7-vip1"), t(7559,7579,f));
+    pop("s7-vip2",700,83,7706,f,20); setOpacity($("s7-vip2"), t(7706,7726,f));
+    pop("s7-cfg",1130,245,7559,f,20); setOpacity($("s7-cfg"), t(7559,7579,f));
+    setOpacity($("s7-badge"), t(7559,7579,f)*(1-t(7814,7834,f)));
+    setOpacity($("s7-note"), t(7814,7834,f));
+
+    var fail=(f>=7814 && f<7947);
+    $("s7-l12").setAttribute("stroke", fail?"#ff5b6e":"#3ddc84");
+    $("s7-l13").setAttribute("stroke", fail?"#3ddc84":"#5a64a8");
+    $("s7-l13").setAttribute("stroke-dasharray", fail?"none":"6 5");
+    $("s7-l13").setAttribute("stroke-width", fail?"2":"1.4");
+    nodeState($("s7-r2box"), fail?"bad":"ok");
+    nodeState($("s7-r3box"), fail?"hot":"dim");
+
+    /* 段尾：主路径上确认报文走一趟 */
+    if(f>=8220 && f<8334){
+      var uu=((f-8220)/110);
+      var probe=document.createElementNS("http://www.w3.org/2000/svg","circle");
+      probe.setAttribute("cx",lerp(220,600,ease(Math.min(1,uu))).toFixed(1));
+      probe.setAttribute("cy",lerp(269,213,ease(Math.min(1,uu))).toFixed(1));
+      probe.setAttribute("r","4.5");
+      probe.setAttribute("fill","#3ddc84"); probe.setAttribute("filter","url(#glow)");
+      probe.setAttribute("opacity",(Math.sin(Math.PI*Math.min(1,uu))*0.9).toFixed(2));
+      $("stage7").appendChild(probe);
+      var kids=$("stage7").querySelectorAll("circle");
+      for(var i=0;i<kids.length-1;i++){ $("stage7").removeChild(kids[i]); }
+    }
+  }
+
+  /* ---------- 第八段：回顾与测验 ---------- */
+  function drawQuiz(f){
+    var qs=[
+      [9690,9985,"s8-q1g",["s8-q1a","s8-q1b","s8-q1c"],"s8-q1x",0,9912],
+      [9985,10230,"s8-q2g",["s8-q2a","s8-q2b","s8-q2c"],"s8-q2x",2,10130],
+      [10230,10500,"s8-q3g",["s8-q3a","s8-q3b","s8-q3c"],"s8-q3x",1,10363]
+    ];
+    for(var i=0;i<3;i++){
+      var q=qs[i], on=(f>=q[0] && f<q[1]);
+      setOpacity($(q[2]), on?1:0);
+      if(!on) continue;
+      var reveal = f>=q[6];
+      for(var j=0;j<3;j++){
+        setOpacity($(q[3][j]), t(q[0]+6+j*14, q[0]+24+j*14, f));
+        qopt(q[3][j], reveal ? (j===q[5]?"right":"idle") : "idle");
+      }
+      setOpacity($(q[4]), reveal?t(q[6],q[6]+20,f):0);
+      if(reveal){
+        var rr=$(q[3][q[5]]).querySelector("rect");
+        rr.setAttribute("stroke-width",(1.8+0.6*Math.sin((f-q[6])/6)).toFixed(2));
+      }
+    }
+  }
+
+  function drawStage8(f){
+    setOpacity($("s8-title"), t(8350,8370,f)*(1-t(8696,8716,f)));
+
+    pop("s8-c1",305,307,8360,f,20); setOpacity($("s8-c1"), t(8360,8380,f)*(1-t(8696,8716,f)));
+    pop("s8-c2",640,307,8392,f,20); setOpacity($("s8-c2"), t(8392,8412,f)*(1-t(8696,8716,f)));
+    pop("s8-c3",975,307,8424,f,20); setOpacity($("s8-c3"), t(8424,8444,f)*(1-t(8696,8716,f)));
+    var fl1=(f>=8460&&f<8478), fl2=(f>=8498&&f<8516), fl3=(f>=8536&&f<8554);
+    ["s8-c1","s8-c2","s8-c3"].forEach(function(gid,i){
+      var on=[fl1,fl2,fl3][i];
+      $(gid).querySelector("rect").setAttribute("stroke-width", on?"3":"1.8");
+    });
+    setOpacity($("s8-key"), t(8562,8602,f)*(1-t(8696,8716,f)));
+
+    setOpacity($("s8-ttl"), t(8710,8730,f)*(1-t(8936,8954,f)));
+    pop("s8-tbl",640,318,8722,f,20);
+    setOpacity($("s8-tbl"), t(8722,8744,f)*(1-t(8936,8954,f)));
+    setOpacity($("s8-r1"), t(8750,8770,f));
+    setOpacity($("s8-r2"), t(8786,8806,f));
+    setOpacity($("s8-r3"), t(8822,8842,f));
+    setOpacity($("s8-r4"), t(8858,8878,f));
+    setOpacity($("s8-r5"), t(8894,8914,f));
+
+    pop("s8-chain",640,313,8958,f,20);
+    setOpacity($("s8-chain"), t(8958,8978,f)*(1-t(9578,9598,f)));
+    var c1=f>=8958, c2=f>=9088, c3=f>=9233;
+    var b1=$("s8-ch1").querySelector("rect"), b2=$("s8-ch2").querySelector("rect"), b3=$("s8-ch3").querySelector("rect");
+    b1.setAttribute("stroke", c1?"#4aa8ff":"#5a64a8"); b1.setAttribute("stroke-width", c1?"2":"1.5");
+    b2.setAttribute("stroke", c2?"#4aa8ff":"#5a64a8"); b2.setAttribute("stroke-width", c2?"2":"1.5");
+    b3.setAttribute("stroke", c3?"#4aa8ff":"#5a64a8"); b3.setAttribute("stroke-width", c3?"2":"1.5");
+    var qfade = (1-t(9578,9598,f));
+    setOpacity($("s8-q1"), t(8970,8990,f)*qfade);
+    setOpacity($("s8-q2"), t(9088,9108,f)*qfade);
+    setOpacity($("s8-q3"), t(9233,9253,f)*qfade);
+
+    setOpacity($("s8-quiz"), t(9600,9620,f)*(1-t(10496,10512,f)));
+    drawQuiz(f);
+
+    var eg=$("s8-end");
+    setOpacity(eg, 1);
+    var ech=eg.children;
+    setOpacity(ech[0], t(10504,10530,f));
+    setOpacity(ech[1], t(10566,10592,f));
+    setOpacity(ech[2], t(10630,10656,f));
+    setOpacity(ech[3], t(10696,10726,f));
+    var bp=0.5-0.5*Math.cos((f-10660)/26);
+    ech[2].setAttribute("transform","translate(640,548) scale("+(1+0.015*bp).toFixed(3)+") translate(-640,-548)");
+  }
+
+  function drawStepper(f){
+    var g=$("stepper");
+    if(f<1080){ setOpacity(g,0); return; }
+    if(f>=10500){ setOpacity(g,1-t(10500,10540,f)); return; }
+    setOpacity(g,1);
+    var cur=1;
+    if(f>=8340) cur=0;
+    else if(f>=7200) cur=6;
+    else if(f>=6240) cur=5;
+    else if(f>=4740) cur=4;
+    else if(f>=3780) cur=3;
+    else if(f>=2520) cur=2;
+    for(var i=1;i<=6;i++){
+      var pl=$("stp"+i), rc=pl.querySelector("rect"), tx=pl.querySelector("text");
+      var act=(cur===i), done=(cur===0 || cur>i);
+      rc.setAttribute("fill", act?"#16305a":(done?"#0f2a20":"#0d1130"));
+      rc.setAttribute("stroke", act?"#4aa8ff":(done?"#2e6b52":"#2a336a"));
+      rc.setAttribute("stroke-width", act?"1.8":"1.2");
+      tx.setAttribute("fill", act?"#e8ecff":(done?"#4fbf8f":"#5f6ba8"));
+    }
+  }
+
+  function stageOf(f){
+    for(var i=0;i<8;i++){ if(f<STAGE_END[i]) return i+1; }
+    return 8;
+  }
+
+  function draw(frame){
+    var f=Math.min(TOTAL_FRAMES, Math.max(START_FRAME, frame));
+    for(var i=1;i<=8;i++) setOpacity($("stage"+i),0);
+    var cur=stageOf(f);
+    setOpacity($("stage"+cur),1);
+    drawStepper(f);
+    if(cur===1) drawStage1(f);
+    else if(cur===2) drawStage2(f);
+    else if(cur===3) drawStage3(f);
+    else if(cur===4) drawStage4(f);
+    else if(cur===5) drawStage5(f);
+    else if(cur===6) drawStage6(f);
+    else if(cur===7) drawStage7(f);
+    else drawStage8(f);
+
+    var sub="";
+    for(var s=0;s<SUBS.length;s++){
+      if(f>=SUBS[s][0] && f<SUBS[s][1]){ sub=SUBS[s][2]; break; }
+    }
+    $("subtitle").textContent=sub;
+
+    var pct=(f/TOTAL_FRAMES)*100;
+    fill.style.width=pct+"%";
+    thumb.style.left=pct+"%";
+    frameLabel.textContent=f+" / "+TOTAL_FRAMES+"  · v1";
+    var sec=Math.floor(f/FPS), tot=Math.floor(TOTAL_FRAMES/FPS);
+    timeLabel.textContent=pad(sec)+" / "+pad(tot);
+  }
+  function pad(s){
+    var m=Math.floor(s/60), r=s%60;
+    return String(m).padStart(2,"0")+":"+String(r).padStart(2,"0");
+  }
+
+  var playBtn=$("playBtn"), track=$("track"), fill=$("fill"), thumb=$("thumb"),
+      frameLabel=$("frameLabel"), timeLabel=$("timeLabel");
+
+  function nowMs(){ return performance.now(); }
+  function play(){
+    if(playing) return;
+    if(currentFrame>=TOTAL_FRAMES) currentFrame=START_FRAME;
+    startTime=nowMs()-pausedElapsed;
+    playing=true; playBtn.textContent="⏸"; loop();
+  }
+  function pause(){
+    if(!playing) return;
+    pausedElapsed=nowMs()-startTime; playing=false; playBtn.textContent="▶";
+  }
+  function toggle(){ playing?pause():play(); }
+  function loop(){
+    if(!playing) return;
+    var elapsed=nowMs()-startTime;
+    currentFrame=Math.floor(elapsed/1000*FPS);
+    if(currentFrame>=TOTAL_FRAMES){ currentFrame=TOTAL_FRAMES; draw(currentFrame); pause(); return; }
+    draw(currentFrame);
+    rafId=requestAnimationFrame(loop);
+  }
+  playBtn.addEventListener("click",toggle);
+
+  var dragging=false;
+  function seekFromEvent(e){
+    var rect=track.getBoundingClientRect();
+    var x=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;
+    var ratio=Math.min(1,Math.max(0,x/rect.width));
+    currentFrame=Math.round(ratio*TOTAL_FRAMES);
+    var ms=currentFrame/FPS*1000;
+    if(playing){ startTime=nowMs()-ms; } else { pausedElapsed=ms; }
+    draw(currentFrame);
+  }
+  track.addEventListener("pointerdown",function(e){ dragging=true; track.setPointerCapture(e.pointerId); seekFromEvent(e); });
+  track.addEventListener("pointermove",function(e){ if(dragging) seekFromEvent(e); });
+  track.addEventListener("pointerup",function(){ dragging=false; });
+  track.addEventListener("pointercancel",function(){ dragging=false; });
+  document.addEventListener("keydown",function(e){ if(e.code==="Space"){ e.preventDefault(); toggle(); } });
+
+  draw(START_FRAME);
+})();
+</script>
+</body>
+</html>

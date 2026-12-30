@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DHCP 协议微课动画（高密度版）</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0e27'/%3E%3Ctext x='32' y='42' font-size='26' text-anchor='middle' fill='%234aa8ff'%3ED%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0a0e27; --panel:#141a3a; --line:#2a336a; --txt:#e8ecff; --dim:#9aa6d8;
+    --green:#3ddc84; --red:#ff5b6e; --blue:#4aa8ff; --gold:#ffd76a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{min-height:100%;background:#05071a;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;color:var(--txt);}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:100vh;padding:12px;}
+  .stage-wrap{width:100%;max-width:1280px;flex:0 0 auto;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.5);}
+  svg{display:block;width:100%;height:auto;flex:0 0 auto;aspect-ratio:1280/720;background:var(--bg);}
+  .controls{width:100%;max-width:1280px;flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:12px 16px;background:var(--panel);border:1px solid var(--line);border-top:none;border-radius:0 0 14px 14px;}
+  .btn{width:44px;height:44px;border-radius:50%;border:none;background:linear-gradient(145deg,#3a46a0,#232c66);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:0 0 auto;transition:transform .15s,filter .15s;}
+  .btn:hover{filter:brightness(1.2);}
+  .btn:active{transform:scale(.93);}
+  .progress-track{flex:1;position:relative;cursor:pointer;padding:12px 0;}
+  .progress-track::before{content:"";position:absolute;left:0;right:0;top:50%;height:10px;transform:translateY(-50%);background:#05071a;border:1px solid var(--line);border-radius:999px;}
+  .progress-fill{position:absolute;top:50%;height:10px;transform:translateY(-50%);left:0;width:0%;background:linear-gradient(90deg,#3a46a0,#7a86ff);border-radius:999px;}
+  .progress-thumb{position:absolute;top:50%;width:18px;height:18px;background:#fff;border-radius:50%;transform:translate(-50%,-50%);left:0%;box-shadow:0 0 10px rgba(122,134,255,.8);pointer-events:none;}
+  .time-label{font-variant-numeric:tabular-nums;font-size:13px;color:var(--dim);width:150px;text-align:right;flex:0 0 auto;}
+  .frame-label{font-variant-numeric:tabular-nums;font-size:12px;color:var(--dim);width:120px;text-align:center;flex:0 0 auto;}
+</style>
+</head>
+<body>
+
+<div class="stage-wrap">
+<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" aria-label="DHCP 协议动画舞台">
+  <defs>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowStrong" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="devFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232c66"/><stop offset="1" stop-color="#12173a"/>
+    </linearGradient>
+    <linearGradient id="redFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a1d28"/><stop offset="1" stop-color="#2a1119"/>
+    </linearGradient>
+    <linearGradient id="goldFill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff2c2"/><stop offset="1" stop-color="#ffd76a"/>
+    </linearGradient>
+    <linearGradient id="scanGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4aa8ff" stop-opacity="0"/><stop offset="0.5" stop-color="#4aa8ff" stop-opacity="0.6"/><stop offset="1" stop-color="#4aa8ff" stop-opacity="0"/>
+    </linearGradient>
+    <marker id="arrowR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3a46a0"/>
+    </marker>
+  </defs>
+
+  <g opacity="0.12">
+    <path d="M0 120 H1280 M0 240 H1280 M0 360 H1280 M0 480 H1280 M0 600 H1280" stroke="#7a86ff" stroke-width="0.6"/>
+    <path d="M160 0 V720 M320 0 V720 M480 0 V720 M640 0 V720 M800 0 V720 M960 0 V720 M1120 0 V720" stroke="#7a86ff" stroke-width="0.6"/>
+  </g>
+
+  <!-- 舞台内容整体等比缩小并上移，底部留出字幕安全区 -->
+  <g transform="translate(64,24) scale(0.9)">
+  <!-- ================= 阶段一：标题 + 拓扑初始化 0-840 ================= -->
+  <g id="stage1" opacity="1">
+    <g id="s1-title" filter="url(#glowStrong)">
+      <text x="640" y="300" text-anchor="middle" font-size="46" font-weight="800" fill="#fff" letter-spacing="4">DHCP 协议：自动获取 IP</text>
+      <text x="640" y="360" text-anchor="middle" font-size="26" fill="#9aa6d8" letter-spacing="3">动态主机配置协议 · DORA 交互 · 续租与释放</text>
+    </g>
+
+    <g id="s1-devices">
+      <!-- DHCP 服务器 -->
+      <rect id="s1-rS" x="155" y="125" width="150" height="90" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="230" y="160" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">DHCP 服务器</text>
+      <text x="230" y="186" text-anchor="middle" font-size="12" fill="#9aa6d8">UDP 67 · 地址池网关DNS</text>
+      <!-- 客户端 -->
+      <rect id="s1-rC" x="155" y="515" width="150" height="90" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="230" y="550" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">客户端 PC</text>
+      <text id="s1-client-sub" x="230" y="576" text-anchor="middle" font-size="12" fill="#9aa6d8">初始 0.0.0.0</text>
+      <text x="230" y="598" text-anchor="middle" font-size="11" fill="#5a64a8">UDP 68</text>
+      <!-- 交换机 -->
+      <rect id="s1-rSW" x="555" y="320" width="170" height="80" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="640" y="355" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">SW1 交换机</text>
+      <text x="640" y="382" text-anchor="middle" font-size="13" fill="#9aa6d8">同一广播域</text>
+      <!-- 无关主机 -->
+      <rect x="1030" y="320" width="140" height="80" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="1100" y="355" text-anchor="middle" font-size="15" fill="#c6cdf2">无关主机 A</text>
+      <text x="1100" y="381" text-anchor="middle" font-size="12" fill="#9aa6d8">收到即丢弃</text>
+      <rect x="975" y="530" width="150" height="80" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="1050" y="565" text-anchor="middle" font-size="15" fill="#c6cdf2">无关主机 B</text>
+      <text x="1050" y="591" text-anchor="middle" font-size="12" fill="#9aa6d8">收到即丢弃</text>
+      <!-- 蓝色虚线链路 -->
+      <line x1="305" y1="170" x2="555" y2="335" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+      <line x1="305" y1="560" x2="555" y2="385" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+      <line x1="1030" y1="360" x2="725" y2="360" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+      <line x1="975" y1="570" x2="725" y2="385" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+    </g>
+
+    <!-- 初始状态提示 -->
+    <g id="s1-empty" filter="url(#glow)">
+      <rect x="430" y="455" width="420" height="56" rx="10" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/>
+      <text x="640" y="490" text-anchor="middle" font-size="17" fill="#4aa8ff">无 IP · 无网关 · 无 DNS，等待 DHCP 分配</text>
+    </g>
+  </g>
+
+  <!-- ================= 阶段二：DORA 四步交互 840-3240 ================= -->
+  <g id="stage2" opacity="0">
+    <g id="s2-base">
+      <rect id="s2-srv1" x="155" y="125" width="150" height="90" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="230" y="160" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">DHCP 服务器</text>
+      <text x="230" y="186" text-anchor="middle" font-size="12" fill="#9aa6d8">UDP 67 · 地址池网关DNS</text>
+      <rect id="s2-client-rect" x="155" y="515" width="150" height="90" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="230" y="550" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">客户端 PC</text>
+      <text id="s2-client-sub" x="230" y="576" text-anchor="middle" font-size="12" fill="#9aa6d8">初始 0.0.0.0</text>
+      <text x="230" y="598" text-anchor="middle" font-size="11" fill="#5a64a8">UDP 68</text>
+      <rect id="s2-sw-rect" x="555" y="320" width="170" height="80" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="640" y="355" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">SW1 交换机</text>
+      <rect id="s2-hostA" x="1030" y="320" width="140" height="80" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="1100" y="355" text-anchor="middle" font-size="15" fill="#c6cdf2">无关主机 A</text>
+      <rect id="s2-hostB" x="975" y="530" width="150" height="80" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="1050" y="565" text-anchor="middle" font-size="15" fill="#c6cdf2">无关主机 B</text>
+      <line id="lnk1" x1="305" y1="170" x2="555" y2="335" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+      <line id="lnk2" x1="305" y1="560" x2="555" y2="385" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+      <line id="lnk3" x1="1030" y1="360" x2="725" y2="360" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+      <line id="lnk5" x1="975" y1="570" x2="725" y2="385" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+    </g>
+
+    <!-- DORA 流程条 -->
+    <g id="s2-flow" filter="url(#glow)">
+      <rect x="330" y="30" width="620" height="52" rx="12" fill="#141a3a" stroke="#3a46a0" stroke-width="1.5"/>
+      <text id="s2-flow-d" x="410" y="63" text-anchor="middle" font-size="16" font-weight="700" fill="#5a64a8">DISCOVER</text>
+      <text x="520" y="63" text-anchor="middle" font-size="16" fill="#3a46a0">→</text>
+      <text id="s2-flow-o" x="610" y="63" text-anchor="middle" font-size="16" font-weight="700" fill="#5a64a8">OFFER</text>
+      <text x="700" y="63" text-anchor="middle" font-size="16" fill="#3a46a0">→</text>
+      <text id="s2-flow-r" x="790" y="63" text-anchor="middle" font-size="16" font-weight="700" fill="#5a64a8">REQUEST</text>
+      <text x="880" y="63" text-anchor="middle" font-size="16" fill="#3a46a0">→</text>
+      <text id="s2-flow-a" x="925" y="63" text-anchor="middle" font-size="16" font-weight="700" fill="#5a64a8">ACK</text>
+    </g>
+
+    <!-- 丢弃标记 -->
+    <g id="s2-cross1" filter="url(#glow)"><text x="1100" y="310" text-anchor="middle" font-size="28" fill="#ff5b6e">✕ 丢弃</text></g>
+    <g id="s2-cross2" filter="url(#glow)"><text x="1050" y="520" text-anchor="middle" font-size="28" fill="#ff5b6e">✕ 丢弃</text></g>
+    <g id="s2-cross3" opacity="0"><text x="1050" y="520" text-anchor="middle" font-size="28" fill="#ff5b6e">✕ 丢弃</text></g>
+
+    <!-- 报文包（位置由 JS 经交换机拐点定位） -->
+    <g id="p-dis1" filter="url(#glow)"><rect x="0" y="0" width="130" height="34" rx="8" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/><text x="65" y="23" text-anchor="middle" font-size="13" fill="#4aa8ff">DISCOVER</text></g>
+    <g id="p-dis2" filter="url(#glow)"><rect x="0" y="0" width="130" height="34" rx="8" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/><text x="65" y="23" text-anchor="middle" font-size="13" fill="#4aa8ff">DISCOVER</text></g>
+    <g id="p-dis3" filter="url(#glow)"><rect x="0" y="0" width="130" height="34" rx="8" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/><text x="65" y="23" text-anchor="middle" font-size="13" fill="#4aa8ff">DISCOVER</text></g>
+    <g id="p-dis4" filter="url(#glow)"><rect x="0" y="0" width="130" height="34" rx="8" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/><text x="65" y="23" text-anchor="middle" font-size="13" fill="#4aa8ff">DISCOVER</text></g>
+    <g id="p-dis5" filter="url(#glow)"><rect x="0" y="0" width="130" height="34" rx="8" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/><text x="65" y="23" text-anchor="middle" font-size="13" fill="#4aa8ff">DISCOVER</text></g>
+
+    <g id="p-off1" filter="url(#glow)"><rect x="0" y="0" width="130" height="34" rx="8" fill="#0a2a1c" stroke="#3ddc84" stroke-width="2"/><text x="65" y="23" text-anchor="middle" font-size="13" fill="#3ddc84">OFFER</text></g>
+    <g id="p-off2" filter="url(#glow)"><rect x="0" y="0" width="130" height="34" rx="8" fill="#0a2a1c" stroke="#3ddc84" stroke-width="2"/><text x="65" y="23" text-anchor="middle" font-size="13" fill="#3ddc84">OFFER</text></g>
+
+    <g id="p-req1" filter="url(#glow)"><rect x="0" y="0" width="130" height="34" rx="8" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/><text x="65" y="23" text-anchor="middle" font-size="13" fill="#4aa8ff">REQUEST</text></g>
+    <g id="p-req2" filter="url(#glow)"><rect x="0" y="0" width="130" height="34" rx="8" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/><text x="65" y="23" text-anchor="middle" font-size="13" fill="#4aa8ff">REQUEST</text></g>
+    <g id="p-req3" filter="url(#glow)"><rect x="0" y="0" width="130" height="34" rx="8" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/><text x="65" y="23" text-anchor="middle" font-size="13" fill="#4aa8ff">REQUEST</text></g>
+    <g id="p-req4" filter="url(#glow)"><rect x="0" y="0" width="130" height="34" rx="8" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/><text x="65" y="23" text-anchor="middle" font-size="13" fill="#4aa8ff">REQUEST</text></g>
+    <g id="p-req5" filter="url(#glow)"><rect x="0" y="0" width="130" height="34" rx="8" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/><text x="65" y="23" text-anchor="middle" font-size="13" fill="#4aa8ff">REQUEST</text></g>
+
+    <g id="p-ack1" filter="url(#glow)"><rect x="0" y="0" width="130" height="34" rx="8" fill="#0a2a1c" stroke="#3ddc84" stroke-width="2"/><text x="65" y="23" text-anchor="middle" font-size="13" fill="#3ddc84">ACK</text></g>
+    <g id="p-ack2" filter="url(#glow)"><rect x="0" y="0" width="130" height="34" rx="8" fill="#0a2a1c" stroke="#3ddc84" stroke-width="2"/><text x="65" y="23" text-anchor="middle" font-size="13" fill="#3ddc84">ACK</text></g>
+
+    <!-- 分配结果徽标 -->
+    <g id="s2-ipbadge" filter="url(#glow)">
+      <rect x="120" y="620" width="220" height="34" rx="10" fill="#0a2a1c" stroke="#3ddc84" stroke-width="1.5"/>
+      <text x="230" y="643" text-anchor="middle" font-size="14" fill="#3ddc84">已分配 192.168.1.20 / 24</text>
+    </g>
+  </g>
+
+  <!-- ================= 阶段三：核心概念逐张讲解 4800-6900 ================= -->
+  <g id="stage3" opacity="0">
+    <text id="s3-prog" x="640" y="72" text-anchor="middle" font-size="13" fill="#5a64a8" letter-spacing="3">关键概念 1 / 4</text>
+
+    <!-- 卡1：地址池 -->
+    <g id="s3-c1" opacity="0">
+      <rect id="s3-r1" x="170" y="110" width="940" height="500" rx="18" fill="#141a3a" stroke="#4aa8ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="210" y="178" font-size="26" font-weight="800" fill="#4aa8ff">地址池 Address Pool</text>
+      <text x="210" y="228" font-size="16" fill="#c6cdf2">服务器把一段可用 IP 集中登记，</text>
+      <text x="210" y="258" font-size="16" fill="#c6cdf2">形成地址池，统一对外分配。</text>
+      <text x="210" y="312" font-size="16" fill="#c6cdf2">设备上线时占用一格，</text>
+      <text x="210" y="342" font-size="16" fill="#c6cdf2">离开时发 RELEASE 释放，</text>
+      <text x="210" y="372" font-size="16" fill="#c6cdf2">格子回到空闲，可再分给新设备。</text>
+      <text x="210" y="440" font-size="14" fill="#7a86ff">关键：地址是“借”出去的，不是永久给。</text>
+
+      <rect x="690" y="200" width="400" height="340" rx="14" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="890" y="238" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">地址池 192.168.1.0/24</text>
+
+      <rect id="s3-p1" x="725" y="268" width="100" height="46" rx="8" fill="#101533" stroke="#3a46a0" stroke-width="1.2"/>
+      <text x="775" y="297" text-anchor="middle" font-size="13" fill="#9aa6d8">.21</text>
+      <rect id="s3-p2" x="840" y="268" width="100" height="46" rx="8" fill="#101533" stroke="#3a46a0" stroke-width="1.2"/>
+      <text x="890" y="297" text-anchor="middle" font-size="13" fill="#9aa6d8">.22</text>
+      <rect id="s3-p3" x="955" y="268" width="100" height="46" rx="8" fill="#101533" stroke="#3a46a0" stroke-width="1.2"/>
+      <text x="1005" y="297" text-anchor="middle" font-size="13" fill="#9aa6d8">.23</text>
+      <rect id="s3-p4" x="725" y="326" width="100" height="46" rx="8" fill="#101533" stroke="#3a46a0" stroke-width="1.2"/>
+      <text x="775" y="355" text-anchor="middle" font-size="13" fill="#9aa6d8">.24</text>
+      <rect id="s3-p5" x="840" y="326" width="100" height="46" rx="8" fill="#101533" stroke="#3a46a0" stroke-width="1.2"/>
+      <text x="890" y="355" text-anchor="middle" font-size="13" fill="#9aa6d8">.25</text>
+      <rect id="s3-p6" x="955" y="326" width="100" height="46" rx="8" fill="#101533" stroke="#3a46a0" stroke-width="1.2"/>
+      <text id="s3-p6-t" x="1005" y="355" text-anchor="middle" font-size="13" fill="#9aa6d8">.20</text>
+
+      <rect id="s3-scan" x="700" y="252" width="70" height="122" rx="6" fill="url(#scanGrad)" opacity="0"/>
+
+      <text id="s3-tag-occ" x="1005" y="396" text-anchor="middle" font-size="12" font-weight="700" fill="#3ddc84">已分配</text>
+      <text id="s3-tag-rel" x="1005" y="396" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd76a">RELEASE</text>
+      <text id="s3-tag-free" x="1005" y="396" text-anchor="middle" font-size="12" font-weight="700" fill="#7a86ff">已回收</text>
+
+      <text id="s3-pool-state" x="890" y="444" text-anchor="middle" font-size="13" fill="#c6cdf2">6 个地址全部空闲，等待分配</text>
+      <text x="890" y="482" text-anchor="middle" font-size="11" fill="#5a64a8">绿 = 占用　灰 = 空闲　黄 = 释放中</text>
+    </g>
+
+    <!-- 卡2：租期 -->
+    <g id="s3-c2" opacity="0">
+      <rect id="s3-r2" x="170" y="110" width="940" height="500" rx="18" fill="#141a3a" stroke="#4aa8ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="210" y="178" font-size="26" font-weight="800" fill="#4aa8ff">租期 Lease</text>
+      <text x="210" y="228" font-size="16" fill="#c6cdf2">IP 不是永久分配，而是一段租期。</text>
+      <text x="210" y="258" font-size="16" fill="#c6cdf2">租期内，这台设备独占该地址。</text>
+      <text x="210" y="312" font-size="16" fill="#c6cdf2">租期过半（T1）单播续租，</text>
+      <text x="210" y="342" font-size="16" fill="#c6cdf2">失败到 87.5%（T2）改广播重求。</text>
+      <text x="210" y="372" font-size="16" fill="#c6cdf2">到期仍未续，地址被收回。</text>
+      <text x="210" y="440" font-size="14" fill="#7a86ff">关键：续租成功，租期从头重新计时。</text>
+
+      <rect x="690" y="200" width="400" height="340" rx="14" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="890" y="238" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">租期时间轴</text>
+
+      <line x1="725" y1="360" x2="1050" y2="360" stroke="#2a336a" stroke-width="4" stroke-linecap="round"/>
+      <rect id="s3-lease-bar" x="725" y="358" width="0" height="4" rx="2" fill="#3ddc84"/>
+      <line id="s3-t1" x1="888" y1="348" x2="888" y2="372" stroke="#5a64a8" stroke-width="2"/>
+      <line id="s3-t2" x1="1009" y1="348" x2="1009" y2="372" stroke="#5a64a8" stroke-width="2"/>
+      <text x="888" y="340" text-anchor="middle" font-size="12" fill="#9aa6d8">T1 50%</text>
+      <text x="1009" y="394" text-anchor="middle" font-size="12" fill="#9aa6d8">T2 87.5%</text>
+      <text x="1050" y="340" text-anchor="middle" font-size="12" fill="#9aa6d8">到期</text>
+      <text x="725" y="390" text-anchor="middle" font-size="11" fill="#5a64a8">0%</text>
+      <circle id="s3-lease-dot" cx="725" cy="360" r="8" fill="#ffd76a" filter="url(#glow)"/>
+
+      <text id="s3-lease-state" x="890" y="444" text-anchor="middle" font-size="13" fill="#c6cdf2">租期开始，设备独占该地址</text>
+      <text x="890" y="482" text-anchor="middle" font-size="11" fill="#5a64a8">黄点 = 当前租期进度</text>
+    </g>
+
+    <!-- 卡3：为何广播 -->
+    <g id="s3-c3" opacity="0">
+      <rect id="s3-r3" x="170" y="110" width="940" height="500" rx="18" fill="#141a3a" stroke="#4aa8ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="210" y="178" font-size="26" font-weight="800" fill="#4aa8ff">为何必须用广播</text>
+      <text x="210" y="228" font-size="16" fill="#c6cdf2">客户端刚入网，还没有 IP，</text>
+      <text x="210" y="258" font-size="16" fill="#c6cdf2">也不知道服务器在哪，无法单播。</text>
+      <text x="210" y="312" font-size="16" fill="#c6cdf2">只能向本网段广播，</text>
+      <text x="210" y="342" font-size="16" fill="#c6cdf2">在线的服务器听到就会应答。</text>
+      <text x="210" y="372" font-size="16" fill="#c6cdf2">跨网段时，由 DHCP 中继代为转发。</text>
+      <text x="210" y="440" font-size="14" fill="#7a86ff">关键：广播只在同一网段内传播。</text>
+
+      <rect x="690" y="200" width="400" height="340" rx="14" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <rect id="s3-srv" x="815" y="222" width="150" height="48" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+      <text x="890" y="252" text-anchor="middle" font-size="13" fill="#c6cdf2">DHCP 服务器</text>
+      <circle id="s3-bw1" cx="890" cy="380" r="14" fill="none" stroke="#4aa8ff" stroke-width="2"/>
+      <circle id="s3-bw2" cx="890" cy="380" r="14" fill="none" stroke="#4aa8ff" stroke-width="1.5"/>
+      <circle id="s3-bw3" cx="890" cy="380" r="14" fill="none" stroke="#4aa8ff" stroke-width="1.2"/>
+      <circle cx="890" cy="380" r="11" fill="#4aa8ff" filter="url(#glow)"/>
+      <text x="890" y="418" text-anchor="middle" font-size="12" fill="#c6cdf2">客户端 PC</text>
+      <rect id="s3-hostA" x="705" y="452" width="130" height="46" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+      <text x="770" y="480" text-anchor="middle" font-size="12" fill="#9aa6d8">无关主机 A</text>
+      <rect id="s3-hostB" x="945" y="452" width="130" height="46" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+      <text x="1010" y="480" text-anchor="middle" font-size="12" fill="#9aa6d8">无关主机 B</text>
+      <text id="s3-bw-state" x="890" y="522" text-anchor="middle" font-size="12" fill="#9aa6d8">广播扩散到全网段</text>
+    </g>
+
+    <!-- 卡4：初始状态与参数下发 -->
+    <g id="s3-c4" opacity="0">
+      <rect id="s3-r4" x="170" y="110" width="940" height="500" rx="18" fill="#141a3a" stroke="#4aa8ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="210" y="178" font-size="26" font-weight="800" fill="#4aa8ff">无 IP 初始状态与参数下发</text>
+      <text x="210" y="228" font-size="16" fill="#c6cdf2">源 0.0.0.0：本机还没有 IP。</text>
+      <text x="210" y="258" font-size="16" fill="#c6cdf2">目的 255.255.255.255：全网广播。</text>
+      <text x="210" y="312" font-size="16" fill="#c6cdf2">REQUEST 带：服务器标识、请求 IP、MAC。</text>
+      <text x="210" y="342" font-size="16" fill="#c6cdf2">服务器回送：掩码、网关、DNS。</text>
+      <text x="210" y="372" font-size="16" fill="#c6cdf2">分配前先做冲突检测，避免地址撞车。</text>
+      <text x="210" y="440" font-size="14" fill="#7a86ff">关键：一切从 0.0.0.0 出发。</text>
+
+      <rect x="690" y="200" width="400" height="340" rx="14" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <rect x="720" y="232" width="340" height="116" rx="10" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+      <text id="s3-f1" x="740" y="262" font-size="13" fill="#c6cdf2">源 0.0.0.0</text>
+      <text id="s3-f2" x="740" y="290" font-size="13" fill="#5a64a8">目的 255.255.255.255</text>
+      <text id="s3-f3" x="740" y="318" font-size="13" fill="#5a64a8">标识 · 请求 IP · MAC</text>
+      <line id="s3-arw" x1="890" y1="352" x2="890" y2="378" stroke="#3a46a0" stroke-width="2"/>
+      <text id="s3-arw-t" x="960" y="372" font-size="11" fill="#5a64a8">服务器回送</text>
+
+      <rect id="s3-tag1" x="740" y="384" width="300" height="32" rx="8" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+      <text id="s3-tag1-t" x="890" y="405" text-anchor="middle" font-size="13" fill="#9aa6d8">子网掩码 255.255.255.0</text>
+      <rect id="s3-tag2" x="740" y="424" width="300" height="32" rx="8" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+      <text id="s3-tag2-t" x="890" y="445" text-anchor="middle" font-size="13" fill="#9aa6d8">默认网关 192.168.1.1</text>
+      <rect id="s3-tag3" x="740" y="464" width="300" height="32" rx="8" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+      <text id="s3-tag3-t" x="890" y="485" text-anchor="middle" font-size="13" fill="#9aa6d8">DNS 服务器地址</text>
+
+      <text id="s3-param-state" x="890" y="520" text-anchor="middle" font-size="12" fill="#9aa6d8">参数逐个下发</text>
+    </g>
+  </g>
+
+  <!-- ================= 阶段四：租期续租与地址释放 4440-5880 ================= -->
+  <g id="stage4" opacity="0">
+    <g id="s4-base">
+      <rect x="155" y="125" width="150" height="90" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="230" y="160" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">DHCP 服务器</text>
+      <rect x="155" y="515" width="150" height="90" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="230" y="550" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">客户端 PC</text>
+      <text id="s4-client-sub" x="230" y="576" text-anchor="middle" font-size="12" fill="#9aa6d8">192.168.1.20 / 24</text>
+      <rect x="555" y="320" width="170" height="80" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="640" y="355" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">SW1 交换机</text>
+      <line x1="305" y1="170" x2="555" y2="335" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+      <line x1="305" y1="560" x2="555" y2="385" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+    </g>
+
+    <g id="s4-note" filter="url(#glowStrong)">
+      <text x="640" y="80" text-anchor="middle" font-size="24" font-weight="800" fill="#fff">IP 有租用期限：到期前续租，离开时主动归还</text>
+    </g>
+
+    <!-- 续租 / 释放报文（均经交换机两段中转） -->
+    <g id="p-ren1" filter="url(#glow)"><rect x="0" y="0" width="160" height="36" rx="8" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/><text x="80" y="24" text-anchor="middle" font-size="13" fill="#4aa8ff">续租 REQUEST（单播）</text></g>
+    <g id="p-ren2" filter="url(#glow)"><rect x="0" y="0" width="160" height="36" rx="8" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/><text x="80" y="24" text-anchor="middle" font-size="13" fill="#4aa8ff">续租 REQUEST（单播）</text></g>
+    <g id="p-rack1" filter="url(#glow)"><rect x="0" y="0" width="140" height="36" rx="8" fill="#0a2a1c" stroke="#3ddc84" stroke-width="2"/><text x="70" y="24" text-anchor="middle" font-size="13" fill="#3ddc84">续租 ACK</text></g>
+    <g id="p-rack2" filter="url(#glow)"><rect x="0" y="0" width="140" height="36" rx="8" fill="#0a2a1c" stroke="#3ddc84" stroke-width="2"/><text x="70" y="24" text-anchor="middle" font-size="13" fill="#3ddc84">续租 ACK</text></g>
+    <g id="p-rel1" filter="url(#glow)"><rect x="0" y="0" width="150" height="36" rx="8" fill="#2a2410" stroke="#ffd76a" stroke-width="2"/><text x="75" y="24" text-anchor="middle" font-size="13" fill="#ffd76a">RELEASE 释放</text></g>
+    <g id="p-rel2" filter="url(#glow)"><rect x="0" y="0" width="150" height="36" rx="8" fill="#2a2410" stroke="#ffd76a" stroke-width="2"/><text x="75" y="24" text-anchor="middle" font-size="13" fill="#ffd76a">RELEASE 释放</text></g>
+
+    <!-- 租期状态面板 -->
+    <g id="s4-lease" filter="url(#glow)">
+      <rect id="s4-lease-rect" x="110" y="360" width="300" height="120" rx="12" fill="#141a3a" stroke="#4aa8ff" stroke-width="2"/>
+      <text x="260" y="392" text-anchor="middle" font-size="16" font-weight="700" fill="#4aa8ff">客户端租期状态</text>
+      <text x="130" y="420" font-size="14" fill="#c6cdf2">IP：192.168.1.20</text>
+      <rect x="140" y="436" width="240" height="12" rx="6" fill="#05071a" stroke="#2a336a" stroke-width="1"/>
+      <rect id="s4-lease-fill" x="140" y="436" width="130" height="12" rx="6" fill="#3ddc84"/>
+      <text id="s4-lease-text" x="260" y="466" text-anchor="middle" font-size="13" fill="#9aa6d8">租期过半，准备续租</text>
+    </g>
+
+    <!-- 地址池可视化面板 -->
+    <g id="s4-pool" filter="url(#glow)">
+      <rect id="s4-pool-rect" x="820" y="150" width="360" height="320" rx="14" fill="#141a3a" stroke="#7a86ff" stroke-width="2"/>
+      <text x="1000" y="188" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">地址池（192.168.1.0/24）</text>
+      <rect id="s4-row1" x="850" y="215" width="300" height="44" rx="10" fill="#0a2a1c" stroke="#3ddc84" stroke-width="1.5"/>
+      <text x="875" y="243" font-size="15" fill="#e8ecff">192.168.1.20</text>
+      <text id="s4-row1-status" x="1125" y="243" text-anchor="end" font-size="14" fill="#3ddc84">占用</text>
+      <rect id="s4-row2" x="850" y="275" width="300" height="44" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+      <text x="875" y="303" font-size="15" fill="#c6cdf2">192.168.1.21</text>
+      <text x="1125" y="303" text-anchor="end" font-size="14" fill="#9aa6d8">空闲</text>
+      <rect id="s4-row3" x="850" y="335" width="300" height="44" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+      <text x="875" y="363" font-size="15" fill="#c6cdf2">192.168.1.22</text>
+      <text x="1125" y="363" text-anchor="end" font-size="14" fill="#9aa6d8">空闲</text>
+      <rect id="s4-row4" x="850" y="395" width="300" height="44" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+      <text x="875" y="423" font-size="15" fill="#c6cdf2">192.168.1.23</text>
+      <text x="1125" y="423" text-anchor="end" font-size="14" fill="#9aa6d8">空闲</text>
+    </g>
+
+    <!-- 生命周期说明面板 -->
+    <g id="s4-lifecycle" filter="url(#glow)">
+      <rect id="s4-life-rect" x="330" y="505" width="640" height="104" rx="14" fill="#141a3a" stroke="#3ddc84" stroke-width="2"/>
+      <text x="650" y="532" text-anchor="middle" font-size="16" fill="#c6cdf2">续租：已持有 IP，单播续约，租期刷新；释放：主动归还，IP 回到地址池分给新设备。</text>
+      <text x="650" y="560" text-anchor="middle" font-size="14" fill="#9aa6d8">T1（50%）单播续租；失败到 T2（87.5%）改广播重求，仍失败则到期释放回收。</text>
+      <text x="650" y="588" text-anchor="middle" font-size="14" fill="#9aa6d8">若不主动释放，租期超时后服务器也会自动回收该地址。</text>
+    </g>
+  </g>
+
+  <!-- ================= 阶段五：总结与双测验 6300-7200 ================= -->
+  <g id="stage5" opacity="0">
+    <g id="s5-gold" filter="url(#glowStrong)">
+      <text x="640" y="330" text-anchor="middle" font-size="34" font-weight="900" fill="url(#goldFill)" letter-spacing="3">DORA 四步交互 · 续租续约 · 释放回收</text>
+    </g>
+
+    <g id="s5-quiz" filter="url(#glow)">
+      <rect x="190" y="90" width="900" height="470" rx="18" fill="#141a3a" stroke="#7a86ff" stroke-width="2"/>
+      <text x="640" y="136" text-anchor="middle" font-size="26" font-weight="800" fill="#fff">【随堂小测验】</text>
+
+      <g id="s5-q1">
+        <text id="s5-q1-title" x="640" y="186" text-anchor="middle" font-size="21" fill="#e8ecff">Q1：客户端刚入网时，DISCOVER 报文采用哪种通信方式？</text>
+        <rect id="s5-q1-optA" x="290" y="210" width="700" height="48" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+        <text id="s5-q1-checkA" x="312" y="240" font-size="20" fill="#3ddc84" opacity="0">√</text>
+        <text x="340" y="240" font-size="17" fill="#c6cdf2">A. 广播发给整个广播域内的所有设备</text>
+        <rect id="s5-q1-optB" x="290" y="266" width="700" height="48" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+        <text x="340" y="296" font-size="17" fill="#c6cdf2">B. 单播发给已知的 DHCP 服务器</text>
+        <rect id="s5-q1-optC" x="290" y="322" width="700" height="48" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+        <text x="340" y="352" font-size="17" fill="#c6cdf2">C. 组播发给指定的一组服务器</text>
+        <rect id="s5-q1-optD" x="290" y="378" width="700" height="48" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+        <text x="340" y="408" font-size="17" fill="#c6cdf2">D. 任播随机发送给任意一台在线设备</text>
+        <text id="s5-q1-answer" x="640" y="452" text-anchor="middle" font-size="19" font-weight="700" fill="#3ddc84" opacity="0">答对啦！初始无 IP，只能广播寻找服务器。</text>
+      </g>
+
+      <g id="s5-q2" opacity="0">
+        <text id="s5-q2-title" x="640" y="186" text-anchor="middle" font-size="21" fill="#e8ecff">Q2：租期过半后，客户端续租时使用什么方式与服务器通信？</text>
+        <rect id="s5-q2-optA" x="290" y="210" width="700" height="48" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+        <text x="340" y="240" font-size="17" fill="#c6cdf2">A. 再次广播，询问网络里所有服务器</text>
+        <rect id="s5-q2-optB" x="290" y="266" width="700" height="48" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+        <text x="340" y="296" font-size="17" fill="#c6cdf2">B. 以组播方式发给网关转发给服务器</text>
+        <rect id="s5-q2-optC" x="290" y="322" width="700" height="48" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+        <text id="s5-q2-checkC" x="312" y="352" font-size="20" fill="#3ddc84" opacity="0">√</text>
+        <text x="340" y="352" font-size="17" fill="#c6cdf2">C. 单播直接发给为自己分配地址的 DHCP 服务器</text>
+        <rect id="s5-q2-optD" x="290" y="378" width="700" height="48" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+        <text x="340" y="408" font-size="17" fill="#c6cdf2">D. 不需要发送报文，等待服务器自动续期</text>
+        <text id="s5-q2-answer" x="640" y="452" text-anchor="middle" font-size="19" font-weight="700" fill="#3ddc84" opacity="0">答对啦！已有 IP 后续租走单播，不再广播。</text>
+      </g>
+    </g>
+
+    <g id="s5-state" opacity="0">
+      <text x="640" y="250" text-anchor="middle" font-size="22" font-weight="800" fill="#fff" letter-spacing="2">客户端状态机</text>
+      <line x1="240" y1="330" x2="270" y2="330" stroke="#3a46a0" stroke-width="2" marker-end="url(#arrowR)"/>
+      <line x1="420" y1="330" x2="450" y2="330" stroke="#3a46a0" stroke-width="2" marker-end="url(#arrowR)"/>
+      <line x1="600" y1="330" x2="630" y2="330" stroke="#3a46a0" stroke-width="2" marker-end="url(#arrowR)"/>
+      <line x1="780" y1="330" x2="810" y2="330" stroke="#3a46a0" stroke-width="2" marker-end="url(#arrowR)"/>
+      <rect id="s5-st0" x="90" y="300" width="150" height="60" rx="12" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+      <text id="s5-st0-t" x="165" y="336" text-anchor="middle" font-size="16" fill="#9aa6d8">初始化</text>
+      <rect id="s5-st1" x="270" y="300" width="150" height="60" rx="12" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+      <text id="s5-st1-t" x="345" y="336" text-anchor="middle" font-size="16" fill="#9aa6d8">选择</text>
+      <rect id="s5-st2" x="450" y="300" width="150" height="60" rx="12" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+      <text id="s5-st2-t" x="525" y="336" text-anchor="middle" font-size="16" fill="#9aa6d8">请求</text>
+      <rect id="s5-st3" x="630" y="300" width="150" height="60" rx="12" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+      <text id="s5-st3-t" x="705" y="336" text-anchor="middle" font-size="16" fill="#9aa6d8">绑定</text>
+      <rect id="s5-st4" x="810" y="300" width="150" height="60" rx="12" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+      <text id="s5-st4-t" x="885" y="336" text-anchor="middle" font-size="16" fill="#9aa6d8">续租</text>
+      <text x="640" y="410" text-anchor="middle" font-size="14" fill="#9aa6d8">拿到地址后进入绑定，租期内续租，释放后回到初始化</text>
+    </g>
+
+    <g id="s5-ending" filter="url(#glowStrong)" opacity="0">
+      <text x="640" y="320" text-anchor="middle" font-size="32" font-weight="900" fill="url(#goldFill)" letter-spacing="2">本节课到这里</text>
+      <text x="640" y="384" text-anchor="middle" font-size="22" fill="#9aa6d8" letter-spacing="3">感谢观看！</text>
+    </g>
+  </g>
+
+  </g>
+  <!-- 字幕条（固定安全区，不随舞台缩放） -->
+  <g id="subtitle-bar">
+    <rect x="0" y="620" width="1280" height="54" fill="#05071a" opacity="0.82"/>
+    <text id="subtitle" x="640" y="654" text-anchor="middle" font-size="22" fill="#e8ecff"></text>
+  </g>
+</svg>
+</div>
+
+<div class="controls">
+  <button class="btn" id="playBtn" title="播放 / 暂停">▶</button>
+  <div class="progress-track" id="track">
+    <div class="progress-fill" id="fill"></div>
+    <div class="progress-thumb" id="thumb"></div>
+  </div>
+  <span class="frame-label" id="frameLabel">0 / 9000</span>
+  <span class="time-label" id="timeLabel">00:00 / 05:00</span>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var FPS = 30, TOTAL_FRAMES = 9000, START_FRAME = 0;
+
+  var playing = false, currentFrame = 0, startTime = 0, pausedElapsed = 0, rafId = null;
+
+  var SUBS = [
+    [0,    150,  "本微课将讲解 DHCP 协议的工作原理。"],
+    [150,  330,  "平时电脑、手机连上 WiFi，很少手动填 IP。"],
+    [330,  480,  "设备是怎么自动拿到上网需要的 IP 呢？"],
+    [480,  630,  "自动分配地址的工作，就由 DHCP 协议完成。"],
+    [630,  800,  "今天看看：设备怎样自动拿到 IP 地址。"],
+    [800,  950,  "拓扑：服务器、交换机、客户端在同一广播域。"],
+    [950,  1080, "客户端刚入网，还没有 IP，也找不到服务器。"],
+    [1080, 1220, "第一步 DISCOVER：广播寻找服务器。"],
+    [1220, 1400, "交换机把报文泛洪到全网，无关主机收到丢弃。"],
+    [1400, 1540, "这些报文不属于它们，识别后直接丢弃。"],
+    [1540, 1780, "第二步 OFFER：DHCP 服务器从地址池挑选可用 IP，单播回复客户端。"],
+    [1780, 1920, "第三步 REQUEST：广播申请地址。"],
+    [1920, 2040, "请求送达服务器，等待确认分配。"],
+    [2040, 2320, "第四步 ACK：服务器确认分配，回送 IP、网关和 DNS。"],
+    [2320, 2580, "小结 DORA：发现、提供、请求、确认，四步完成分配。"],
+    [2580, 2780, "端口上，服务器用 UDP 67 监听，客户端用 UDP 68 通信。"],
+    [2780, 3000, "拿到地址后并不是永久持有，下面看租期机制如何管理 IP。"],
+    [3000, 3200, "分到的地址不是永久占用，它带租用期限。"],
+    [3200, 3450, "租期过半，已有 IP，改用单播找服务器续期。"],
+    [3450, 3680, "服务器同意后续期成功，租期重新计时。"],
+    [3680, 3800, "租期内，客户端一直正常使用该地址。"],
+    [3800, 4020, "关机或离开时，发 RELEASE 主动归还地址。"],
+    [4020, 4250, "还回的地址进池子，可分给新接入设备。"],
+    [4250, 4500, "续租是延长占用，释放是主动归还，地址循环复用。"],
+    [4500, 4800, "地址在池子里周转，省去逐条手写配置。"],
+    [4800, 4960, "地址池：服务器把一段可用 IP 集中登记，统一分配。"],
+    [4960, 5160, "设备上线占用一格，占用期间标记为已分配。"],
+    [5160, 5350, "设备离开就释放，格子回到空闲，可再分出去。"],
+    [5350, 5530, "地址不是永久给的，而是一段租期。"],
+    [5530, 5700, "租期过半先单播续租，成功就重新计时。"],
+    [5700, 5820, "到期仍未续租，地址被服务器收回。"],
+    [5820, 6000, "刚入网的客户端没有 IP，也找不到服务器。"],
+    [6000, 6180, "无法定向单播，只能广播，覆盖整个网段。"],
+    [6180, 6290, "在线的服务器应答，其余主机丢弃。"],
+    [6290, 6470, "报文源地址 0.0.0.0，表示本机还没有 IP。"],
+    [6470, 6650, "目的 255.255.255.255，是全网广播。"],
+    [6650, 6790, "REQUEST 带服务器标识、请求 IP 和 MAC。"],
+    [6790, 6900, "确认之后，服务器回送掩码、网关和 DNS。"],
+    [6900, 7200, "客户端状态：初始化、选择、请求、绑定、续租，依次推进。"],
+    [7200, 7400, "进入随堂小测验。"],
+    [7400, 7700, "第一题：刚入网 DISCOVER 用哪种方式发送？"],
+    [7700, 7900, "答案 A：广播，发给整个广播域。"],
+    [7900, 8100, "第二题：租期过半，续租用什么方式？"],
+    [8100, 8300, "答案 C：单播，直接发给 DHCP 服务器。"],
+    [8300, 8600, "回顾：DORA 四步、租期与释放，构成 IP 生命周期。"],
+    [8600, 8900, "掌握这些，就理解 DHCP 如何自动分配地址。"],
+    [8900, 9000, "本节课到这里，感谢观看！"]
+  ];
+
+  function $(id){ return document.getElementById(id); }
+  var stages = [$("stage1"),$("stage2"),$("stage4"),$("stage3"),$("stage5")];
+  var playBtn=$("playBtn"), track=$("track"), fill=$("fill"), thumb=$("thumb"),
+      frameLabel=$("frameLabel"), timeLabel=$("timeLabel"), subtitleEl=$("subtitle");
+
+  var ANCHOR = { S:[230,170], C:[230,560], SW:[640,360], A:[1100,360], B:[1050,570], H:[640,570] };
+
+  function t(a,b,f){ return Math.min(1,Math.max(0,(f-a)/(b-a))); }
+  function appear(a,b,f){ return f<a?0:Math.min(1,(f-a)/20); }
+  function setOpacity(el,op){ if(el) el.setAttribute("opacity", Math.round(op*100)/100); }
+  function lerp(a,b,p){ return a+(b-a)*p; }
+  // 轻量呼吸脉冲：边框宽度在 1.6~2.6 之间缓慢起伏，phase 错开相位
+  function breathe(f, phase){ return 1.6 + (Math.sin(f/10 + phase)+1)/2*1.0; }
+
+  function placePkt(gId, cx, cy){
+    var g=$(gId); if(!g) return;
+    var box=g.querySelector("rect"); if(!box) return;
+    var w=parseFloat(box.getAttribute("width")), h=parseFloat(box.getAttribute("height"));
+    g.setAttribute("transform","translate("+(cx-w/2)+","+(cy-h/2)+")");
+  }
+  // 经交换机拐点的两段路径
+  function viaSwitch(src, dst, p){
+    if(p<0.5){ var p1=p*2; return [lerp(src[0],ANCHOR.SW[0],p1), lerp(src[1],ANCHOR.SW[1],p1)]; }
+    var p2=(p-0.5)*2; return [lerp(ANCHOR.SW[0],dst[0],p2), lerp(ANCHOR.SW[1],dst[1],p2)];
+  }
+
+  function stageOf(f){
+    if(f<1080) return 1;
+    if(f<3000) return 2;
+    if(f<4800) return 3;
+    if(f<6900) return 4;
+    return 5;
+  }
+
+  function draw(frame){
+    var f=Math.min(TOTAL_FRAMES, Math.max(START_FRAME, frame));
+    for(var i=0;i<stages.length;i++) setOpacity(stages[i],0);
+    var cur=stageOf(f);
+    setOpacity(stages[cur-1],1);
+
+    var subText="";
+    for(var k=0;k<SUBS.length;k++){ if(f>=SUBS[k][0]&&f<SUBS[k][1]){ subText=SUBS[k][2]; break; } }
+    subtitleEl.textContent=subText;
+
+    if(cur===1) drawStage1(f);
+    else if(cur===2) drawStage2(f);
+    else if(cur===3) drawStage4(f);
+    else if(cur===4) drawStage3(f);
+    else if(cur===5) drawStage5(f);
+
+    var pct=(f/TOTAL_FRAMES)*100;
+    fill.style.width=pct+"%"; thumb.style.left=pct+"%";
+    frameLabel.textContent=f+" / "+TOTAL_FRAMES;
+    var sec=Math.floor(f/FPS);
+    var totalSec=Math.floor(TOTAL_FRAMES/FPS);
+    timeLabel.textContent=String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0")+" / "+String(Math.floor(totalSec/60)).padStart(2,"0")+":"+String(totalSec%60).padStart(2,"0");
+  }
+
+  /* ---------- 阶段一：标题 + 拓扑 ---------- */
+  function drawStage1(f){
+    setOpacity($("s1-title"), 1 - appear(590,620,f));
+    setOpacity($("s1-devices"), appear(590,620,f));
+    setOpacity($("s1-empty"), appear(620,650,f)*(1-appear(870,900,f)));
+    // 主设备框缓慢呼吸
+    [["s1-rS",0],["s1-rC",2.0],["s1-rSW",4.0]].forEach(function(c){
+      var el=$(c[0]); if(el) el.setAttribute("stroke-width", breathe(f,c[1]).toFixed(1));
+    });
+  }
+
+  /* ---------- 阶段二：DORA ---------- */
+  function drawStage2(f){
+    setOpacity($("s2-base"),1);
+
+    // 流程条高亮
+    function flowColor(id, on){ $(id).setAttribute("fill", on?"#4aa8ff":"#5a64a8"); }
+    flowColor("s2-flow-d", f>=1080&&f<1540);
+    flowColor("s2-flow-o", f>=1540&&f<1780);
+    flowColor("s2-flow-r", f>=1780&&f<2020);
+    flowColor("s2-flow-a", f>=2040&&f<2320);
+
+    // DISCOVER（广播）：客户端 → 交换机，再泛洪到服务器与无关主机
+    if(f>=1080&&f<1220){ var p1=t(1080,1220,f); placePkt("p-dis1", lerp(ANCHOR.C[0],ANCHOR.SW[0],p1), lerp(ANCHOR.C[1],ANCHOR.SW[1],p1)); setOpacity($("p-dis1"),1); }
+    else setOpacity($("p-dis1"),0);
+
+    var flood=[["p-dis2",ANCHOR.S],["p-dis3",ANCHOR.A],["p-dis4",ANCHOR.B]];
+    flood.forEach(function(fp){
+      if(f>=1220&&f<1400){ var q=t(1220,1400,f); placePkt(fp[0], lerp(ANCHOR.SW[0],fp[1][0],q), lerp(ANCHOR.SW[1],fp[1][1],q)); setOpacity($(fp[0]),1); }
+      else setOpacity($(fp[0]),0);
+    });
+    setOpacity($("p-dis5"),0);
+
+    // 丢弃标记：DISCOVER / REQUEST 泛洪后，无关主机同时显示 ✕
+    var dropD = f>=1400&&f<1540, dropR = f>=1920&&f<2020;
+    var doraDrop = dropD||dropR;
+    var mk = doraDrop?appear(dropD?1400:1920,(dropD?1400:1920)+30,f):0;
+    setOpacity($("s2-cross1"),mk); setOpacity($("s2-cross2"),mk); setOpacity($("s2-cross3"),0);
+
+    // OFFER（单播）：服务器 → 交换机 → 客户端
+    if(f>=1540&&f<1780){ var o1=t(1540,1780,f); var op=viaSwitch(ANCHOR.S,ANCHOR.C,o1); placePkt("p-off1",op[0],op[1]); setOpacity($("p-off1"),1); }
+    else setOpacity($("p-off1"),0);
+    setOpacity($("p-off2"),0);
+
+    // REQUEST（广播）：客户端 → 交换机，再泛洪
+    if(f>=1780&&f<1920){ var r1=t(1780,1920,f); placePkt("p-req1", lerp(ANCHOR.C[0],ANCHOR.SW[0],r1), lerp(ANCHOR.C[1],ANCHOR.SW[1],r1)); setOpacity($("p-req1"),1); }
+    else setOpacity($("p-req1"),0);
+    var reqFlood=[["p-req2",ANCHOR.S],["p-req3",ANCHOR.A],["p-req4",ANCHOR.B]];
+    reqFlood.forEach(function(rp){
+      if(f>=1920&&f<2020){ var qr=t(1920,2020,f); placePkt(rp[0], lerp(ANCHOR.SW[0],rp[1][0],qr), lerp(ANCHOR.SW[1],rp[1][1],qr)); setOpacity($(rp[0]),1); }
+      else setOpacity($(rp[0]),0);
+    });
+    setOpacity($("p-req5"),0);
+
+    // ACK（单播）：服务器 → 交换机 → 客户端
+    if(f>=2040&&f<2320){ var a1=t(2040,2320,f); var ap=viaSwitch(ANCHOR.S,ANCHOR.C,a1); placePkt("p-ack1",ap[0],ap[1]); setOpacity($("p-ack1"),1); }
+    else setOpacity($("p-ack1"),0);
+    setOpacity($("p-ack2"),0);
+
+    var gotIp = f>=2320;
+    setOpacity($("s2-ipbadge"), appear(2320,2350,f));
+    $("s2-client-sub").textContent = gotIp ? "192.168.1.20 / 24" : "初始 0.0.0.0";
+    $("s2-client-sub").setAttribute("fill", gotIp?"#3ddc84":"#9aa6d8");
+
+    // 无关主机边框：丢弃窗口内转红，其余常态
+    var hostBoxes=["s2-hostA","s2-hostB"];
+    hostBoxes.forEach(function(h){
+      var el=$(h); if(!el) return;
+      el.setAttribute("stroke", mk>0.5?"#ff5b6e":"#5a64a8");
+      el.setAttribute("stroke-width", mk>0.5?"2":"1.5");
+    });
+
+    // 结果停留段：客户端边框与地址徽标轻呼吸，避免拓扑整屏静止
+    var cr=$("s2-client-rect");
+    if(cr){
+      cr.setAttribute("stroke","#3ddc84");
+      cr.setAttribute("stroke-width",(1.6+Math.sin(f/8)*0.8).toFixed(1));
+    }
+    var badge=$("s2-ipbadge");
+    if(badge) badge.setAttribute("stroke-width",(1.5+Math.sin(f/10)*0.5).toFixed(1));
+  }
+
+  /* ---------- 阶段三：四张概念卡逐张讲解 ---------- */
+  function drawStage3(f){
+    var SEG=[[4800,5350],[5350,5820],[5820,6290],[6290,6900]];
+    var idx=0;
+    for(var i=0;i<SEG.length;i++){ if(f>=SEG[i][0]) idx=i; }
+    $("s3-prog").textContent="关键概念 "+(idx+1)+" / 4";
+
+    // 卡片逐张独占画面：进入淡入、退场淡出
+    for(var i=0;i<SEG.length;i++){
+      var el=$("s3-c"+(i+1)), a=SEG[i][0], b=SEG[i][1];
+      var fi=Math.min(1,Math.max(0,(f-(a-2))/20));
+      var fo=Math.min(1,Math.max(0,(b-f)/12));
+      setOpacity(el, fi*fo);
+    }
+
+    // 卡片边框呼吸，避免整屏静止
+    [["s3-r1",0],["s3-r2",1.6],["s3-r3",3.2],["s3-r4",4.8]].forEach(function(c){
+      var r=$(c[0]); if(r) r.setAttribute("stroke-width", breathe(f,c[1]).toFixed(1));
+    });
+
+    /* ===== 卡1 地址池：登记入场 → 分配 → 释放 → 回收 ===== */
+    var st1 = f<4960 ? 0 : (f<5160 ? 1 : (f<5280 ? 2 : 3));
+    for(var k=1;k<=6;k++){
+      var pe=$("s3-p"+k); if(!pe) continue;
+      pe.setAttribute("fill","#101533"); pe.setAttribute("stroke","#3a46a0"); pe.setAttribute("stroke-width","1.2");
+      // 六格逐个“登记”入场
+      var rg=Math.min(1,Math.max(0,(f-(4800+(k-1)*9))/12));
+      pe.setAttribute("opacity",(0.2+0.8*rg).toFixed(2));
+    }
+    // 空闲格轮流轻亮，保持画面在动
+    var idleOn=Math.floor((f%150)/50);
+    for(var n=1;n<=5;n++){
+      var pg=$("s3-p"+n); if(!pg) continue;
+      if((n-1)===idleOn){ pg.setAttribute("stroke","#4aa8ff"); pg.setAttribute("stroke-width","1.8"); }
+    }
+    // 登记完成后扫描光带掠过池区
+    var sc=$("s3-scan");
+    if(f>=4866&&f<4958){
+      var q=(f-4866)/92;
+      sc.setAttribute("x",(700+q*330).toFixed(1));
+      sc.setAttribute("opacity",(0.62*Math.sin(Math.PI*q)).toFixed(2));
+    } else sc.setAttribute("opacity",0);
+
+    var p6=$("s3-p6"), p6t=$("s3-p6-t");
+    if(st1===1){
+      var gg=(Math.sin(f/8)+1)/2;
+      p6.setAttribute("fill", gg>0.5?"#0a2a1c":"#12442e");
+      p6.setAttribute("stroke","#3ddc84"); p6.setAttribute("stroke-width","2");
+      p6t.setAttribute("fill","#3ddc84");
+    } else if(st1===2){
+      var bl=(Math.sin(f/6)+1)/2;
+      p6.setAttribute("fill", bl>0.5?"#2a2410":"#3a2f10"); p6.setAttribute("stroke","#ffd76a"); p6.setAttribute("stroke-width","2");
+      p6t.setAttribute("fill","#ffd76a");
+    } else if(st1===3){
+      p6.setAttribute("fill","#101533"); p6.setAttribute("stroke","#7a86ff"); p6.setAttribute("stroke-width","1.6");
+      p6t.setAttribute("fill","#e8ecff");
+    }
+    setOpacity($("s3-tag-occ"), st1===1?1:0);
+    setOpacity($("s3-tag-rel"), st1===2?1:0);
+    setOpacity($("s3-tag-free"), st1===3?1:0);
+    $("s3-pool-state").textContent = [
+      "6 个地址逐个登记进池子，等待分配",
+      "分给 192.168.1.20 → 该格标记占用",
+      "客户端离开，发 RELEASE 归还地址",
+      "格子恢复空闲 → 可再分配给新设备"
+    ][st1];
+    setOpacity($("s3-pool-state"), Math.min(1,Math.max(0,(f-4852)/14)));
+
+    /* ===== 卡2 租期：走到 T1 续租重计时，走满到期收回 ===== */
+    var ls = f<5530 ? 0 : (f<5700 ? 1 : 2);
+    var pos, bw;
+    if(ls===0){ pos=lerp(725,888,t(5350,5530,f)); bw=pos-725; }
+    else if(ls===1){ pos=lerp(888,725,t(5530,5700,f)); bw=pos-725; }
+    else { pos=lerp(725,1050,t(5700,5820,f)); bw=pos-725; }
+    $("s3-lease-dot").setAttribute("cx",pos.toFixed(1));
+    $("s3-lease-bar").setAttribute("width",Math.max(0,bw).toFixed(1));
+    $("s3-t1").setAttribute("stroke", f>=5440?"#ffd76a":"#5a64a8");
+    $("s3-t2").setAttribute("stroke", f>=5740?"#ffd76a":"#5a64a8");
+    $("s3-lease-state").textContent = [
+      "租期开始，设备独占该地址",
+      "过半单播续租成功，租期重新计时",
+      "到期未续 → 地址被服务器收回"
+    ][ls];
+
+    /* ===== 卡3 广播：波纹扩散，服务器应答、无关主机丢弃 ===== */
+    [["s3-bw1",0],["s3-bw2",30],["s3-bw3",60]].forEach(function(r){
+      var cyc=((f+r[1])%90)/90;
+      var el=$(r[0]); if(!el) return;
+      el.setAttribute("r",(14+cyc*120).toFixed(1));
+      el.setAttribute("opacity",(0.9*(1-cyc)).toFixed(2));
+    });
+    var answered = f>=6100;
+    var srv=$("s3-srv");
+    srv.setAttribute("stroke", answered?"#3ddc84":"#3a46a0");
+    srv.setAttribute("stroke-width", answered?"2.2":"1.5");
+    $("s3-hostA").setAttribute("stroke", answered?"#ff5b6e":"#3a46a0");
+    $("s3-hostB").setAttribute("stroke", answered?"#ff5b6e":"#3a46a0");
+    $("s3-bw-state").textContent = answered?"服务器听到并应答，无关主机丢弃":"广播扩散到整个网段";
+
+    /* ===== 卡4 参数下发：报文三字段随讲解逐行点亮，参数依次下发 ===== */
+    [["s3-f1",6290],["s3-f2",6470],["s3-f3",6650]].forEach(function(a){
+      var el=$(a[0]); if(!el) return;
+      var on=f>=a[1];
+      el.setAttribute("fill", on?"#e8ecff":"#5a64a8");
+      el.setAttribute("font-size", on?"13.5":"13");
+    });
+    var p1=f>=6790, p2=f>=6818, p3=f>=6848;
+    // “服务器回送”随讲解点亮，箭头呼吸
+    var arw=$("s3-arw"), arwt=$("s3-arw-t"), aw=(Math.sin(f/7)+1)/2;
+    arw.setAttribute("stroke", p1?"#3ddc84":"#3a46a0");
+    arw.setAttribute("stroke-width", p1?(1.6+aw*1.4).toFixed(1):"2");
+    arwt.setAttribute("fill", p1?"#3ddc84":"#5a64a8");
+    [["s3-tag1","s3-tag1-t",p1],["s3-tag2","s3-tag2-t",p2],["s3-tag3","s3-tag3-t",p3]].forEach(function(a){
+      var rr=$(a[0]), tt=$(a[1]); if(!rr) return;
+      rr.setAttribute("fill", a[2]?"#0a2a1c":"#101533");
+      rr.setAttribute("stroke", a[2]?"#3ddc84":"#3a46a0");
+      if(tt) tt.setAttribute("fill", a[2]?"#3ddc84":"#9aa6d8");
+    });
+    $("s3-param-state").textContent = p3?"掩码、网关、DNS 全部下发完成":(p2?"正在下发网关…":(p1?"正在下发子网掩码…":"握手完成后，参数随 ACK 下发"));
+  }
+
+  /* ---------- 阶段四：续租与释放 ---------- */
+  function drawStage4(f){
+    setOpacity($("s4-base"),1);
+    setOpacity($("s4-note"), appear(3000,3030,f));
+    setOpacity($("s4-lease"), appear(3030,3060,f));
+    setOpacity($("s4-pool"), appear(3060,3090,f));
+    setOpacity($("s4-lifecycle"), appear(4200,4230,f));
+
+    // 面板边框缓慢呼吸，避免报文间隙整屏静止
+    [["s4-lease-rect",0],["s4-pool-rect",2.0],["s4-life-rect",4.0]].forEach(function(c){
+      var el=$(c[0]); if(el) el.setAttribute("stroke-width", breathe(f,c[1]).toFixed(1));
+    });
+
+    // 续租 REQUEST（单播）：客户端 → 交换机 → 服务器
+    if(f>=3200&&f<3450){ var r1=t(3200,3450,f); var rp=viaSwitch(ANCHOR.C,ANCHOR.S,r1); placePkt("p-ren1",rp[0],rp[1]); setOpacity($("p-ren1"),1); }
+    else setOpacity($("p-ren1"),0);
+    setOpacity($("p-ren2"),0);
+
+    // 续租 ACK（单播）：服务器 → 交换机 → 客户端
+    if(f>=3450&&f<3680){ var a1=t(3450,3680,f); var ap=viaSwitch(ANCHOR.S,ANCHOR.C,a1); placePkt("p-rack1",ap[0],ap[1]); setOpacity($("p-rack1"),1); }
+    else setOpacity($("p-rack1"),0);
+    setOpacity($("p-rack2"),0);
+
+    // RELEASE 释放（单播）：客户端 → 交换机 → 服务器
+    if(f>=3800&&f<4020){ var g1=t(3800,4020,f); var gp=viaSwitch(ANCHOR.C,ANCHOR.S,g1); placePkt("p-rel1",gp[0],gp[1]); setOpacity($("p-rel1"),1); }
+    else setOpacity($("p-rel1"),0);
+    setOpacity($("p-rel2"),0);
+
+    // 租期状态与进度条：连续走动，不再三档跳变
+    var leaseText, leaseW;
+    if(f<3200){ leaseText="租期过半，准备续租"; leaseW=130; }
+    else if(f<3450){ leaseText="单播请求续租…"; leaseW=lerp(130,100,t(3200,3450,f)); }
+    else if(f<3800){ leaseText="续租成功，租期已刷新"; leaseW=lerp(160,240,t(3450,3580,f)); }
+    else if(f<4020){ leaseText="释放报文归还地址…"; leaseW=lerp(240,60,t(3800,4020,f)); }
+    else { leaseText="已释放，IP 归还地址池"; leaseW=0; }
+    $("s4-lease-text").textContent=leaseText;
+    $("s4-lease-fill").setAttribute("width",leaseW.toFixed(1));
+
+    // 地址池首行占用 / 空闲切换
+    var freed=f>=4020;
+    var row1=$("s4-row1"), status=$("s4-row1-status");
+    row1.setAttribute("fill", freed?"#101533":"#0a2a1c");
+    row1.setAttribute("stroke", freed?"#3a46a0":"#3ddc84");
+    status.textContent=freed?"空闲":"占用";
+    status.setAttribute("fill", freed?"#9aa6d8":"#3ddc84");
+
+    // 释放后客户端子标题
+    $("s4-client-sub").textContent = freed ? "已释放地址" : "192.168.1.20 / 24";
+
+    // 回收停留段：空闲地址行轮流轻亮，避免面板整屏静止
+    var idleRows=["s4-row2","s4-row3","s4-row4"];
+    var idleOn=Math.floor((f%120)/40);
+    idleRows.forEach(function(rid,i){
+      var el=$(rid); if(!el) return;
+      el.setAttribute("stroke", i===idleOn?"#4aa8ff":"#3a46a0");
+    });
+  }
+
+  /* ---------- 阶段五：状态机 + 测验 + 总结 ---------- */
+  function drawStage5(f){
+    // 状态机：先浮现，五个节点依次点亮，测验前淡出
+    setOpacity($("s5-state"), Math.min(1,Math.max(0,(f-6900)/10))*(1-appear(7200,7230,f)));
+    var lit=Math.min(4, Math.floor(t(6900,7200,f)*5));
+    for(var si=0; si<5; si++){
+      var sr=$("s5-st"+si), st=$("s5-st"+si+"-t"); if(!sr) continue;
+      var on=si<=lit;
+      sr.setAttribute("stroke", on?"#3ddc84":"#3a46a0");
+      sr.setAttribute("stroke-width", on?"2":"1.5");
+      if(st) st.setAttribute("fill", on?"#3ddc84":"#9aa6d8");
+    }
+
+    // 测验
+    setOpacity($("s5-quiz"), appear(7200,7230,f)*(1-appear(8300,8330,f)));
+    var q1on=f<7900, q2on=f>=7900&&f<8300;
+    setOpacity($("s5-q1"), q1on?1:0);
+    setOpacity($("s5-q2"), q2on?1:0);
+
+    var r1=appear(7700,7720,f);
+    $("s5-q1-checkA").setAttribute("opacity",r1);
+    $("s5-q1-answer").setAttribute("opacity",r1);
+    $("s5-q1-optA").setAttribute("stroke", r1>0.5?"#3ddc84":"#3a46a0");
+    $("s5-q1-optA").setAttribute("stroke-width", r1>0.5?"2.5":"1.5");
+
+    var r2=appear(8100,8120,f);
+    $("s5-q2-checkC").setAttribute("opacity",r2);
+    $("s5-q2-answer").setAttribute("opacity",r2);
+    $("s5-q2-optC").setAttribute("stroke", r2>0.5?"#3ddc84":"#3a46a0");
+    $("s5-q2-optC").setAttribute("stroke-width", r2>0.5?"2.5":"1.5");
+
+    // 金句回顾
+    setOpacity($("s5-gold"), appear(8300,8330,f)*(1-appear(8600,8630,f)));
+
+    setOpacity($("s5-ending"), appear(8600,8630,f));
+  }
+
+  /* ---------- 播放控制 ---------- */
+  function nowMs(){ return performance.now(); }
+  function play(){
+    if(playing) return;
+    if(currentFrame>=TOTAL_FRAMES) currentFrame=START_FRAME;
+    startTime=nowMs()-pausedElapsed;
+    playing=true; playBtn.textContent="⏸"; loop();
+  }
+  function pause(){
+    if(!playing) return;
+    pausedElapsed=nowMs()-startTime; playing=false; playBtn.textContent="▶";
+  }
+  function toggle(){ playing?pause():play(); }
+
+  function loop(){
+    if(!playing) return;
+    var elapsed=nowMs()-startTime;
+    currentFrame=Math.floor(elapsed/1000*FPS);
+    if(currentFrame>=TOTAL_FRAMES){ currentFrame=TOTAL_FRAMES; draw(currentFrame); pause(); return; }
+    draw(currentFrame);
+    rafId=requestAnimationFrame(loop);
+  }
+  playBtn.addEventListener("click",toggle);
+
+  var dragging=false;
+  function seekFromEvent(e){
+    var rect=track.getBoundingClientRect();
+    var x=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;
+    var ratio=Math.min(1,Math.max(0,x/rect.width));
+    currentFrame=Math.round(ratio*TOTAL_FRAMES);
+    var ms=currentFrame/FPS*1000;
+    if(playing){ startTime=nowMs()-ms; } else { pausedElapsed=ms; }
+    draw(currentFrame);
+  }
+  track.addEventListener("pointerdown",function(e){ dragging=true; track.setPointerCapture(e.pointerId); seekFromEvent(e); });
+  track.addEventListener("pointermove",function(e){ if(dragging) seekFromEvent(e); });
+  track.addEventListener("pointerup",function(){ dragging=false; });
+  track.addEventListener("pointercancel",function(){ dragging=false; });
+
+  document.addEventListener("keydown",function(e){ if(e.code==="Space"){ e.preventDefault(); toggle(); } });
+
+  draw(START_FRAME);
+})();
+</script>
+</body>
+</html>
+<!-- （注：内容由AI生成） -->

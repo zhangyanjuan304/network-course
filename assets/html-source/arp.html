@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ARP 协议微课动画（高密度版）</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0e27'/%3E%3Ctext x='32' y='42' font-size='30' text-anchor='middle' fill='%23ffd54a'%3EARP%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0a0e27; --panel:#141a3a; --line:#2a336a; --txt:#e8ecff; --dim:#9aa6d8;
+    --yellow:#ffd54a; --green:#3ddc84; --red:#ff5b6e; --gold:#ffd76a; --blue:#4aa8ff;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{min-height:100%;background:#05071a;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;color:var(--txt);}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:100vh;padding:12px;}
+  .stage-wrap{width:100%;max-width:1280px;flex:0 0 auto;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.5);}
+  svg{display:block;width:100%;height:auto;flex:0 0 auto;aspect-ratio:1280/720;background:var(--bg);}
+  .controls{width:100%;max-width:1280px;flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:12px 16px;background:var(--panel);border:1px solid var(--line);border-top:none;border-radius:0 0 14px 14px;}
+  .btn{width:44px;height:44px;border-radius:50%;border:none;background:linear-gradient(145deg,#3a46a0,#232c66);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:0 0 auto;transition:transform .15s,filter .15s;}
+  .btn:hover{filter:brightness(1.2);}
+  .btn:active{transform:scale(.93);}
+  .progress-track{flex:1;position:relative;cursor:pointer;padding:12px 0;}
+  .progress-track::before{content:"";position:absolute;left:0;right:0;top:50%;height:10px;transform:translateY(-50%);background:#05071a;border:1px solid var(--line);border-radius:999px;}
+  .progress-fill{position:absolute;top:50%;height:10px;transform:translateY(-50%);left:0;width:0%;background:linear-gradient(90deg,#3a46a0,#7a86ff);border-radius:999px;}
+  .progress-thumb{position:absolute;top:50%;width:18px;height:18px;background:#fff;border-radius:50%;transform:translate(-50%,-50%);left:0%;box-shadow:0 0 10px rgba(122,134,255,.8);pointer-events:none;}
+  .time-label{font-variant-numeric:tabular-nums;font-size:13px;color:var(--dim);width:150px;text-align:right;flex:0 0 auto;}
+  .frame-label{font-variant-numeric:tabular-nums;font-size:12px;color:var(--dim);width:120px;text-align:center;flex:0 0 auto;}
+</style>
+</head>
+<body>
+
+<div class="stage-wrap">
+<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" aria-label="ARP 协议动画舞台">
+  <defs>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowStrong" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="devFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232c66"/><stop offset="1" stop-color="#12173a"/>
+    </linearGradient>
+    <linearGradient id="goldFill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff2c2"/><stop offset="1" stop-color="#ffd76a"/>
+    </linearGradient>
+    <marker id="arrowG" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#3ddc84"/>
+    </marker>
+  </defs>
+
+  <g opacity="0.12">
+    <path d="M0 120 H1280 M0 240 H1280 M0 360 H1280 M0 480 H1280 M0 600 H1280" stroke="#7a86ff" stroke-width="0.6"/>
+    <path d="M160 0 V720 M320 0 V720 M480 0 V720 M640 0 V720 M800 0 V720 M960 0 V720 M1120 0 V720" stroke="#7a86ff" stroke-width="0.6"/>
+  </g>
+
+  <!-- ================= 阶段一：灾难引入 + IP/MAC 对比 0-1320 ================= -->
+  <g id="stage1" opacity="1">
+    <g id="s1-title" filter="url(#glowStrong)">
+      <text x="640" y="300" text-anchor="middle" font-size="46" font-weight="800" fill="#fff" letter-spacing="4">ARP 协议：大喇叭寻址</text>
+      <text x="640" y="360" text-anchor="middle" font-size="26" fill="#9aa6d8" letter-spacing="3">IP 到 MAC 的翻译官</text>
+    </g>
+
+    <g id="s1-devices">
+      <rect x="140" y="320" width="120" height="80" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="200" y="352" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">PC-A</text>
+      <text x="200" y="380" text-anchor="middle" font-size="12" fill="#9aa6d8">IP: 192.168.1.20</text>
+      <rect x="560" y="315" width="160" height="90" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="640" y="352" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">交换机</text>
+      <text x="640" y="380" text-anchor="middle" font-size="13" fill="#9aa6d8">Switch</text>
+      <rect x="1020" y="320" width="120" height="80" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="1080" y="352" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">PC-B</text>
+      <text x="1080" y="380" text-anchor="middle" font-size="12" fill="#9aa6d8">IP: 192.168.1.10</text>
+      <line x1="260" y1="360" x2="560" y2="360" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+      <line x1="720" y1="360" x2="1020" y2="360" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+    </g>
+
+    <!-- IP / MAC 双卡片对比 -->
+    <g id="s1-ipcard" filter="url(#glow)">
+      <rect x="280" y="150" width="320" height="130" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/>
+      <text x="440" y="188" text-anchor="middle" font-size="18" font-weight="700" fill="#4aa8ff">IP 地址（逻辑地址）</text>
+      <text x="440" y="228" text-anchor="middle" font-size="17" fill="#e8ecff">192.168.1.20</text>
+      <text x="440" y="262" text-anchor="middle" font-size="14" fill="#9aa6d8">可随网络改变 · 由网络分配</text>
+    </g>
+    <g id="s1-maccard" filter="url(#glow)">
+      <rect x="680" y="150" width="320" height="130" rx="12" fill="#141a3a" stroke="#7a86ff" stroke-width="2"/>
+      <text x="840" y="188" text-anchor="middle" font-size="18" font-weight="700" fill="#c6cdf2">MAC 地址（物理地址）</text>
+      <text x="840" y="228" text-anchor="middle" font-size="17" fill="#e8ecff">00:1A:2B:3C:4D:5E</text>
+      <text x="840" y="262" text-anchor="middle" font-size="14" fill="#9aa6d8">烧录网卡 · 全球唯一</text>
+    </g>
+
+    <g id="s1-question" filter="url(#glow)">
+      <circle cx="200" cy="250" r="30" fill="#3a1430" stroke="#ff5b6e" stroke-width="2"/>
+      <text x="200" y="262" text-anchor="middle" font-size="30" font-weight="800" fill="#ff5b6e">❓</text>
+    </g>
+    <g id="s1-warnbox">
+      <rect x="330" y="215" width="540" height="64" rx="10" fill="#2a0f1c" stroke="#ff5b6e" stroke-width="2" filter="url(#glow)"/>
+      <text x="600" y="253" text-anchor="middle" font-size="18" fill="#ff8b98">我想发数据，但只知道对方 IP，不知道 MAC 地址！</text>
+    </g>
+
+    <!-- 失败数据包 + 碎裂特效 -->
+    <g id="s1-pkt" filter="url(#glow)">
+      <rect x="0" y="0" width="130" height="38" rx="8" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/>
+      <text x="65" y="25" text-anchor="middle" font-size="14" fill="#4aa8ff">数据帧</text>
+    </g>
+    <g id="s1-shatter" filter="url(#glow)">
+      <polygon id="s1-f1" points="0,-7 6,3 -6,3" fill="#ff5b6e"/>
+      <polygon id="s1-f2" points="0,-7 6,3 -6,3" fill="#ff8b6e"/>
+      <polygon id="s1-f3" points="0,-7 6,3 -6,3" fill="#ff5b6e"/>
+      <polygon id="s1-f4" points="0,-7 6,3 -6,3" fill="#ff8b6e"/>
+      <polygon id="s1-f5" points="0,-7 6,3 -6,3" fill="#ff5b6e"/>
+      <polygon id="s1-f6" points="0,-7 6,3 -6,3" fill="#ff8b6e"/>
+      <text id="s1-crack" x="0" y="12" text-anchor="middle" font-size="34" font-weight="800" fill="#ff5b6e">❌</text>
+    </g>
+    <rect id="s1-alert" x="0" y="0" width="1280" height="720" fill="#ff5b6e" opacity="0"/>
+  </g>
+
+  <!-- ================= 阶段二：ARP 请求 + 报文拆解 1320-2700 ================= -->
+  <g id="stage2" opacity="0">
+    <g id="s2-base">
+      <rect x="140" y="320" width="120" height="80" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="200" y="352" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">PC-A</text>
+      <text x="200" y="380" text-anchor="middle" font-size="12" fill="#9aa6d8">IP: 192.168.1.20</text>
+      <rect x="560" y="315" width="160" height="90" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="640" y="352" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">交换机</text>
+      <rect x="1020" y="320" width="120" height="80" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="1080" y="352" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">PC-B</text>
+      <text x="1080" y="380" text-anchor="middle" font-size="12" fill="#9aa6d8">IP: 192.168.1.10</text>
+      <line x1="260" y1="360" x2="560" y2="360" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+      <line x1="720" y1="360" x2="1020" y2="360" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+      <!-- 无关电脑到交换机的接入链路 -->
+      <line x1="415" y1="205" x2="575" y2="315" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+      <line x1="415" y1="400" x2="560" y2="385" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+      <line x1="865" y1="400" x2="720" y2="385" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+      <g id="s2-term1">
+        <rect x="345" y="155" width="70" height="50" rx="8" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+        <text x="380" y="186" text-anchor="middle" font-size="13" fill="#c6cdf2">无关电脑1</text>
+      </g>
+      <g id="s2-term2">
+        <rect x="345" y="400" width="70" height="50" rx="8" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+        <text x="380" y="431" text-anchor="middle" font-size="13" fill="#c6cdf2">无关电脑2</text>
+      </g>
+      <g id="s2-term3">
+        <rect x="865" y="400" width="70" height="50" rx="8" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+        <text x="900" y="431" text-anchor="middle" font-size="13" fill="#c6cdf2">无关电脑3</text>
+      </g>
+    </g>
+
+    <g id="s2-horn">
+      <text x="200" y="240" text-anchor="middle" font-size="56" filter="url(#glowStrong)">📢</text>
+      <circle id="s2-wave1" cx="200" cy="300" r="20" fill="none" stroke="#ffd54a" stroke-width="2" opacity="0.7"/>
+      <circle id="s2-wave2" cx="200" cy="300" r="40" fill="none" stroke="#ffd54a" stroke-width="2" opacity="0.5"/>
+      <circle id="s2-wave3" cx="200" cy="300" r="60" fill="none" stroke="#ffd54a" stroke-width="2" opacity="0.3"/>
+    </g>
+
+    <g id="s2-bigpkt" filter="url(#glow)">
+      <rect x="0" y="0" width="170" height="44" rx="8" fill="#3a2f0a" stroke="#ffd54a" stroke-width="2"/>
+      <text x="85" y="28" text-anchor="middle" font-size="15" fill="#ffd54a">谁是 .10？</text>
+    </g>
+
+    <g id="s2-p1" filter="url(#glow)"><rect x="0" y="0" width="120" height="34" rx="8" fill="#3a2f0a" stroke="#ffd54a" stroke-width="2"/><text x="60" y="23" text-anchor="middle" font-size="13" fill="#ffd54a">谁是 .10？</text></g>
+    <g id="s2-p2" filter="url(#glow)"><rect x="0" y="0" width="120" height="34" rx="8" fill="#3a2f0a" stroke="#ffd54a" stroke-width="2"/><text x="60" y="23" text-anchor="middle" font-size="13" fill="#ffd54a">谁是 .10？</text></g>
+    <g id="s2-p3" filter="url(#glow)"><rect x="0" y="0" width="120" height="34" rx="8" fill="#3a2f0a" stroke="#ffd54a" stroke-width="2"/><text x="60" y="23" text-anchor="middle" font-size="13" fill="#ffd54a">谁是 .10？</text></g>
+    <g id="s2-p4" filter="url(#glow)"><rect x="0" y="0" width="120" height="34" rx="8" fill="#3a2f0a" stroke="#ffd54a" stroke-width="2"/><text x="60" y="23" text-anchor="middle" font-size="13" fill="#ffd54a">谁是 .10？</text></g>
+
+    <!-- 无关电脑：收到广播包后丢弃、不回复（标记在设备外侧，不挡进线） -->
+    <g id="s2-cross1" filter="url(#glow)">
+      <text x="380" y="140" text-anchor="middle" font-size="28" fill="#ff5b6e">✕</text>
+      <text x="380" y="124" text-anchor="middle" font-size="13" fill="#ff8b98">丢弃·不回复</text>
+    </g>
+    <g id="s2-cross2" filter="url(#glow)">
+      <text x="380" y="478" text-anchor="middle" font-size="28" fill="#ff5b6e">✕</text>
+      <text x="380" y="496" text-anchor="middle" font-size="13" fill="#ff8b98">丢弃·不回复</text>
+    </g>
+    <g id="s2-cross3" filter="url(#glow)">
+      <text x="900" y="478" text-anchor="middle" font-size="28" fill="#ff5b6e">✕</text>
+      <text x="900" y="496" text-anchor="middle" font-size="13" fill="#ff8b98">丢弃·不回复</text>
+    </g>
+    <g id="s2-bang" filter="url(#glowStrong)"><text x="1080" y="268" text-anchor="middle" font-size="38" font-weight="800" fill="#3ddc84">❗</text></g>
+
+    <g id="s2-closeup" filter="url(#glowStrong)">
+      <rect x="760" y="250" width="300" height="110" rx="14" fill="#3a2f0a" stroke="#ffd54a" stroke-width="2.5"/>
+      <text x="910" y="300" text-anchor="middle" font-size="18" font-weight="700" fill="#ffd54a">谁是 192.168.1.10？</text>
+      <text x="910" y="336" text-anchor="middle" font-size="14" fill="#9aa6d8">（ARP Request 广播包）</text>
+    </g>
+
+    <!-- ARP 请求报文拆解面板 -->
+    <g id="s2-reqpanel" filter="url(#glow)">
+      <rect x="340" y="150" width="600" height="250" rx="14" fill="#141a3a" stroke="#ffd54a" stroke-width="2"/>
+      <text x="640" y="192" text-anchor="middle" font-size="20" font-weight="800" fill="#ffd54a">ARP 请求报文（Request）</text>
+      <rect id="s2-hl1" x="362" y="214" width="556" height="42" rx="8" fill="#2a2410" opacity="0"/>
+      <text x="384" y="241" font-size="15" fill="#9aa6d8">发送方 IP</text>
+      <text x="910" y="241" text-anchor="end" font-size="16" fill="#e8ecff">192.168.1.20</text>
+      <rect id="s2-hl2" x="362" y="258" width="556" height="42" rx="8" fill="#2a2410" opacity="0"/>
+      <text x="384" y="285" font-size="15" fill="#9aa6d8">发送方 MAC</text>
+      <text x="910" y="285" text-anchor="end" font-size="16" fill="#e8ecff">00:1A:2B:3C:4D:5E</text>
+      <rect id="s2-hl3" x="362" y="302" width="556" height="42" rx="8" fill="#2a2410" opacity="0"/>
+      <text x="384" y="329" font-size="15" fill="#9aa6d8">目标 MAC</text>
+      <text x="910" y="329" text-anchor="end" font-size="16" fill="#ff8b98">FF:FF:FF:FF:FF:FF（广播）</text>
+      <rect id="s2-hl4" x="362" y="346" width="556" height="42" rx="8" fill="#2a2410" opacity="0"/>
+      <text x="384" y="373" font-size="15" fill="#9aa6d8">目标 IP</text>
+      <text x="910" y="373" text-anchor="end" font-size="16" fill="#e8ecff">192.168.1.10</text>
+    </g>
+  </g>
+
+  <!-- ================= 阶段三：ARP 应答 + 缓存老化 2700-4080 ================= -->
+  <g id="stage3" opacity="0">
+    <g id="s3-base">
+      <rect x="140" y="320" width="120" height="80" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="200" y="352" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">PC-A</text>
+      <text x="200" y="380" text-anchor="middle" font-size="12" fill="#9aa6d8">IP: 192.168.1.20</text>
+      <rect x="560" y="315" width="160" height="90" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="640" y="352" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">交换机</text>
+      <rect x="1020" y="320" width="120" height="80" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="1080" y="352" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">PC-B</text>
+      <text x="1080" y="380" text-anchor="middle" font-size="12" fill="#9aa6d8">IP: 192.168.1.10</text>
+      <line x1="260" y1="360" x2="560" y2="360" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+      <line x1="720" y1="360" x2="1020" y2="360" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+    </g>
+
+    <g id="s3-arrow" filter="url(#glow)">
+      <line x1="560" y1="360" x2="300" y2="360" stroke="#3ddc84" stroke-width="3" marker-end="url(#arrowG)"/>
+      <text x="430" y="345" text-anchor="middle" font-size="13" fill="#3ddc84">定向转发 → PC-A</text>
+    </g>
+
+    <g id="s3-reply" filter="url(#glow)">
+      <rect x="0" y="0" width="170" height="40" rx="8" fill="#0a2a1c" stroke="#3ddc84" stroke-width="2"/>
+      <text x="85" y="26" text-anchor="middle" font-size="14" fill="#3ddc84">我的 MAC: 00:1A:2B</text>
+    </g>
+
+    <!-- ARP 应答报文面板 -->
+    <g id="s3-replpanel" filter="url(#glow)">
+      <rect x="340" y="170" width="600" height="180" rx="14" fill="#0a2a1c" stroke="#3ddc84" stroke-width="2"/>
+      <text x="640" y="210" text-anchor="middle" font-size="20" font-weight="800" fill="#3ddc84">ARP 应答报文（Reply · 单播）</text>
+      <text x="384" y="252" font-size="15" fill="#9aa6d8">发送方 IP</text>
+      <text x="910" y="252" text-anchor="end" font-size="16" fill="#e8ecff">192.168.1.10</text>
+      <text x="384" y="290" font-size="15" fill="#9aa6d8">发送方 MAC</text>
+      <text x="910" y="290" text-anchor="end" font-size="16" fill="#e8ecff">00:1A:2B:3C:4D:5E</text>
+      <text x="384" y="328" font-size="15" fill="#9aa6d8">目标</text>
+      <text x="910" y="328" text-anchor="end" font-size="16" fill="#e8ecff">192.168.1.20（只回给提问者）</text>
+    </g>
+
+    <!-- 地址簿 + 老化 -->
+    <g id="s3-cache" filter="url(#glow)">
+      <rect x="110" y="150" width="300" height="158" rx="12" fill="#141a3a" stroke="#3ddc84" stroke-width="2"/>
+      <text x="260" y="184" text-anchor="middle" font-size="18" font-weight="700" fill="#3ddc84">地址簿（ARP 缓存表）</text>
+      <line x1="130" y1="200" x2="390" y2="200" stroke="#3a46a0" stroke-width="1.5"/>
+      <text id="s3-cache-row" x="130" y="238" font-size="14" fill="#e8ecff">192.168.1.10 ➔ MAC: 00:1A:2B</text>
+      <text id="s3-cache-hint" x="130" y="272" font-size="13" fill="#5a64a8">— 等待写入 —</text>
+      <text id="s3-cache-age" x="130" y="300" font-size="13" fill="#9aa6d8">⏱ 老化时间：120 秒</text>
+    </g>
+
+    <line id="s3-channel" x1="260" y1="360" x2="1020" y2="360" stroke="#3ddc84" stroke-width="6" stroke-dasharray="14 10" filter="url(#glow)" opacity="0"/>
+    <g id="s3-bluepkt" filter="url(#glow)">
+      <rect x="0" y="0" width="120" height="38" rx="8" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/>
+      <text x="60" y="25" text-anchor="middle" font-size="15" fill="#4aa8ff">数据帧</text>
+    </g>
+
+    <g id="s3-compare">
+      <rect x="200" y="385" width="380" height="100" rx="14" fill="#1c1633" stroke="#ffd54a" stroke-width="2"/>
+      <text x="390" y="424" text-anchor="middle" font-size="20" font-weight="700" fill="#ffd54a">请求：大喇叭广播 ❌</text>
+      <text x="390" y="460" text-anchor="middle" font-size="15" fill="#9aa6d8">ARP Request · 全网广播，无关设备丢弃</text>
+      <rect x="700" y="385" width="380" height="100" rx="14" fill="#0a2a1c" stroke="#3ddc84" stroke-width="2"/>
+      <text x="890" y="424" text-anchor="middle" font-size="20" font-weight="700" fill="#3ddc84">应答：精准单播 ✓</text>
+      <text x="890" y="460" text-anchor="middle" font-size="15" fill="#9aa6d8">ARP Reply · 只发给提问者</text>
+    </g>
+  </g>
+
+  <!-- ================= 阶段四：ARP 欺骗 + 防护 4080-5250 ================= -->
+  <g id="stage4" opacity="0">
+    <g id="s4-base">
+      <rect x="140" y="320" width="120" height="80" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="200" y="352" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">PC-A</text>
+      <text x="200" y="380" text-anchor="middle" font-size="12" fill="#9aa6d8">IP: 192.168.1.20</text>
+      <rect x="560" y="315" width="160" height="90" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="640" y="352" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">交换机</text>
+      <rect x="1020" y="320" width="120" height="80" rx="10" fill="url(#devFill)" stroke="#7a86ff" stroke-width="2" filter="url(#glow)"/>
+      <text x="1080" y="352" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">PC-B</text>
+      <text x="1080" y="380" text-anchor="middle" font-size="12" fill="#9aa6d8">IP: 192.168.1.10</text>
+      <line x1="260" y1="360" x2="560" y2="360" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+      <line x1="720" y1="360" x2="1020" y2="360" stroke="#3a46a0" stroke-width="2" stroke-dasharray="6 6"/>
+      <!-- 黑客接入交换机的链路（红色虚线标记异常接入） -->
+      <line id="s4-hackerlink" x1="640" y1="196" x2="640" y2="315" stroke="#ff5b6e" stroke-width="2" stroke-dasharray="6 6" opacity="0.7"/>
+    </g>
+
+    <g id="s4-hacker" filter="url(#glowStrong)">
+      <circle cx="640" cy="150" r="46" fill="#1a0f0f" stroke="#ff5b6e" stroke-width="2"/>
+      <text x="640" y="164" text-anchor="middle" font-size="34">🕵️</text>
+      <text x="640" y="218" text-anchor="middle" font-size="16" font-weight="700" fill="#ff5b6e">黑客（冒充 PC-B）</text>
+    </g>
+
+    <g id="s4-fakepkt" filter="url(#glow)">
+      <rect x="0" y="0" width="170" height="40" rx="8" fill="#2a0f1c" stroke="#ff5b6e" stroke-width="2"/>
+      <text x="85" y="26" text-anchor="middle" font-size="13" fill="#ff5b6e">假 MAC: AA:BB:CC:01</text>
+    </g>
+
+    <g id="s4-cache" filter="url(#glow)">
+      <rect x="110" y="385" width="300" height="110" rx="12" fill="#141a3a" stroke="#ff5b6e" stroke-width="2"/>
+      <text x="260" y="418" text-anchor="middle" font-size="16" font-weight="700" fill="#ff5b6e">地址簿（被污染）</text>
+      <text x="130" y="456" font-size="12" fill="#ff5b6e">192.168.1.10 ➔ MAC: AA:BB:CC:01</text>
+      <text x="130" y="486" font-size="12" fill="#ff8b98">（假记录）</text>
+    </g>
+
+    <g id="s4-data" filter="url(#glow)">
+      <rect x="0" y="0" width="130" height="38" rx="8" fill="#12283f" stroke="#4aa8ff" stroke-width="2"/>
+      <text x="65" y="25" text-anchor="middle" font-size="14" fill="#4aa8ff">机密数据</text>
+    </g>
+
+    <g id="s4-warning" filter="url(#glowStrong)">
+      <text x="640" y="270" text-anchor="middle" font-size="30" font-weight="800" fill="#ff5b6e">⚠️ ARP 欺骗：数据被窃听！</text>
+    </g>
+
+    <!-- 防护面板 -->
+    <g id="s4-defense" filter="url(#glow)">
+      <rect x="240" y="170" width="800" height="300" rx="16" fill="#141a3a" stroke="#3ddc84" stroke-width="2"/>
+      <text x="640" y="214" text-anchor="middle" font-size="22" font-weight="800" fill="#3ddc84">如何防范 ARP 欺骗</text>
+      <g id="s4-def1">
+        <rect x="300" y="250" width="680" height="84" rx="12" fill="#101533" stroke="#4aa8ff" stroke-width="1.5"/>
+        <text x="330" y="284" font-size="18" font-weight="700" fill="#4aa8ff">① 静态 ARP 绑定</text>
+        <text x="330" y="316" font-size="15" fill="#c6cdf2">在网关与终端上把 IP 与真实 MAC 固定，不接受随意改写</text>
+      </g>
+      <g id="s4-def2">
+        <rect x="300" y="354" width="680" height="84" rx="12" fill="#101533" stroke="#4aa8ff" stroke-width="1.5"/>
+        <text x="330" y="388" font-size="18" font-weight="700" fill="#4aa8ff">② 检测与端口安全</text>
+        <text x="330" y="420" font-size="15" fill="#c6cdf2">开启防火墙 / DAI，监测重复或异常的 ARP 应答报文</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ================= 阶段五：总结与双测验 5250-7200 ================= -->
+  <g id="stage5" opacity="0">
+    <g id="s5-gold" filter="url(#glowStrong)">
+      <text x="640" y="330" text-anchor="middle" font-size="38" font-weight="900" fill="url(#goldFill)" letter-spacing="3">ARP：广播寻址，单播回答，缓存备忘</text>
+    </g>
+
+    <g id="s5-quiz" filter="url(#glow)">
+      <rect x="290" y="150" width="700" height="340" rx="18" fill="#141a3a" stroke="#7a86ff" stroke-width="2"/>
+      <text x="640" y="196" text-anchor="middle" font-size="28" font-weight="800" fill="#fff">【随堂小测验】</text>
+
+      <g id="s5-q1">
+        <text id="s5-q1-title" x="640" y="252" text-anchor="middle" font-size="22" fill="#e8ecff">ARP 协议的作用是？</text>
+        <rect id="s5-optA" x="380" y="292" width="520" height="58" rx="12" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+        <text x="452" y="329" font-size="20" fill="#c6cdf2">A. 分配 IP 地址</text>
+        <rect id="s5-optB" x="380" y="366" width="520" height="58" rx="12" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+        <text id="s5-checkB" x="412" y="403" font-size="22" fill="#3ddc84" opacity="0">√</text>
+        <text x="452" y="403" font-size="20" fill="#c6cdf2">B. 把 IP 地址解析为 MAC 地址</text>
+        <text id="s5-answer" x="640" y="452" text-anchor="middle" font-size="20" font-weight="700" fill="#3ddc84" opacity="0">答对啦！ARP 负责找 MAC！</text>
+      </g>
+
+      <g id="s5-q2" opacity="0">
+        <text id="s5-q2-title" x="640" y="252" text-anchor="middle" font-size="22" fill="#e8ecff">ARP 请求报文用哪种方式发送？</text>
+        <rect id="s5-optA2" x="380" y="292" width="520" height="58" rx="12" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+        <text x="452" y="329" font-size="20" fill="#c6cdf2">A. 单播发给目标 MAC</text>
+        <rect id="s5-optB2" x="380" y="366" width="520" height="58" rx="12" fill="#101533" stroke="#3a46a0" stroke-width="1.5"/>
+        <text id="s5-checkB2" x="412" y="403" font-size="22" fill="#3ddc84" opacity="0">√</text>
+        <text x="452" y="403" font-size="20" fill="#c6cdf2">B. 广播发给全网</text>
+        <text id="s5-answer2" x="640" y="452" text-anchor="middle" font-size="20" font-weight="700" fill="#3ddc84" opacity="0">答对啦！请求是广播，应答才是单播！</text>
+      </g>
+    </g>
+
+    <g id="s5-ending" filter="url(#glowStrong)" opacity="0">
+      <text x="640" y="320" text-anchor="middle" font-size="34" font-weight="900" fill="url(#goldFill)" letter-spacing="2">广播问路 · 单播回应 · 缓存记账 · 警惕冒充</text>
+      <text x="640" y="384" text-anchor="middle" font-size="22" fill="#9aa6d8" letter-spacing="3">感谢观看！</text>
+    </g>
+  </g>
+
+  <!-- 字幕条（固定在安全区，避开底部控制栏） -->
+  <g id="subtitle-bar">
+    <rect x="0" y="524" width="1280" height="54" fill="#05071a" opacity="0.8"/>
+    <text id="subtitle" x="640" y="558" text-anchor="middle" font-size="22" fill="#e8ecff"></text>
+  </g>
+</svg>
+</div>
+
+<div class="controls">
+  <button class="btn" id="playBtn" title="播放 / 暂停">▶</button>
+  <div class="progress-track" id="track">
+    <div class="progress-fill" id="fill"></div>
+    <div class="progress-thumb" id="thumb"></div>
+  </div>
+  <span class="frame-label" id="frameLabel">0 / 7200</span>
+  <span class="time-label" id="timeLabel">00:00 / 04:00</span>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var FPS = 30, TOTAL_FRAMES = 7200, START_FRAME = 0;
+
+  var playing = false, currentFrame = 0, startTime = 0, pausedElapsed = 0, rafId = null;
+
+  var SUBS = [
+    [0,    90,   "欢迎来到微课堂。"],
+    [90,   270,  "在网络里，IP 就像姓名，MAC 就像门牌号。"],
+    [270,  480,  "先来看两个地址：IP 是网络层的逻辑地址，可以随网络改变。"],
+    [480,  690,  "MAC 是烧录在网卡里的物理地址，全球唯一，一般不会改变。"],
+    [690,  900,  "可底层通信时以太网帧只认 MAC；只知道 IP，数据根本发不出去。"],
+    [900,  1110, "请看：数据包找不到目标 MAC，刚出发就碎裂在半路。"],
+    [1110, 1320, "那到底怎样才能问到对方的 MAC 地址呢？"],
+    [1320, 1500, "这时候，ARP 协议登场了。它拿起大喇叭，准备全网广播。"],
+    [1500, 1710, "PC-A 大吼一声：谁是 192.168.1.10？整个网络都能听到！"],
+    [1710, 1920, "广播包像分身一样送到每台设备，无关电脑收到后直接丢弃。"],
+    [1920, 2100, "只有真正的目标 PC-B 应答：原来是在找我呀。"],
+    [2100, 2310, "我们拆开这个请求包，看看里面到底填了什么。"],
+    [2310, 2520, "发送方 IP 是 192.168.1.20，发送方 MAC 是本机网卡地址。"],
+    [2520, 2700, "目标 MAC 暂时留空，因为 PC-A 还不知道对方的硬件地址。"],
+    [2700, 2880, "PC-B 立刻回了一个包，注意：这一次是精准的单播。"],
+    [2880, 3090, "应答包只发给提问的 PC-A，里面如实写上自己的 MAC。"],
+    [3090, 3270, "PC-A 收到后，把这条 IP 到 MAC 的对应关系，记进 ARP 缓存表。"],
+    [3270, 3480, "缓存表不是永久保存的，每一条都有一个老化时间。"],
+    [3480, 3660, "等条目到期失效，下次通信前，再重新发起一次解析。"],
+    [3660, 3870, "之后再发数据，PC-A 先查表：有记录就直接单播，不用再大喇叭吼。"],
+    [3870, 4080, "小结：请求靠广播打听，应答靠单播回答，地址靠缓存备忘。"],
+    [4080, 4260, "不过 ARP 默认信任所有应答，它并不核实对方的真实身份。"],
+    [4260, 4470, "这时黑客冒出来，冒充 PC-B，发回一个伪造的应答包。"],
+    [4470, 4680, "PC-A 被骗，把假 MAC 写进缓存，机密数据就发到了黑客手里。"],
+    [4680, 4860, "这就是 ARP 欺骗，属于典型的中间人攻击。"],
+    [4860, 5070, "防范办法：在网关做静态 ARP 绑定，把 IP 与真实 MAC 固定住。"],
+    [5070, 5250, "再配合防火墙检测与交换机端口安全，及时发现异常应答。"],
+    [5250, 5490, "完整回顾：广播寻址，单播回答，缓存备忘，注意防范欺骗。"],
+    [5490, 5580, "好，进入随堂小测验。"],
+    [5580, 5730, "第一题：ARP 协议的作用是什么？"],
+    [5730, 5940, "答案是 B：把 IP 地址解析为 MAC 地址。"],
+    [5940, 6060, "第二题：ARP 请求报文用哪种方式发送？"],
+    [6060, 6270, "答案是 B：请求广播给全网，应答才单播给提问者。"],
+    [6270, 6600, "记住口诀：广播问路，单播回应，缓存记账，警惕冒充。"],
+    [6600, 7200, "今天的微课堂就到这里，感谢观看！"]
+  ];
+
+  function $(id){ return document.getElementById(id); }
+  var stages = [$("stage1"),$("stage2"),$("stage3"),$("stage4"),$("stage5")];
+  var playBtn=$("playBtn"), track=$("track"), fill=$("fill"), thumb=$("thumb"),
+      frameLabel=$("frameLabel"), timeLabel=$("timeLabel"), subtitleEl=$("subtitle");
+
+  function t(a,b,f){ return Math.min(1,Math.max(0,(f-a)/(b-a))); }
+  function appear(a,b,f){ return f<a?0:Math.min(1,(f-a)/20); }
+  function setOpacity(el,op){ if(el) el.setAttribute("opacity", Math.round(op*100)/100); }
+  function lerp(a,b,p){ return a+(b-a)*p; }
+
+  function placePkt(gId, cx, cy){
+    var g=$(gId); if(!g) return;
+    var box=g.querySelector("rect"); if(!box) return;
+    var w=parseFloat(box.getAttribute("width")), h=parseFloat(box.getAttribute("height"));
+    g.setAttribute("transform","translate("+(cx-w/2)+","+(cy-h/2)+")");
+  }
+
+  function stageOf(f){
+    if(f<1320) return 1;
+    if(f<2700) return 2;
+    if(f<4080) return 3;
+    if(f<5250) return 4;
+    return 5;
+  }
+
+  function draw(frame){
+    var f=Math.min(TOTAL_FRAMES, Math.max(START_FRAME, frame));
+    for(var i=0;i<stages.length;i++) setOpacity(stages[i],0);
+    var cur=stageOf(f);
+    setOpacity(stages[cur-1],1);
+
+    var subText="";
+    for(var k=0;k<SUBS.length;k++){ if(f>=SUBS[k][0]&&f<SUBS[k][1]){ subText=SUBS[k][2]; break; } }
+    subtitleEl.textContent=subText;
+
+    if(cur===1) drawStage1(f);
+    else if(cur===2) drawStage2(f);
+    else if(cur===3) drawStage3(f);
+    else if(cur===4) drawStage4(f);
+    else if(cur===5) drawStage5(f);
+
+    var pct=(f/TOTAL_FRAMES)*100;
+    fill.style.width=pct+"%"; thumb.style.left=pct+"%";
+    frameLabel.textContent=f+" / "+TOTAL_FRAMES;
+    var sec=Math.floor(f/FPS);
+    var totalSec=Math.floor(TOTAL_FRAMES/FPS);
+    timeLabel.textContent=String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0")+" / "+String(Math.floor(totalSec/60)).padStart(2,"0")+":"+String(totalSec%60).padStart(2,"0");
+  }
+
+  /* ---------- 阶段一 ---------- */
+  function drawStage1(f){
+    // 标题页只在开场停留，设备一出现就同步退场，避免副标题压到交换机方块
+    setOpacity($("s1-title"), 1 - appear(90,120,f));
+    var dev=appear(90,110,f);
+    setOpacity($("s1-devices"), dev);
+
+    setOpacity($("s1-ipcard"), appear(270,300,f)*(1-appear(690,720,f)));
+    setOpacity($("s1-maccard"), appear(480,510,f)*(1-appear(690,720,f)));
+
+    setOpacity($("s1-question"), dev*appear(690,720,f));
+    setOpacity($("s1-warnbox"), dev*appear(690,720,f));
+
+    if(f<900){ setOpacity($("s1-pkt"),0); setOpacity($("s1-shatter"),0); setOpacity($("s1-alert"),0); return; }
+    if(f<975){
+      var p=t(900,975,f);
+      placePkt("s1-pkt", lerp(200,430,p), 360);
+      setOpacity($("s1-pkt"),1); setOpacity($("s1-shatter"),0); setOpacity($("s1-alert"),0);
+    } else if(f<1020){
+      setOpacity($("s1-pkt"),0);
+      var sp=t(975,1020,f);
+      var shatter=$("s1-shatter");
+      shatter.setAttribute("transform","translate(430,360)");
+      var ang=[0,60,120,180,240,300];
+      for(var i=0;i<6;i++){
+        var poly=$("s1-f"+(i+1));
+        var dx=Math.cos(ang[i]*Math.PI/180)*sp*46;
+        var dy=Math.sin(ang[i]*Math.PI/180)*sp*46;
+        poly.setAttribute("transform","translate("+dx+","+dy+") rotate("+ang[i]+")");
+        poly.setAttribute("opacity",1-sp*0.3);
+      }
+      setOpacity($("s1-crack"), sp);
+      setOpacity($("s1-shatter"),1);
+      setOpacity($("s1-alert"), (Math.floor(f/10)%2===0)?0.12:0);
+    } else {
+      var rp=t(1020,1320,f);
+      var shatter2=$("s1-shatter");
+      shatter2.setAttribute("transform","translate("+lerp(430,220,rp)+","+360+")");
+      setOpacity($("s1-shatter"), 1-rp*0.6);
+      setOpacity($("s1-alert"), (Math.floor(f/10)%2===0)?0.12:0);
+    }
+  }
+
+  /* ---------- 阶段二 ---------- */
+  function drawStage2(f){
+    setOpacity($("s2-base"),1);
+
+    setOpacity($("s2-horn"), appear(1320,1340,f)*(1-t(1500,1530,f)));
+    var p=(f%30)/30;
+    $("s2-wave1").setAttribute("r",20+p*40);
+    $("s2-wave2").setAttribute("r",20+((p+0.33)%1)*40);
+    $("s2-wave3").setAttribute("r",20+((p+0.66)%1)*40);
+
+    if(f>=1500&&f<1590){
+      var p1=t(1500,1590,f);
+      placePkt("s2-bigpkt", lerp(200,640,p1), 360);
+      setOpacity($("s2-bigpkt"),1);
+    } else setOpacity($("s2-bigpkt"),0);
+
+    var targets=[[1080,360],[380,180],[380,425],[900,425]];
+    for(var i=0;i<4;i++){
+      var gid="s2-p"+(i+1);
+      if(f>=1590&&f<1680){
+        var q=t(1590,1680,f);
+        placePkt(gid, lerp(640,targets[i][0],q), lerp(360,targets[i][1],q));
+        setOpacity($(gid),1);
+      } else setOpacity($(gid),0);
+    }
+
+    // 广播包送达后（1710）：无关电脑标记丢弃、不回复；PC-B 的应答反应延后到 1920
+    var drop=appear(1710,1740,f);
+    var bang2=appear(1920,1950,f);
+    var shake=(f>=1710&&f<1920)?Math.sin(f*0.9)*4:0;
+    $("s2-term1").setAttribute("transform","translate("+shake+",0)");
+    $("s2-term2").setAttribute("transform","translate("+shake+",0)");
+    $("s2-term3").setAttribute("transform","translate("+shake+",0)");
+    setOpacity($("s2-cross1"),drop);
+    setOpacity($("s2-cross2"),drop);
+    setOpacity($("s2-cross3"),drop);
+    setOpacity($("s2-bang"),bang2);
+
+    // Request 提问特写：配合“广播送到每台设备”这句出现，进入应答句前关闭
+    var cu=appear(1710,1740,f)*(1-appear(1920,1950,f));
+    setOpacity($("s2-closeup"),cu);
+    if(cu>0){
+      var grow=1+0.2*t(1920,1975,f);
+      $("s2-closeup").setAttribute("transform","translate(910,305) scale("+grow+") translate(-910,-305)");
+    }
+
+    var panel=appear(2100,2130,f);
+    setOpacity($("s2-reqpanel"),panel);
+    if(panel>0){
+      setOpacity($("s2-hl1"), appear(2310,2340,f));
+      setOpacity($("s2-hl2"), appear(2310,2340,f));
+      setOpacity($("s2-hl3"), appear(2520,2550,f));
+      setOpacity($("s2-hl4"), 0);
+    }
+  }
+
+  /* ---------- 阶段三 ---------- */
+  function drawStage3(f){
+    setOpacity($("s3-base"),1);
+
+    var q=t(2700,2835,f), rx, ry;
+    if(q<0.5){ var q1=q*2; rx=lerp(1080,640,q1); ry=360; }
+    else { var q2=(q-0.5)*2; rx=lerp(640,200,q2); ry=360; }
+    placePkt("s3-reply", rx, ry);
+    setOpacity($("s3-reply"), f>=2700&&f<2835?1:0);
+    setOpacity($("s3-arrow"), appear(2730,2750,f)*(1-t(2835,2850,f)));
+
+    setOpacity($("s3-replpanel"), appear(2880,2910,f)*(1-appear(3090,3120,f)));
+
+    var cache=appear(3090,3120,f);
+    setOpacity($("s3-cache"),cache);
+    var row=appear(3150,3210,f);
+    $("s3-cache-row").setAttribute("opacity",row);
+    $("s3-cache-hint").setAttribute("opacity",1-row);
+
+    var age=appear(3270,3300,f);
+    $("s3-cache-age").setAttribute("opacity",age);
+    // 3480 后进入到期状态
+    if(f>=3480){
+      $("s3-cache-age").setAttribute("fill","#ff8b98");
+      $("s3-cache-age").textContent="⏳ 已到期，需重新解析";
+      $("s3-cache-row").setAttribute("fill","#5a64a8");
+    } else {
+      $("s3-cache-age").setAttribute("fill","#9aa6d8");
+      $("s3-cache-age").textContent="⏱ 老化时间：120 秒";
+      $("s3-cache-row").setAttribute("fill","#e8ecff");
+    }
+
+    setOpacity($("s3-channel"), appear(3660,3690,f));
+    var d=t(3660,3825,f);
+    placePkt("s3-bluepkt", lerp(260,1020,d), 360);
+    setOpacity($("s3-bluepkt"), f>=3660&&f<3825?1:0);
+
+    setOpacity($("s3-compare"), appear(3870,3900,f));
+  }
+
+  /* ---------- 阶段四 ---------- */
+  function drawStage4(f){
+    setOpacity($("s4-base"),1);
+
+    // 欺骗情景段：4260–4860
+    var scene=1-appear(4860,4890,f);
+    var drop=t(4260,4320,f);
+    var hg=$("s4-hacker");
+    hg.setAttribute("transform","translate(0,"+lerp(-120,0,drop)+")");
+    setOpacity(hg, drop*scene);
+    setOpacity($("s4-hackerlink"), drop*scene*0.7);
+
+    // 伪造应答包：黑客 → 交换机 → PC-A（经交换机两段转发，不横穿）
+    var h=t(4260,4440,f);
+    var hx, hy;
+    if(h<0.5){ var h1=h*2; hx=640; hy=lerp(196,360,h1); }
+    else { var h2=(h-0.5)*2; hx=lerp(640,200,h2); hy=360; }
+    placePkt("s4-fakepkt", hx, hy);
+    setOpacity($("s4-fakepkt"), (f>=4260&&f<4440?1:0)*scene);
+
+    setOpacity($("s4-cache"), appear(4470,4500,f)*scene);
+
+    if(f>=4470&&f<4605){
+      var g=t(4470,4605,f);
+      var gx, gy;
+      if(g<0.5){ var g1=g*2; gx=lerp(200,560,g1); gy=360; }
+      else { var g2=(g-0.5)*2; gx=lerp(560,640,g2); gy=lerp(360,196,g2); }
+      placePkt("s4-data", gx, gy);
+      setOpacity($("s4-data"), (1-g*0.85)*scene);
+    } else setOpacity($("s4-data"),0);
+
+    var blink=(Math.floor(f/10)%2===0)?1:0.35;
+    setOpacity($("s4-warning"), appear(4470,4500,f)*blink*scene);
+
+    // 防护面板段：4860 起
+    setOpacity($("s4-defense"), appear(4860,4890,f));
+    setOpacity($("s4-def1"), appear(4860,4890,f));
+    setOpacity($("s4-def2"), appear(5070,5100,f));
+  }
+
+  /* ---------- 阶段五 ---------- */
+  function drawStage5(f){
+    var gold=appear(5250,5280,f)*(1-appear(5490,5520,f));
+    setOpacity($("s5-gold"),gold);
+    setOpacity($("s5-quiz"), appear(5490,5520,f)*(1-appear(6270,6300,f)));
+
+    // 第一题 5490–5940，第二题 5940–6270
+    var q1on=f<5940, q2on=f>=5940&&f<6270;
+    setOpacity($("s5-q1"), q1on?1:0);
+    setOpacity($("s5-q2"), q2on?1:0);
+
+    var r1=appear(5730,5750,f);
+    $("s5-checkB").setAttribute("opacity",r1);
+    $("s5-answer").setAttribute("opacity",r1);
+    // 未揭晓前 B 框保持默认蓝边；只有揭晓后才亮绿边，避免颜色提前/残留
+    $("s5-optB").setAttribute("stroke", r1>0.5?"#3ddc84":"#3a46a0");
+    $("s5-optB").setAttribute("stroke-width", r1>0.5?"2.5":"1.5");
+
+    var r2=appear(6060,6080,f);
+    $("s5-checkB2").setAttribute("opacity",r2);
+    $("s5-answer2").setAttribute("opacity",r2);
+    $("s5-optB2").setAttribute("stroke", r2>0.5?"#3ddc84":"#3a46a0");
+    $("s5-optB2").setAttribute("stroke-width", r2>0.5?"2.5":"1.5");
+
+    setOpacity($("s5-ending"), appear(6270,6300,f));
+  }
+
+  /* ---------- 播放控制 ---------- */
+  function nowMs(){ return performance.now(); }
+  function play(){
+    if(playing) return;
+    if(currentFrame>=TOTAL_FRAMES) currentFrame=START_FRAME;
+    startTime=nowMs()-pausedElapsed;
+    playing=true; playBtn.textContent="⏸"; loop();
+  }
+  function pause(){
+    if(!playing) return;
+    pausedElapsed=nowMs()-startTime; playing=false; playBtn.textContent="▶";
+  }
+  function toggle(){ playing?pause():play(); }
+
+  function loop(){
+    if(!playing) return;
+    var elapsed=nowMs()-startTime;
+    currentFrame=Math.floor(elapsed/1000*FPS);
+    if(currentFrame>=TOTAL_FRAMES){ currentFrame=TOTAL_FRAMES; draw(currentFrame); pause(); return; }
+    draw(currentFrame);
+    rafId=requestAnimationFrame(loop);
+  }
+  playBtn.addEventListener("click",toggle);
+
+  var dragging=false;
+  function seekFromEvent(e){
+    var rect=track.getBoundingClientRect();
+    var x=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;
+    var ratio=Math.min(1,Math.max(0,x/rect.width));
+    currentFrame=Math.round(ratio*TOTAL_FRAMES);
+    var ms=currentFrame/FPS*1000;
+    if(playing){ startTime=nowMs()-ms; } else { pausedElapsed=ms; }
+    draw(currentFrame);
+  }
+  track.addEventListener("pointerdown",function(e){ dragging=true; track.setPointerCapture(e.pointerId); seekFromEvent(e); });
+  track.addEventListener("pointermove",function(e){ if(dragging) seekFromEvent(e); });
+  track.addEventListener("pointerup",function(){ dragging=false; });
+  track.addEventListener("pointercancel",function(){ dragging=false; });
+
+  document.addEventListener("keydown",function(e){ if(e.code==="Space"){ e.preventDefault(); toggle(); } });
+
+  draw(START_FRAME);
+})();
+</script>
+</body>
+</html>
+<!-- （注：内容由AI生成） -->

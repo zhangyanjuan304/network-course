@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IS-IS 路由协议微课动画</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0e27'/%3E%3Ctext x='32' y='43' font-size='22' text-anchor='middle' fill='%234aa8ff'%3EI%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0a0e27; --panel:#141a3a; --line:#2a336a; --txt:#e8ecff; --dim:#9aa6d8;
+    --green:#3ddc84; --red:#ff5b6e; --blue:#4aa8ff; --gold:#ffd76a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{min-height:100%;background:#05071a;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;color:var(--txt);}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:100vh;padding:12px;}
+  .stage-wrap{width:100%;max-width:1280px;flex:0 0 auto;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.5);}
+  svg{display:block;width:100%;height:auto;flex:0 0 auto;aspect-ratio:1280/720;background:var(--bg);}
+  .controls{width:100%;max-width:1280px;flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:12px 16px;background:var(--panel);border:1px solid var(--line);border-top:none;border-radius:0 0 14px 14px;}
+  .btn{width:44px;height:44px;border-radius:50%;border:none;background:linear-gradient(145deg,#3a46a0,#232c66);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:0 0 auto;transition:transform .15s,filter .15s;}
+  .btn:hover{filter:brightness(1.2);}
+  .btn:active{transform:scale(.93);}
+  .progress-track{flex:1;position:relative;cursor:pointer;padding:12px 0;}
+  .progress-track::before{content:"";position:absolute;left:0;right:0;top:50%;height:10px;transform:translateY(-50%);background:#05071a;border:1px solid var(--line);border-radius:999px;}
+  .progress-fill{position:absolute;top:50%;height:10px;transform:translateY(-50%);left:0;width:0%;background:linear-gradient(90deg,#3a46a0,#7a86ff);border-radius:999px;}
+  .progress-thumb{position:absolute;top:50%;width:18px;height:18px;background:#fff;border-radius:50%;transform:translate(-50%,-50%);left:0%;box-shadow:0 0 10px rgba(122,134,255,.8);pointer-events:none;}
+  .time-label{font-variant-numeric:tabular-nums;font-size:13px;color:var(--dim);width:150px;text-align:right;flex:0 0 auto;}
+  .frame-label{font-variant-numeric:tabular-nums;font-size:12px;color:var(--dim);width:120px;text-align:center;flex:0 0 auto;}
+</style>
+</head>
+<body>
+
+<div class="stage-wrap">
+<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" aria-label="IS-IS 路由协议动画舞台">
+  <defs>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowStrong" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="devFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232c66"/><stop offset="1" stop-color="#12173a"/>
+    </linearGradient>
+    <linearGradient id="hotFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#123a52"/><stop offset="1" stop-color="#0d2438"/>
+    </linearGradient>
+    <linearGradient id="okFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d2f22"/><stop offset="1" stop-color="#0a2419"/>
+    </linearGradient>
+    <marker id="arB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4aa8ff"/>
+    </marker>
+    <marker id="arD" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3a46a0"/>
+    </marker>
+    <marker id="arG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3ddc84"/>
+    </marker>
+    <marker id="arR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#ff5b6e"/>
+    </marker>
+  </defs>
+
+  <!-- ================= 第一段：引入 ================= -->
+  <g id="stage1" opacity="0" transform="translate(0,20)">
+    <text id="s1-top" x="640" y="46" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff" opacity="0">IS-IS · 身份、地址与邻接</text>
+
+    <g id="s1-title" opacity="0">
+      <text x="640" y="196" text-anchor="middle" font-size="46" font-weight="800" fill="#ffffff" letter-spacing="3">IS-IS 路由协议：链路状态的中间系统</text>
+      <text x="640" y="250" text-anchor="middle" font-size="24" fill="#9aa6d8" letter-spacing="2">Intermediate System to Intermediate System · 链路状态 · 邻接</text>
+      <text x="640" y="314" text-anchor="middle" font-size="17" fill="#7a86ff" letter-spacing="2">IS · System ID · Adjacency</text>
+    </g>
+
+    <!-- 两台 IS 之间的链路 -->
+    <line id="s1-link" x1="560" y1="310" x2="720" y2="310" stroke="#3a46a0" stroke-width="2" opacity="0"/>
+    <circle id="s1-pulse" cx="560" cy="310" r="6" fill="#4aa8ff" filter="url(#glow)" opacity="0"/>
+
+    <!-- R1：L1 IS -->
+    <g id="s1-r1" opacity="0">
+      <rect x="360" y="250" width="200" height="120" rx="10" fill="url(#devFill)" stroke="#4aa8ff" stroke-width="2"/>
+      <text x="460" y="292" text-anchor="middle" font-size="18" font-weight="700" fill="#e8ecff">R1</text>
+      <text x="460" y="316" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID 0000.0000.0001</text>
+      <text x="460" y="342" text-anchor="middle" font-size="11" fill="#5f6ba8">IS · 中间系统</text>
+    </g>
+
+    <!-- R2：L1/L2 IS，桥梁节点 -->
+    <g id="s1-r2" opacity="0">
+      <rect x="720" y="250" width="200" height="120" rx="10" fill="url(#hotFill)" stroke="#7a86ff" stroke-width="2"/>
+      <text x="820" y="292" text-anchor="middle" font-size="18" font-weight="700" fill="#e8ecff">R2</text>
+      <text x="820" y="316" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID 0000.0000.0002</text>
+      <text x="820" y="342" text-anchor="middle" font-size="11" fill="#b3a6ff">IS · 中间系统</text>
+    </g>
+
+    <!-- 邻接标签 -->
+    <g id="s1-adj" opacity="0">
+      <rect x="575" y="256" width="130" height="34" rx="17" fill="#0d2f22" stroke="#3ddc84" stroke-width="1.4"/>
+      <text x="640" y="278" text-anchor="middle" font-size="12.5" font-weight="700" fill="#8fe6b6">Adjacency 邻接</text>
+    </g>
+
+    <!-- 概念条 -->
+    <g id="s1-legend" opacity="0">
+      <rect x="230" y="500" width="820" height="70" rx="14" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="360" y="532" text-anchor="middle" font-size="15" font-weight="700" fill="#4aa8ff">IS</text>
+      <text x="360" y="554" text-anchor="middle" font-size="12" fill="#9aa6d8">路由器 · 中间系统</text>
+      <line x1="490" y1="516" x2="490" y2="556" stroke="#2a336a" stroke-width="1"/>
+      <text x="640" y="532" text-anchor="middle" font-size="15" font-weight="700" fill="#7a86ff">System ID</text>
+      <text x="640" y="554" text-anchor="middle" font-size="12" fill="#9aa6d8">每台 IS 的唯一标识</text>
+      <line x1="790" y1="516" x2="790" y2="556" stroke="#2a336a" stroke-width="1"/>
+      <text x="920" y="532" text-anchor="middle" font-size="15" font-weight="700" fill="#3ddc84">Adjacency</text>
+      <text x="920" y="554" text-anchor="middle" font-size="12" fill="#9aa6d8">两台 IS 的邻居关系</text>
+    </g>
+  </g>
+
+  <!-- ================= 第二段：IIH 建立邻接 ================= -->
+  <g id="stage2" opacity="0">
+    <text id="s2-top" x="640" y="66" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff" opacity="0">第一步 · IIH 报文建立邻接</text>
+
+    <!-- 两台 IS -->
+    <g id="s2-r1" opacity="0">
+      <rect x="240" y="250" width="190" height="120" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="335" y="292" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R1</text>
+      <text x="335" y="314" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID .0001</text>
+      <text x="335" y="338" text-anchor="middle" font-size="11" fill="#5f6ba8">Area 49.0001</text>
+    </g>
+    <g id="s2-r2" opacity="0">
+      <rect x="850" y="250" width="190" height="120" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="945" y="292" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R2</text>
+      <text x="945" y="314" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID .0002</text>
+      <text id="s2-r2area" x="945" y="338" text-anchor="middle" font-size="11" fill="#5f6ba8">Area 49.0001</text>
+    </g>
+    <g id="s2-fail" opacity="0">
+      <text x="945" y="388" text-anchor="middle" font-size="12" fill="#ff8a5b">区域号不一致 ✕</text>
+    </g>
+    <line id="s2-link" x1="430" y1="310" x2="850" y2="310" stroke="#3a46a0" stroke-width="2" opacity="0"/>
+
+    <!-- IIH 报文往返 -->
+    <g id="s2-pkt1" opacity="0">
+      <rect x="0" y="0" width="76" height="34" rx="8" fill="#123a52" stroke="#4aa8ff" stroke-width="1.5"/>
+      <text x="38" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#7fd0ff">IIH</text>
+    </g>
+    <g id="s2-pkt2" opacity="0">
+      <rect x="0" y="0" width="76" height="34" rx="8" fill="#123a52" stroke="#4aa8ff" stroke-width="1.5"/>
+      <text x="38" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#7fd0ff">IIH</text>
+    </g>
+
+    <!-- 邻接状态三步 -->
+    <g id="s2-steps" opacity="0">
+      <g id="s2-st1">
+        <rect x="240" y="452" width="230" height="72" rx="12" fill="#101533" stroke="#2a336a" stroke-width="1.4"/>
+        <text x="355" y="484" text-anchor="middle" font-size="14" font-weight="700" fill="#9aa6d8">收到 IIH</text>
+        <text x="355" y="508" text-anchor="middle" font-size="11" fill="#5f6ba8">发现直连的对方 IS</text>
+      </g>
+      <g id="s2-st2">
+        <rect x="525" y="452" width="230" height="72" rx="12" fill="#101533" stroke="#2a336a" stroke-width="1.4"/>
+        <text x="640" y="484" text-anchor="middle" font-size="14" font-weight="700" fill="#9aa6d8">双向确认</text>
+        <text x="640" y="508" text-anchor="middle" font-size="11" fill="#5f6ba8">双方都能看到彼此</text>
+      </g>
+      <g id="s2-st3">
+        <rect x="810" y="452" width="230" height="72" rx="12" fill="#101533" stroke="#2a336a" stroke-width="1.4"/>
+        <text x="925" y="484" text-anchor="middle" font-size="14" font-weight="700" fill="#9aa6d8">邻接 Up</text>
+        <text x="925" y="508" text-anchor="middle" font-size="11" fill="#5f6ba8">参数一致，邻接建立</text>
+      </g>
+      <line x1="470" y1="488" x2="525" y2="488" stroke="#3a46a0" stroke-width="2" marker-end="url(#arD)"/>
+      <line x1="755" y1="488" x2="810" y2="488" stroke="#3a46a0" stroke-width="2" marker-end="url(#arD)"/>
+    </g>
+
+    <!-- 参数校验条 -->
+    <g id="s2-param" opacity="0">
+      <rect id="s2-parambox" x="330" y="150" width="620" height="56" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.3"/>
+      <text id="s2-paramtext" x="640" y="184" text-anchor="middle" font-size="14" fill="#c6cdf2">区域号 · 地址族 · 认证 —— 必须全部一致才能升级为邻接</text>
+    </g>
+
+    <!-- 保活 IIH 往返 + 链路信息交换预告 -->
+    <g id="s2-pkt3" opacity="0">
+      <rect x="0" y="0" width="76" height="34" rx="8" fill="#123a52" stroke="#4aa8ff" stroke-width="1.5"/>
+      <text x="38" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#7fd0ff">IIH</text>
+    </g>
+    <g id="s2-pkt4" opacity="0">
+      <rect x="0" y="0" width="76" height="34" rx="8" fill="#123a52" stroke="#4aa8ff" stroke-width="1.5"/>
+      <text x="38" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#7fd0ff">IIH</text>
+    </g>
+    <g id="s2-pkt5" opacity="0">
+      <rect x="0" y="0" width="76" height="34" rx="8" fill="#123a2a" stroke="#3ddc84" stroke-width="1.5"/>
+      <text x="38" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#7ce6ac">LSP</text>
+    </g>
+    <g id="s2-pkt6" opacity="0">
+      <rect x="0" y="0" width="76" height="34" rx="8" fill="#123a52" stroke="#4aa8ff" stroke-width="1.5"/>
+      <text x="38" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#7fd0ff">IIH</text>
+    </g>
+    <g id="s2-pkt7" opacity="0">
+      <rect x="0" y="0" width="76" height="34" rx="8" fill="#123a52" stroke="#4aa8ff" stroke-width="1.5"/>
+      <text x="38" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#7fd0ff">IIH</text>
+    </g>
+  </g>
+
+  <!-- ================= 第三段：LSP 泛洪与 LSDB ================= -->
+  <g id="stage3" opacity="0">
+    <text id="s3-top" x="640" y="66" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff" opacity="0">第二步 · LSP 泛洪，同步同一张地图</text>
+
+    <!-- 四台 IS 链状 -->
+    <g id="s3-r1" opacity="0">
+      <rect x="170" y="250" width="150" height="100" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="245" y="292" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R1</text>
+      <text x="245" y="314" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID .0001</text>
+      <text x="245" y="338" text-anchor="middle" font-size="10.5" font-weight="700" fill="#3ddc84">生成 LSP</text>
+    </g>
+    <g id="s3-r2" opacity="0">
+      <rect x="430" y="250" width="150" height="100" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="505" y="292" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R2</text>
+      <text x="505" y="314" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID .0002</text>
+      <text x="505" y="338" text-anchor="middle" font-size="10.5" font-weight="700" fill="#3ddc84">生成 LSP</text>
+    </g>
+    <g id="s3-r3" opacity="0">
+      <rect x="690" y="250" width="150" height="100" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="765" y="292" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R3</text>
+      <text x="765" y="314" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID .0003</text>
+      <text x="765" y="338" text-anchor="middle" font-size="10.5" font-weight="700" fill="#3ddc84">生成 LSP</text>
+    </g>
+    <g id="s3-r4" opacity="0">
+      <rect x="950" y="250" width="150" height="100" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="1025" y="292" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R4</text>
+      <text x="1025" y="314" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID .0004</text>
+      <text x="1025" y="338" text-anchor="middle" font-size="10.5" font-weight="700" fill="#3ddc84">生成 LSP</text>
+    </g>
+    <line id="s3-l12" x1="320" y1="300" x2="430" y2="300" stroke="#3a46a0" stroke-width="2"/>
+    <line id="s3-l23" x1="580" y1="300" x2="690" y2="300" stroke="#3a46a0" stroke-width="2"/>
+    <line id="s3-l34" x1="840" y1="300" x2="950" y2="300" stroke="#3a46a0" stroke-width="2"/>
+
+    <!-- LSP 报文（六条链路双向逐跳泛洪） -->
+    <g id="s3-p1" opacity="0">
+      <rect x="0" y="0" width="70" height="32" rx="8" fill="#0d2f22" stroke="#3ddc84" stroke-width="1.5"/>
+      <text x="35" y="21" text-anchor="middle" font-size="12" font-weight="700" fill="#8fe6b6">LSP</text>
+    </g>
+    <g id="s3-p4" opacity="0">
+      <rect x="0" y="0" width="70" height="32" rx="8" fill="#0d2f22" stroke="#3ddc84" stroke-width="1.5"/>
+      <text x="35" y="21" text-anchor="middle" font-size="12" font-weight="700" fill="#8fe6b6">LSP</text>
+    </g>
+    <g id="s3-p2" opacity="0">
+      <rect x="0" y="0" width="70" height="32" rx="8" fill="#0d2f22" stroke="#3ddc84" stroke-width="1.5"/>
+      <text x="35" y="21" text-anchor="middle" font-size="12" font-weight="700" fill="#8fe6b6">LSP</text>
+    </g>
+    <g id="s3-p5" opacity="0">
+      <rect x="0" y="0" width="70" height="32" rx="8" fill="#0d2f22" stroke="#3ddc84" stroke-width="1.5"/>
+      <text x="35" y="21" text-anchor="middle" font-size="12" font-weight="700" fill="#8fe6b6">LSP</text>
+    </g>
+    <g id="s3-p3" opacity="0">
+      <rect x="0" y="0" width="70" height="32" rx="8" fill="#0d2f22" stroke="#3ddc84" stroke-width="1.5"/>
+      <text x="35" y="21" text-anchor="middle" font-size="12" font-weight="700" fill="#8fe6b6">LSP</text>
+    </g>
+    <g id="s3-p6" opacity="0">
+      <rect x="0" y="0" width="70" height="32" rx="8" fill="#0d2f22" stroke="#3ddc84" stroke-width="1.5"/>
+      <text x="35" y="21" text-anchor="middle" font-size="12" font-weight="700" fill="#8fe6b6">LSP</text>
+    </g>
+
+    <!-- 四份 LSDB 卡片，对齐各自节点正下方 -->
+    <g id="s3-db1" opacity="0">
+      <rect x="170" y="392" width="150" height="120" rx="10" fill="#101533" stroke="#2a336a" stroke-width="1.4"/>
+      <text x="245" y="410" text-anchor="middle" font-size="12" font-weight="700" fill="#9aa6d8">LSDB</text>
+      <text x="245" y="426" text-anchor="middle" font-size="9.5" fill="#5f6ba8">全网 LSP 清单</text>
+      <line x1="190" y1="436" x2="300" y2="436" stroke="#242c5c" stroke-width="1"/>
+      <text x="245" y="456" text-anchor="middle" font-size="10.5" fill="#8b96c8">R1 → R2 · 10</text>
+      <text x="245" y="476" text-anchor="middle" font-size="10.5" fill="#8b96c8">R2 → R1,R3 · 10</text>
+      <text x="245" y="494" text-anchor="middle" font-size="10.5" fill="#8b96c8">R3 → R2,R4 · 10/20</text>
+      <text x="245" y="510" text-anchor="middle" font-size="10.5" fill="#8b96c8">R4 → R3 · 20</text>
+    </g>
+    <g id="s3-db2" opacity="0">
+      <rect x="430" y="392" width="150" height="120" rx="10" fill="#101533" stroke="#2a336a" stroke-width="1.4"/>
+      <text x="505" y="410" text-anchor="middle" font-size="12" font-weight="700" fill="#9aa6d8">LSDB</text>
+      <text x="505" y="426" text-anchor="middle" font-size="9.5" fill="#5f6ba8">全网 LSP 清单</text>
+      <line x1="450" y1="436" x2="560" y2="436" stroke="#242c5c" stroke-width="1"/>
+      <text x="505" y="456" text-anchor="middle" font-size="10.5" fill="#8b96c8">R1 → R2 · 10</text>
+      <text x="505" y="476" text-anchor="middle" font-size="10.5" fill="#8b96c8">R2 → R1,R3 · 10</text>
+      <text x="505" y="494" text-anchor="middle" font-size="10.5" fill="#8b96c8">R3 → R2,R4 · 10/20</text>
+      <text x="505" y="510" text-anchor="middle" font-size="10.5" fill="#8b96c8">R4 → R3 · 20</text>
+    </g>
+    <g id="s3-db3" opacity="0">
+      <rect x="690" y="392" width="150" height="120" rx="10" fill="#101533" stroke="#2a336a" stroke-width="1.4"/>
+      <text x="765" y="410" text-anchor="middle" font-size="12" font-weight="700" fill="#9aa6d8">LSDB</text>
+      <text x="765" y="426" text-anchor="middle" font-size="9.5" fill="#5f6ba8">全网 LSP 清单</text>
+      <line x1="710" y1="436" x2="820" y2="436" stroke="#242c5c" stroke-width="1"/>
+      <text x="765" y="456" text-anchor="middle" font-size="10.5" fill="#8b96c8">R1 → R2 · 10</text>
+      <text x="765" y="476" text-anchor="middle" font-size="10.5" fill="#8b96c8">R2 → R1,R3 · 10</text>
+      <text x="765" y="494" text-anchor="middle" font-size="10.5" fill="#8b96c8">R3 → R2,R4 · 10/20</text>
+      <text x="765" y="510" text-anchor="middle" font-size="10.5" fill="#8b96c8">R4 → R3 · 20</text>
+    </g>
+    <g id="s3-db4" opacity="0">
+      <rect x="950" y="392" width="150" height="120" rx="10" fill="#101533" stroke="#2a336a" stroke-width="1.4"/>
+      <text x="1025" y="410" text-anchor="middle" font-size="12" font-weight="700" fill="#9aa6d8">LSDB</text>
+      <text x="1025" y="426" text-anchor="middle" font-size="9.5" fill="#5f6ba8">全网 LSP 清单</text>
+      <line x1="970" y1="436" x2="1080" y2="436" stroke="#242c5c" stroke-width="1"/>
+      <text x="1025" y="456" text-anchor="middle" font-size="10.5" fill="#8b96c8">R1 → R2 · 10</text>
+      <text x="1025" y="476" text-anchor="middle" font-size="10.5" fill="#8b96c8">R2 → R1,R3 · 10</text>
+      <text x="1025" y="494" text-anchor="middle" font-size="10.5" fill="#8b96c8">R3 → R2,R4 · 10/20</text>
+      <text x="1025" y="510" text-anchor="middle" font-size="10.5" fill="#8b96c8">R4 → R3 · 20</text>
+    </g>
+
+    <g id="s3-key" opacity="0">
+      <text x="640" y="560" text-anchor="middle" font-size="20" font-weight="700" fill="#e8ecff">四份 LSDB 完全一致 · 每人手里一张完整地图</text>
+    </g>
+  </g>
+
+
+  <!-- ================= 第四段：DIS 选举（左右对照） ================= -->
+  <g id="stage4" opacity="0">
+    <text id="s4-top" x="640" y="66" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff" opacity="0">第三步 · 广播网选举 DIS</text>
+
+    <!-- 左半：选之前 · 全互联 mesh -->
+    <g id="s4-meshTitle" opacity="0">
+      <text x="315" y="116" text-anchor="middle" font-size="15" font-weight="700" fill="#9aa6d8">① 选之前：两两直连 · 全互联</text>
+    </g>
+
+    <g id="s4-meshLines" opacity="0">
+      <line x1="160" y1="220" x2="470" y2="220" stroke="#5a64a8" stroke-width="1.2" opacity="0.55"/>
+      <line x1="160" y1="370" x2="470" y2="370" stroke="#5a64a8" stroke-width="1.2" opacity="0.55"/>
+      <line x1="160" y1="220" x2="160" y2="370" stroke="#5a64a8" stroke-width="1.2" opacity="0.55"/>
+      <line x1="470" y1="220" x2="470" y2="370" stroke="#5a64a8" stroke-width="1.2" opacity="0.55"/>
+      <line x1="160" y1="220" x2="470" y2="370" stroke="#5a64a8" stroke-width="1.2" opacity="0.55"/>
+      <line x1="470" y1="220" x2="160" y2="370" stroke="#5a64a8" stroke-width="1.2" opacity="0.55"/>
+    </g>
+
+    <g id="s4-m1" opacity="0">
+      <rect x="110" y="184" width="100" height="72" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.6"/>
+      <text x="160" y="216" text-anchor="middle" font-size="15" font-weight="700" fill="#c6cdf2">R1</text>
+      <text x="160" y="238" text-anchor="middle" font-size="10" fill="#5f6ba8">.0001</text>
+    </g>
+    <g id="s4-m2" opacity="0">
+      <rect x="420" y="184" width="100" height="72" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.6"/>
+      <text x="470" y="216" text-anchor="middle" font-size="15" font-weight="700" fill="#c6cdf2">R2</text>
+      <text x="470" y="238" text-anchor="middle" font-size="10" fill="#5f6ba8">.0002</text>
+    </g>
+    <g id="s4-m3" opacity="0">
+      <rect x="110" y="334" width="100" height="72" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.6"/>
+      <text x="160" y="366" text-anchor="middle" font-size="15" font-weight="700" fill="#c6cdf2">R3</text>
+      <text x="160" y="388" text-anchor="middle" font-size="10" fill="#5f6ba8">.0003</text>
+    </g>
+    <g id="s4-m4" opacity="0">
+      <rect x="420" y="334" width="100" height="72" rx="10" fill="#101533" stroke="#3a46a0" stroke-width="1.6"/>
+      <text x="470" y="366" text-anchor="middle" font-size="15" font-weight="700" fill="#c6cdf2">R4</text>
+      <text x="470" y="388" text-anchor="middle" font-size="10" fill="#5f6ba8">.0004</text>
+    </g>
+
+    <g id="s4-meshLabel" opacity="0">
+      <text x="315" y="448" text-anchor="middle" font-size="13" fill="#9aa6d8">邻接 6 条 · 两两重复泛洪</text>
+    </g>
+
+    <!-- 中间过渡箭头 -->
+    <g id="s4-arrow" opacity="0">
+      <line x1="600" y1="300" x2="676" y2="300" stroke="#3ddc84" stroke-width="2.2"/>
+      <path d="M676,300 l-12,-7 v14 z" fill="#3ddc84"/>
+      <text x="638" y="278" text-anchor="middle" font-size="12" fill="#3ddc84">选出一台 DIS</text>
+    </g>
+
+    <!-- 右半：选之后 · DIS 中心 -->
+    <g id="s4-rightTitle" opacity="0">
+      <text x="960" y="116" text-anchor="middle" font-size="15" font-weight="700" fill="#7ce6ac">② 选之后：DIS 为中心 · 只跟它同步</text>
+    </g>
+
+    <!-- 优先级标注（比较阶段） -->
+    <g id="s4-pri" opacity="0">
+      <text x="960" y="176" text-anchor="middle" font-size="12" fill="#3ddc84">优先级 100</text>
+      <text x="790" y="338" text-anchor="middle" font-size="12" fill="#4aa8ff">优先级 64</text>
+      <text x="960" y="338" text-anchor="middle" font-size="12" fill="#4aa8ff">优先级 64</text>
+      <text x="1130" y="338" text-anchor="middle" font-size="12" fill="#4aa8ff">优先级 64</text>
+    </g>
+
+    <!-- DIS R2（上方居中） -->
+    <g id="s4-r2" opacity="0">
+      <rect id="s4-r2box" x="895" y="186" width="130" height="84" rx="12" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="960" y="222" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R2</text>
+      <text x="960" y="246" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID .0002</text>
+    </g>
+    <g id="s4-r2dis" opacity="0">
+      <text x="960" y="264" text-anchor="middle" font-size="12" font-weight="700" fill="#3ddc84">DIS</text>
+    </g>
+
+    <!-- 右下半三台 -->
+    <g id="s4-n1" opacity="0">
+      <rect x="740" y="344" width="100" height="72" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/>
+      <text x="790" y="376" text-anchor="middle" font-size="15" font-weight="700" fill="#e8ecff">R1</text>
+      <text x="790" y="398" text-anchor="middle" font-size="10" fill="#9aa6d8">.0001</text>
+    </g>
+    <g id="s4-n3" opacity="0">
+      <rect x="910" y="344" width="100" height="72" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/>
+      <text x="960" y="376" text-anchor="middle" font-size="15" font-weight="700" fill="#e8ecff">R3</text>
+      <text x="960" y="398" text-anchor="middle" font-size="10" fill="#9aa6d8">.0003</text>
+    </g>
+    <g id="s4-n4" opacity="0">
+      <rect x="1080" y="344" width="100" height="72" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.6"/>
+      <text x="1130" y="376" text-anchor="middle" font-size="15" font-weight="700" fill="#e8ecff">R4</text>
+      <text x="1130" y="398" text-anchor="middle" font-size="10" fill="#9aa6d8">.0004</text>
+    </g>
+
+    <!-- 辐射线 -->
+    <g id="s4-hub" opacity="0">
+      <line x1="960" y1="270" x2="790" y2="344" stroke="#3ddc84" stroke-width="1.6" stroke-dasharray="6 5" opacity="0.85"/>
+      <line x1="960" y1="270" x2="960" y2="344" stroke="#3ddc84" stroke-width="1.6" stroke-dasharray="6 5" opacity="0.85"/>
+      <line x1="960" y1="270" x2="1130" y2="344" stroke="#3ddc84" stroke-width="1.6" stroke-dasharray="6 5" opacity="0.85"/>
+    </g>
+
+    <g id="s4-rightLabel" opacity="0">
+      <text x="960" y="448" text-anchor="middle" font-size="13" fill="#7ce6ac">只与 DIS 同步 · 邻接 3 条</text>
+    </g>
+
+    <g id="s4-note" opacity="0">
+      <rect x="330" y="478" width="620" height="70" rx="14" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="640" y="508" text-anchor="middle" font-size="15" fill="#c6cdf2">优先级高者胜；优先级相同再比 System ID，较大者胜</text>
+      <text x="640" y="534" text-anchor="middle" font-size="14" fill="#ff8a5b">注意：IS-IS 没有备用的 BDR</text>
+    </g>
+  </g>
+
+  <!-- ================= 第五段：SPF 算路 ================= -->
+  <g id="stage5" opacity="0">
+    <text id="s5-top" x="640" y="66" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff" opacity="0">第四步 · 以自己为根跑 SPF</text>
+
+    <!-- 链路 -->
+    <line id="s5-l12" x1="290" y1="270" x2="450" y2="220" stroke="#3a46a0" stroke-width="2"/>
+    <line id="s5-l13" x1="290" y1="330" x2="450" y2="380" stroke="#3a46a0" stroke-width="2"/>
+    <line id="s5-l24" x1="580" y1="220" x2="760" y2="300" stroke="#3a46a0" stroke-width="2"/>
+    <line id="s5-l34" x1="580" y1="380" x2="760" y2="300" stroke="#3a46a0" stroke-width="2"/>
+    <line id="s5-l23" x1="520" y1="260" x2="520" y2="340" stroke="#2a336a" stroke-width="1.4" stroke-dasharray="5 5"/>
+
+    <!-- cost 标注 -->
+    <text id="s5-c12" x="370" y="238" text-anchor="middle" font-size="12" fill="#ffd76a">cost 10</text>
+    <text id="s5-c13" x="370" y="380" text-anchor="middle" font-size="12" fill="#ffd76a">cost 10</text>
+    <text id="s5-c24" x="680" y="248" text-anchor="middle" font-size="12" fill="#ffd76a">cost 10</text>
+    <text id="s5-c34" x="680" y="370" text-anchor="middle" font-size="12" fill="#ffd76a">cost 20</text>
+
+    <g id="s5-r1" opacity="0">
+      <rect x="220" y="270" width="130" height="90" rx="10" fill="url(#hotFill)" stroke="#4aa8ff" stroke-width="2.2"/>
+      <text x="285" y="308" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R1</text>
+      <text x="285" y="332" text-anchor="middle" font-size="10.5" fill="#9aa6d8">根 · 本机</text>
+    </g>
+    <g id="s5-r2" opacity="0">
+      <rect x="450" y="180" width="130" height="80" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="515" y="218" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R2</text>
+      <text x="515" y="240" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID .0002</text>
+    </g>
+    <g id="s5-r3" opacity="0">
+      <rect x="450" y="340" width="130" height="80" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="515" y="378" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R3</text>
+      <text x="515" y="400" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID .0003</text>
+    </g>
+    <g id="s5-r4" opacity="0">
+      <rect x="760" y="260" width="130" height="80" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="825" y="298" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R4</text>
+      <text x="825" y="320" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID .0004</text>
+    </g>
+
+    <!-- 目的网段 -->
+    <g id="s5-net" opacity="0">
+      <ellipse cx="1040" cy="300" rx="80" ry="28" fill="#0f1430" stroke="#3a46a0" stroke-width="1.6" stroke-dasharray="7 5"/>
+      <text x="1040" y="306" text-anchor="middle" font-size="13" fill="#c6cdf2">10.0.4.0/24</text>
+    </g>
+    <line id="s5-netline" x1="890" y1="300" x2="960" y2="300" stroke="#3a46a0" stroke-width="1.6" opacity="0"/>
+
+    <!-- 路由表 -->
+    <g id="s5-tbl" opacity="0">
+      <rect x="200" y="470" width="880" height="110" rx="12" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="224" y="500" font-size="13" font-weight="700" fill="#9aa6d8">R1 的路由表</text>
+      <line x1="200" y1="512" x2="1080" y2="512" stroke="#2a336a" stroke-width="1"/>
+      <text x="240" y="538" font-size="11" fill="#5f6ba8">目的网段</text>
+      <text x="600" y="538" text-anchor="middle" font-size="11" fill="#5f6ba8">下一跳</text>
+      <text x="880" y="538" text-anchor="middle" font-size="11" fill="#5f6ba8">出接口</text>
+      <g id="s5-row1" opacity="0">
+        <text x="240" y="566" font-size="13" fill="#9aa6d8">10.0.4.0/24</text>
+        <text x="600" y="566" text-anchor="middle" font-size="13" fill="#7a86ff">R2</text>
+        <text x="880" y="566" text-anchor="middle" font-size="13" fill="#7a86ff">G0/0</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ================= 第六段：两级层次 ================= -->
+  <g id="stage6" opacity="0">
+    <text id="s6-top" x="640" y="66" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff" opacity="0">第五步 · 两级层次与跨区域默认路由</text>
+
+    <!-- Area 1 虚框 -->
+    <rect id="s6-a1" x="110" y="300" width="400" height="250" rx="16" fill="#0d1130" fill-opacity="0.35" stroke="#4aa8ff" stroke-width="1.6" stroke-dasharray="9 6" opacity="0"/>
+    <text id="s6-a1t" x="130" y="328" font-size="14" font-weight="700" fill="#4aa8ff" opacity="0">Area 1 · L1 区域</text>
+
+    <!-- L2 骨干横带 -->
+    <rect id="s6-core" x="560" y="150" width="380" height="120" rx="16" fill="#0d1130" fill-opacity="0.35" stroke="#7a86ff" stroke-width="1.6" stroke-dasharray="9 6" opacity="0"/>
+    <text id="s6-coret" x="580" y="178" font-size="14" font-weight="700" fill="#7a86ff" opacity="0">L2 骨干</text>
+
+    <!-- Area 2 虚框 -->
+    <rect id="s6-a2" x="980" y="300" width="200" height="250" rx="16" fill="#0d1130" fill-opacity="0.35" stroke="#4aa8ff" stroke-width="1.6" stroke-dasharray="9 6" opacity="0"/>
+    <text id="s6-a2t" x="1000" y="328" font-size="14" font-weight="700" fill="#4aa8ff" opacity="0">Area 2 · L1</text>
+
+    <!-- 链路 -->
+    <line id="s6-l1" x1="280" y1="440" x2="320" y2="440" stroke="#3a46a0" stroke-width="2"/>
+    <line id="s6-l2" x1="460" y1="440" x2="640" y2="250" stroke="#3a46a0" stroke-width="2"/>
+    <line id="s6-l3" x1="705" y1="230" x2="785" y2="230" stroke="#3a46a0" stroke-width="2"/>
+    <line id="s6-l4" x1="915" y1="250" x2="1080" y2="440" stroke="#3a46a0" stroke-width="2"/>
+
+    <!-- R11 L1 -->
+    <g id="s6-r11" opacity="0">
+      <rect x="140" y="396" width="140" height="88" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="210" y="434" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R11</text>
+      <text x="210" y="458" text-anchor="middle" font-size="11" fill="#9aa6d8">L1 路由器</text>
+    </g>
+    <!-- R12 L1/L2 -->
+    <g id="s6-r12" opacity="0">
+      <rect x="320" y="396" width="140" height="88" rx="10" fill="url(#hotFill)" stroke="#4aa8ff" stroke-width="2.2"/>
+      <text x="390" y="434" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R12</text>
+      <text x="390" y="458" text-anchor="middle" font-size="11" fill="#7fd0ff">L1/L2 路由器</text>
+    </g>
+    <!-- R21 L2 -->
+    <g id="s6-r21" opacity="0">
+      <rect x="640" y="196" width="130" height="72" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="705" y="230" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R21</text>
+      <text x="705" y="252" text-anchor="middle" font-size="11" fill="#9aa6d8">L2 路由器</text>
+    </g>
+    <!-- R22 L2 -->
+    <g id="s6-r22" opacity="0">
+      <rect x="785" y="196" width="130" height="72" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="850" y="230" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R22</text>
+      <text x="850" y="252" text-anchor="middle" font-size="11" fill="#9aa6d8">L2 路由器</text>
+    </g>
+    <!-- R23 L1 -->
+    <g id="s6-r23" opacity="0">
+      <rect x="1010" y="396" width="140" height="88" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="1080" y="434" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R23</text>
+      <text x="1080" y="458" text-anchor="middle" font-size="11" fill="#9aa6d8">L1 路由器</text>
+    </g>
+
+    <!-- ATT 位标记 -->
+    <g id="s6-att" opacity="0">
+      <rect x="330" y="330" width="120" height="34" rx="8" fill="#0d2f22" stroke="#3ddc84" stroke-width="1.5"/>
+      <text x="390" y="352" text-anchor="middle" font-size="13" font-weight="700" fill="#8fe6b6">ATT = 1</text>
+    </g>
+
+    <!-- R11 默认路由小表 -->
+    <g id="s6-def" opacity="0">
+      <rect x="140" y="512" width="280" height="58" rx="10" fill="#101533" stroke="#2a336a" stroke-width="1.4"/>
+      <text x="160" y="538" font-size="12" fill="#9aa6d8">默认路由 0.0.0.0/0</text>
+      <text x="330" y="538" text-anchor="middle" font-size="12" fill="#7a86ff">→ R12</text>
+      <text x="160" y="558" font-size="10.5" fill="#5f6ba8">L1 靠 ATT 位生成，去往骨干</text>
+    </g>
+
+    <!-- L1 隔离示意：仅知本区域 -->
+    <g id="s6-iso" opacity="0">
+      <text x="210" y="384" text-anchor="middle" font-size="11" fill="#ff8a5b">仅知本区域</text>
+    </g>
+
+    <!-- 跨区域骨干通告报文 -->
+    <g id="s6-p1" opacity="0">
+      <rect x="0" y="0" width="70" height="32" rx="8" fill="#1a1f4d" stroke="#7a86ff" stroke-width="1.5"/>
+      <text x="35" y="21" text-anchor="middle" font-size="11" font-weight="700" fill="#b9c0ff">L2 通告</text>
+    </g>
+    <g id="s6-p2" opacity="0">
+      <rect x="0" y="0" width="70" height="32" rx="8" fill="#1a1f4d" stroke="#7a86ff" stroke-width="1.5"/>
+      <text x="35" y="21" text-anchor="middle" font-size="11" font-weight="700" fill="#b9c0ff">L2 通告</text>
+    </g>
+    <g id="s6-p3" opacity="0">
+      <rect x="0" y="0" width="70" height="32" rx="8" fill="#1a1f4d" stroke="#7a86ff" stroke-width="1.5"/>
+      <text x="35" y="21" text-anchor="middle" font-size="11" font-weight="700" fill="#b9c0ff">L2 通告</text>
+    </g>
+    <g id="s6-p4" opacity="0">
+      <rect x="0" y="0" width="70" height="32" rx="8" fill="#1a1f4d" stroke="#7a86ff" stroke-width="1.5"/>
+      <text x="35" y="21" text-anchor="middle" font-size="11" font-weight="700" fill="#b9c0ff">L2 通告</text>
+    </g>
+    <g id="s6-p5" opacity="0">
+      <rect x="0" y="0" width="70" height="32" rx="8" fill="#1a1f4d" stroke="#7a86ff" stroke-width="1.5"/>
+      <text x="35" y="21" text-anchor="middle" font-size="11" font-weight="700" fill="#b9c0ff">L2 通告</text>
+    </g>
+    <g id="s6-p6" opacity="0">
+      <rect x="0" y="0" width="70" height="32" rx="8" fill="#1a1f4d" stroke="#7a86ff" stroke-width="1.5"/>
+      <text x="35" y="21" text-anchor="middle" font-size="11" font-weight="700" fill="#b9c0ff">L2 通告</text>
+    </g>
+    <g id="s6-p7" opacity="0">
+      <rect x="0" y="0" width="70" height="32" rx="8" fill="#1a1f4d" stroke="#7a86ff" stroke-width="1.5"/>
+      <text x="35" y="21" text-anchor="middle" font-size="11" font-weight="700" fill="#b9c0ff">L2 通告</text>
+    </g>
+  </g>
+
+  <!-- ================= 第七段：拓扑变化收敛 ================= -->
+  <g id="stage7" opacity="0">
+    <text id="s7-top" x="640" y="66" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff" opacity="0">第六步 · 链路故障后的收敛</text>
+
+    <!-- 四边形链路 -->
+    <line id="s7-l12" x1="350" y1="260" x2="690" y2="260" stroke="#3a46a0" stroke-width="2"/>
+    <line id="s7-l23" x1="760" y1="260" x2="760" y2="400" stroke="#3a46a0" stroke-width="2"/>
+    <line id="s7-l34" x1="690" y1="440" x2="350" y2="440" stroke="#3a46a0" stroke-width="2"/>
+    <line id="s7-l41" x1="280" y1="400" x2="280" y2="300" stroke="#3a46a0" stroke-width="2"/>
+    <!-- 绕行路径 -->
+    <line id="s7-reroute" x1="280" y1="300" x2="280" y2="400" stroke="#3ddc84" stroke-width="1.6" stroke-dasharray="7 5" opacity="0"/>
+    <line id="s7-reroute2" x1="350" y1="440" x2="690" y2="440" stroke="#3ddc84" stroke-width="1.6" stroke-dasharray="7 5" opacity="0"/>
+
+    <!-- 故障红叉 -->
+    <g id="s7-break" opacity="0">
+      <line x1="748" y1="312" x2="772" y2="348" stroke="#ff5b6e" stroke-width="3"/>
+      <line x1="772" y1="312" x2="748" y2="348" stroke="#ff5b6e" stroke-width="3"/>
+    </g>
+
+    <g id="s7-r1" opacity="0">
+      <rect x="210" y="220" width="140" height="84" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="280" y="258" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R1</text>
+      <text x="280" y="282" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID .0001</text>
+    </g>
+    <g id="s7-r2" opacity="0">
+      <rect x="690" y="218" width="140" height="84" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="760" y="256" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R2</text>
+      <text x="760" y="280" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID .0002</text>
+    </g>
+    <g id="s7-r3" opacity="0">
+      <rect x="690" y="398" width="140" height="84" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="760" y="436" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R3</text>
+      <text x="760" y="460" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID .0003</text>
+    </g>
+    <g id="s7-r4" opacity="0">
+      <rect x="210" y="398" width="140" height="84" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="280" y="436" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R4</text>
+      <text x="280" y="460" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID .0004</text>
+    </g>
+
+    <!-- 新 LSP 报文 -->
+    <g id="s7-p1" opacity="0">
+      <rect x="0" y="0" width="76" height="32" rx="8" fill="#2a1420" stroke="#ff5b6e" stroke-width="1.5"/>
+      <text x="38" y="21" text-anchor="middle" font-size="12" font-weight="700" fill="#ff9aa6">新 LSP</text>
+    </g>
+
+    <g id="s7-note" opacity="0">
+      <rect x="330" y="510" width="620" height="60" rx="14" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="640" y="546" text-anchor="middle" font-size="15" fill="#c6cdf2">泛洪新 LSP · 更新 LSDB · 重跑 SPF · 换上新路由，这段时间即收敛</text>
+    </g>
+  </g>
+
+  <!-- ================= 第八段：基础配置命令 ================= -->
+  <g id="stage8" opacity="0">
+    <text id="sc-top" x="640" y="66" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff" opacity="0">补充 · 基础配置命令（华为 VRP / eNSP）</text>
+
+    <!-- 左侧小拓扑 -->
+    <g id="sc-topo" opacity="0">
+      <rect x="120" y="250" width="150" height="96" rx="10" fill="url(#devFill)" stroke="#4aa8ff" stroke-width="2"/>
+      <text x="195" y="290" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R1</text>
+      <text x="195" y="314" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID .0001</text>
+      <rect x="330" y="250" width="150" height="96" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.8"/>
+      <text x="405" y="290" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R2</text>
+      <text x="405" y="314" text-anchor="middle" font-size="10.5" fill="#9aa6d8">System ID .0002</text>
+      <line x1="270" y1="298" x2="330" y2="298" stroke="#3a46a0" stroke-width="2"/>
+      <text x="300" y="316" text-anchor="middle" font-size="10.5" fill="#5f6ba8">GE0/0/0</text>
+      <text x="292" y="386" text-anchor="middle" font-size="13" fill="#7a86ff">同区域 Area 49.0001 直连</text>
+    </g>
+
+    <!-- NET 三段分解 -->
+    <g id="sc-net" opacity="0">
+      <text x="120" y="438" font-size="13" font-weight="700" fill="#9aa6d8">NET 地址结构</text>
+      <rect x="120" y="452" width="150" height="46" rx="8" fill="#12283f" stroke="#4aa8ff" stroke-width="1.4"/>
+      <text x="195" y="480" text-anchor="middle" font-size="13" font-weight="700" fill="#7fd0ff">49.0001</text>
+      <text x="195" y="518" text-anchor="middle" font-size="11" fill="#5f6ba8">区域号 Area ID</text>
+      <rect x="290" y="452" width="180" height="46" rx="8" fill="#1a1638" stroke="#7a86ff" stroke-width="1.4"/>
+      <text x="380" y="480" text-anchor="middle" font-size="13" font-weight="700" fill="#b3a6ff">0000.0000.0001</text>
+      <text x="380" y="518" text-anchor="middle" font-size="11" fill="#5f6ba8">System ID</text>
+      <rect x="490" y="452" width="70" height="46" rx="8" fill="#0d2f22" stroke="#3ddc84" stroke-width="1.4"/>
+      <text x="525" y="480" text-anchor="middle" font-size="13" font-weight="700" fill="#8fe6b6">00</text>
+      <text x="525" y="518" text-anchor="middle" font-size="11" fill="#5f6ba8">NSEL</text>
+    </g>
+
+    <!-- 终端面板 -->
+    <g id="sc-term" opacity="0">
+      <rect x="560" y="150" width="600" height="430" rx="14" fill="#05071a" stroke="#2a336a" stroke-width="1.6"/>
+      <rect x="560" y="150" width="600" height="34" rx="14" fill="#101533"/>
+      <circle cx="584" cy="167" r="5" fill="#ff5b6e"/>
+      <circle cx="602" cy="167" r="5" fill="#ffd76a"/>
+      <circle cx="620" cy="167" r="5" fill="#3ddc84"/>
+      <text x="640" y="172" font-size="12" fill="#9aa6d8">R1 — Terminal</text>
+
+      <text id="sc-g1" x="584" y="212" font-size="13" font-weight="700" fill="#9aa6d8">① 开启 IS-IS 进程并配置 NET</text>
+      <g id="sc-c1" opacity="0">
+        <text x="584" y="240" font-size="13" fill="#ffd76a">[R1]</text>
+        <text x="650" y="240" font-size="13" fill="#7fd0ff">isis 1</text>
+      </g>
+      <g id="sc-c2" opacity="0">
+        <text x="584" y="270" font-size="13" fill="#ffd76a">[R1-isis-1]</text>
+        <text x="700" y="270" font-size="13" fill="#7fd0ff">network-entity 49.0001.0000.0000.0001.00</text>
+      </g>
+
+      <text id="sc-g2" x="584" y="320" font-size="13" font-weight="700" fill="#9aa6d8">② 接口使能 IS-IS</text>
+      <g id="sc-c4" opacity="0">
+        <text x="584" y="348" font-size="13" fill="#ffd76a">[R1]</text>
+        <text x="650" y="348" font-size="13" fill="#7fd0ff">interface GigabitEthernet 0/0/0</text>
+      </g>
+      <g id="sc-c5" opacity="0">
+        <text x="584" y="378" font-size="13" fill="#ffd76a">[R1-GigabitEthernet0/0/0]</text>
+        <text x="800" y="378" font-size="13" fill="#7fd0ff">isis enable 1</text>
+      </g>
+
+      <text id="sc-g3" x="584" y="428" font-size="13" font-weight="700" fill="#9aa6d8">③ 调整 DIS 选举优先级</text>
+      <g id="sc-c6" opacity="0">
+        <text x="584" y="456" font-size="13" fill="#ffd76a">[R1-GigabitEthernet0/0/0]</text>
+        <text x="800" y="456" font-size="13" fill="#7fd0ff">isis dis-priority 100</text>
+      </g>
+
+      <text id="sc-g4" x="584" y="510" font-size="13" font-weight="700" fill="#9aa6d8">④ 查看邻接</text>
+      <g id="sc-c7" opacity="0">
+        <text x="584" y="538" font-size="13" fill="#ffd76a">&lt;R1&gt;</text>
+        <text x="650" y="538" font-size="13" fill="#8fe6b6">display isis peer</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ================= 第九段：回顾与测验 ================= -->
+  <g id="stage9" opacity="0">
+    <text id="s8-title" x="640" y="96" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff">回顾 · 一条主线</text>
+
+    <g id="s8-c1" opacity="0">
+      <rect x="170" y="232" width="270" height="150" rx="14" fill="#101533" stroke="#4aa8ff" stroke-width="1.8"/>
+      <text x="305" y="288" text-anchor="middle" font-size="17" font-weight="700" fill="#4aa8ff">① IIH</text>
+      <text x="305" y="328" text-anchor="middle" font-size="12.5" fill="#9aa6d8">发现并建立邻接</text>
+      <text x="305" y="356" text-anchor="middle" font-size="11" fill="#5f6ba8">参数一致 · 邻接 Up</text>
+    </g>
+    <g id="s8-c2" opacity="0">
+      <rect x="505" y="232" width="270" height="150" rx="14" fill="#101533" stroke="#7a86ff" stroke-width="1.8"/>
+      <text x="640" y="288" text-anchor="middle" font-size="17" font-weight="700" fill="#7a86ff">② LSP</text>
+      <text x="640" y="328" text-anchor="middle" font-size="12.5" fill="#9aa6d8">泛洪，同步同一张地图</text>
+      <text x="640" y="356" text-anchor="middle" font-size="11" fill="#5f6ba8">LSDB 多份一致</text>
+    </g>
+    <g id="s8-c3" opacity="0">
+      <rect x="840" y="232" width="270" height="150" rx="14" fill="#101533" stroke="#3ddc84" stroke-width="1.8"/>
+      <text x="975" y="288" text-anchor="middle" font-size="17" font-weight="700" fill="#3ddc84">③ SPF</text>
+      <text x="975" y="328" text-anchor="middle" font-size="12.5" fill="#9aa6d8">各自算最短路径树</text>
+      <text x="975" y="356" text-anchor="middle" font-size="11" fill="#5f6ba8">写进路由表</text>
+    </g>
+
+    <g id="s8-key" opacity="0">
+      <text x="640" y="462" text-anchor="middle" font-size="26" font-weight="700" fill="#e8ecff">地图一致　·　计算独立</text>
+    </g>
+
+    <g id="s8-quiz" opacity="0">
+      <text id="s8-quiz-title" x="640" y="118" text-anchor="middle" font-size="22" font-weight="700" fill="#fff">随堂小测验</text>
+
+      <g id="s8-q1g" opacity="0">
+        <text x="640" y="178" text-anchor="middle" font-size="19" fill="#e8ecff">第一题：广播网上被选出的代表叫什么？</text>
+        <g id="s8-q1a" opacity="0">
+          <rect x="380" y="212" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="235" r="14" fill="#232c66"/>
+          <text x="414" y="240" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">A</text>
+          <text x="450" y="240" font-size="16" fill="#e8ecff">DR</text>
+        </g>
+        <g id="s8-q1b" opacity="0">
+          <rect x="380" y="268" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="291" r="14" fill="#232c66"/>
+          <text x="414" y="296" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">B</text>
+          <text x="450" y="296" font-size="16" fill="#e8ecff">DIS</text>
+        </g>
+        <g id="s8-q1c" opacity="0">
+          <rect x="380" y="324" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="347" r="14" fill="#232c66"/>
+          <text x="414" y="352" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">C</text>
+          <text x="450" y="352" font-size="16" fill="#e8ecff">BDR</text>
+        </g>
+        <text id="s8-q1x" x="640" y="410" text-anchor="middle" font-size="16" fill="#3ddc84" opacity="0">正确：DIS，IS-IS 选举指定中间系统，没有备用的 BDR</text>
+      </g>
+      <g id="s8-q2g" opacity="0">
+        <text x="640" y="178" text-anchor="middle" font-size="19" fill="#e8ecff">第二题：L1 路由器去其他区域，靠什么生成默认路由？</text>
+        <g id="s8-q2a" opacity="0">
+          <rect x="380" y="212" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="235" r="14" fill="#232c66"/>
+          <text x="414" y="240" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">A</text>
+          <text x="450" y="240" font-size="16" fill="#e8ecff">手工配置静态默认路由</text>
+        </g>
+        <g id="s8-q2b" opacity="0">
+          <rect x="380" y="268" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="291" r="14" fill="#232c66"/>
+          <text x="414" y="296" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">B</text>
+          <text x="450" y="296" font-size="16" fill="#e8ecff">L1/L2 通告的 ATT 位</text>
+        </g>
+        <g id="s8-q2c" opacity="0">
+          <rect x="380" y="324" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="347" r="14" fill="#232c66"/>
+          <text x="414" y="352" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">C</text>
+          <text x="450" y="352" font-size="16" fill="#e8ecff">广播网选出的 DIS</text>
+        </g>
+        <text id="s8-q2x" x="640" y="410" text-anchor="middle" font-size="16" fill="#3ddc84" opacity="0">正确：L1/L2 在 LSP 中置位 ATT，L1 据此生成默认路由</text>
+      </g>
+      <g id="s8-q3g" opacity="0">
+        <text x="640" y="178" text-anchor="middle" font-size="19" fill="#e8ecff">第三题：多台 LSDB 完全一致，路由表一定相同吗？</text>
+        <g id="s8-q3a" opacity="0">
+          <rect x="380" y="212" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="235" r="14" fill="#232c66"/>
+          <text x="414" y="240" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">A</text>
+          <text x="450" y="240" font-size="16" fill="#e8ecff">不一定相同</text>
+        </g>
+        <g id="s8-q3b" opacity="0">
+          <rect x="380" y="268" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="291" r="14" fill="#232c66"/>
+          <text x="414" y="296" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">B</text>
+          <text x="450" y="296" font-size="16" fill="#e8ecff">一定相同</text>
+        </g>
+        <g id="s8-q3c" opacity="0">
+          <rect x="380" y="324" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="347" r="14" fill="#232c66"/>
+          <text x="414" y="352" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">C</text>
+          <text x="450" y="352" font-size="16" fill="#e8ecff">完全不同</text>
+        </g>
+        <text id="s8-q3x" x="640" y="410" text-anchor="middle" font-size="16" fill="#3ddc84" opacity="0">正确：不一定，地图一样但每台以自己为根算树</text>
+      </g>
+    </g>
+
+    <g id="s8-end" opacity="0">
+      <text x="640" y="392" text-anchor="middle" font-size="30" font-weight="800" fill="#ffffff">IS-IS 让每台 IS 握同一张地图，各自算出最优路径</text>
+      <text x="640" y="452" text-anchor="middle" font-size="20" fill="#9aa6d8">地图一致、计算独立，这就是链路状态</text>
+      <text x="640" y="548" text-anchor="middle" font-size="22" fill="#4aa8ff" letter-spacing="4">本节课到这里，感谢观看！</text>
+      <circle id="s8-d1" cx="300" cy="470" r="5" fill="#4aa8ff" opacity="0.55"/>
+      <circle id="s8-d2" cx="432" cy="524" r="4" fill="#7a86ff" opacity="0.5"/>
+      <circle id="s8-d3" cx="856" cy="502" r="5" fill="#3ddc84" opacity="0.45"/>
+      <circle id="s8-d4" cx="980" cy="456" r="4" fill="#4aa8ff" opacity="0.55"/>
+    </g>
+  </g>
+
+  <!-- 六步导航 -->
+  <g id="stepper" opacity="0">
+    <g id="stp1">
+      <rect x="267" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="325" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">① 建邻接</text>
+    </g>
+    <g id="stp2">
+      <rect x="393" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="451" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">② 同步地图</text>
+    </g>
+    <g id="stp3">
+      <rect x="519" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="577" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">③ 选 DIS</text>
+    </g>
+    <g id="stp4">
+      <rect x="645" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="703" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">④ 算路</text>
+    </g>
+    <g id="stp5">
+      <rect x="771" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="829" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">⑤ 分层</text>
+    </g>
+    <g id="stp6">
+      <rect x="897" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="955" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">⑥ 收敛</text>
+    </g>
+  </g>
+
+  <!-- 固定字幕条 -->
+  <g>
+    <rect x="0" y="620" width="1280" height="54" fill="#05071a" opacity="0.82"/>
+    <text id="subtitle" x="640" y="654" text-anchor="middle" font-size="22" fill="#e8ecff"></text>
+  </g>
+</svg>
+</div>
+
+<div class="controls">
+  <button class="btn" id="playBtn" title="播放 / 暂停">▶</button>
+  <div class="progress-track" id="track">
+    <div class="progress-fill" id="fill"></div>
+    <div class="progress-thumb" id="thumb"></div>
+  </div>
+  <span class="frame-label" id="frameLabel">0 / 10800</span>
+  <span class="time-label" id="timeLabel">00:00 / 06:00</span>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var FPS = 30, TOTAL_FRAMES = 10800, START_FRAME = 0;
+  var playing = false, currentFrame = 0, startTime = 0, pausedElapsed = 0, rafId = null;
+
+  var SUBS = [
+    [0    , 100  , "本节课讲解 IS-IS 如何选出路由。"],
+    [108  , 201  , "它是一种链路状态路由协议。"],
+    [209  , 324  , "协议里的路由器叫作 IS，即中间系统。"],
+    [332  , 425  , "每台 IS 用 System ID 唯一标识。"],
+    [433  , 533  , "IS-IS 先在相邻 IS 之间交换信息。"],
+    [541  , 641  , "每台 IS 都带着自己的身份信息。"],
+    [649  , 749  , "下面先看两台 IS 如何建立邻接。"],
+    [1000 , 1107 , "两台 IS 互发 IIH 报文，也就是 Hello。"],
+    [1115 , 1226 , "IIH 带上 System ID、区域号和优先级。"],
+    [1234 , 1356 , "收到后进入双向确认，双方都看到彼此。"],
+    [1364 , 1471 , "区域号、地址族、认证参数必须一致。"],
+    [1479 , 1586 , "参数对上，邻接才建立成功，进入 Up。"],
+    [1594 , 1701 , "参数对不上，邻接就停住，不会继续。"],
+    [1709 , 1816 , "邻接建好后，才开始交换各自链路。"],
+    [2300 , 2432 , "每台把直连链路、可达网段和开销写成 LSP。"],
+    [2440 , 2580 , "LSP 是 IS-IS 的链路状态报文，写清链路与开销。"],
+    [2588 , 2720 , "LSP 沿邻接逐跳泛洪，区域内每台都会收到。"],
+    [2728 , 2860 , "收到的 LSP 存进链路状态数据库，简称 LSDB。"],
+    [2868 , 2990 , "同步完成后，同一区域内 LSDB 完全一致。"],
+    [2998 , 3127 , "每人握有同一份地图，再各自独立算路由。"],
+    [3600 , 3729 , "广播网络上 IS 一多，两两建邻接数量膨胀。"],
+    [3737 , 3848 , "IS-IS 选出一台 DIS，即指定中间系统。"],
+    [3856 , 3956 , "先比较优先级，数值越大越优先。"],
+    [3964 , 4086 , "优先级相同，再比较 System ID，取较大者。"],
+    [4094 , 4191 , "和 OSPF 不同，IS-IS 没有备用 BDR。"],
+    [4199 , 4331 , "选中的 DIS 作为泛洪中心，其他只和它同步。"],
+    [4600 , 4722 , "地图一致，路还得每台自己算，各 IS 为根。"],
+    [4730 , 4855 , "这就是 SPF，也叫 Dijkstra 最短路径算法。"],
+    [4863 , 4985 , "它把数据库的图，算成一棵最短路径树。"],
+    [4993 , 5115 , "路径长短看链路开销 cost，默认值为十。"],
+    [5123 , 5252 , "算出的下一跳和出接口，写进本机路由表。"],
+    [5260 , 5375 , "因为是算出来的树，IS-IS 天然无环路。"],
+    [5383 , 5505 , "存在多条等价路径时，还可以负载分担。"],
+    [5900 , 6015 , "网络一大，IS-IS 用两级层次控制规模。"],
+    [6023 , 6152 , "L1 路由器只管本区域，L2 路由器组成骨干。"],
+    [6160 , 6289 , "L1/L2 同时参与两级，充当区域与骨干桥梁。"],
+    [6297 , 6412 , "L1 只知道本区域拓扑，看不到区域外。"],
+    [6420 , 6527 , "L1/L2 在 LSP 里置位 ATT 位，通告给 L1。"],
+    [6535 , 6657 , "L1 据此生成默认路由，指向 L1/L2 去骨干。"],
+    [6665 , 6794 , "跨区域信息由 L2 骨干交换，单台负担更小。"],
+    [6810 , 6990 , "L1 只管区域内部，L2 负责骨干与跨区域，分工清晰。"],
+    [7000 , 7160 , "各区域相互隔离，全网按两级结构协同工作。"],
+    [7300 , 7429 , "拓扑不会一直不变，某条链路随时可能断。"],
+    [7437 , 7555 , "最先发现故障的 IS，立刻发出新的 LSP。"],
+    [7563 , 7688 , "新 LSP 泛洪全网，所有人的 LSDB 一起更新。"],
+    [7696 , 7814 , "然后各自重跑 SPF，换上新算出的路由。"],
+    [7822 , 7944 , "从故障到恢复转发，这段时间就叫收敛。"],
+    [8000 , 8115 , "原理讲完，补充常用的 IS-IS 配置命令。"],
+    [8123 , 8180 , "先开启 IS-IS 进程。"],
+    [8188 , 8288 , "再用 network-entity 配置本机 NET 地址。"],
+    [8296 , 8407 , "NET 分三段：区域号、System ID 和 NSEL。"],
+    [8415 , 8522 , "进入接口，用 isis enable 加入进程。"],
+    [8530 , 8648 , "用 isis dis-priority 调整 DIS 选举优先级。"],
+    [8656 , 8749 , "配置完成后，用 display 命令查看。"],
+    [9027 , 9091 , "下面回顾整条主线。"],
+    [9099 , 9185 , "整个过程，其实就三个动作。"],
+    [9193 , 9304 , "IIH 建邻接，LSP 同步地图，SPF 算路径。"],
+    [9312 , 9434 , "地图一致、计算独立，这是链路状态本质。"],
+    [9580 , 9690 , "第一题：广播网上被选出的代表叫什么？"],
+    [9740 , 9880 , "答案是 B：DIS。IS-IS 没有备用 BDR。"],
+    [9880 , 9990 , "第二题：L1 去其他区域，靠什么生成默认路由？"],
+    [10040, 10180, "答案是 B：L1/L2 通告的 ATT 位。"],
+    [10180, 10290, "第三题：多台 LSDB 一致，路由表一定相同吗？"],
+    [10340, 10480, "答案是 A：不一定，各 IS 以自己为根算树。"],
+    [10480, 10560, "IIH 建邻接，LSP 同步地图，SPF 各算各的。"],
+    [10560, 10640, "地图一致，计算独立。这就是 IS-IS。"],
+    [10640, 10730, "IS-IS 让每台 IS 握同一张地图，各自选最优。"],
+    [10730, 10800, "本节课到这里，感谢观看。"],
+  ];
+
+  var STAGE_END = [1000, 2300, 3600, 4600, 5900, 7300, 8000, 9100, 10800];
+
+  function $(id){ return document.getElementById(id); }
+  function t(a,b,f){ return Math.min(1,Math.max(0,(f-a)/(b-a))); }
+  function ease(p){ return 0.5-0.5*Math.cos(Math.PI*p); }
+  function appear(a,b,f){ return f<a?0:Math.min(1,(f-a)/20); }
+  function setOpacity(el,op){ if(el) el.setAttribute("opacity", Math.round(op*100)/100); }
+  function lerp(a,b,p){ return a+(b-a)*p; }
+
+  function pop(gid, cx, cy, start, f, dur){
+    var g=$(gid); if(!g) return;
+    dur = dur || 18;
+    var p = Math.min(1,(f-start)/dur);
+    if(p<=0){ setOpacity(g,0); return; }
+    var e = ease(p), k = 0.9+0.1*e, dy = (1-e)*14;
+    setOpacity(g, p);
+    g.setAttribute("transform","translate("+cx+","+(cy+dy).toFixed(1)+") scale("+k.toFixed(3)+") translate("+(-cx)+","+(-cy)+")");
+  }
+  function placePkt(gid, cx, cy){
+    var g=$(gid); if(!g) return;
+    var box=g.querySelector("rect"); if(!box) return;
+    var w=parseFloat(box.getAttribute("width")), h=parseFloat(box.getAttribute("height"));
+    g.setAttribute("transform","translate("+(cx-w/2)+","+(cy-h/2)+")");
+  }
+  function pkt(gid, src, dst, a, b, f){
+    var g=$(gid); if(!g) return;
+    if(f<a || f>b){ setOpacity(g,0); return; }
+    var p=ease(t(a,b,f));
+    placePkt(gid, lerp(src[0],dst[0],p), lerp(src[1],dst[1],p));
+    setOpacity(g, 1);
+  }
+  function nodeState(el, mode){
+    if(!el) return;
+    if(mode==="hot"){ el.setAttribute("stroke","#4aa8ff"); el.setAttribute("stroke-width","2.2"); el.setAttribute("fill","url(#hotFill)"); }
+    else if(mode==="ok"){ el.setAttribute("stroke","#3ddc84"); el.setAttribute("stroke-width","2.2"); el.setAttribute("fill","url(#okFill)"); }
+    else if(mode==="dim"){ el.setAttribute("stroke","#5a64a8"); el.setAttribute("stroke-width","1.5"); el.setAttribute("fill","url(#devFill)"); }
+  }
+  function qopt(id, mode){
+    var g=$(id); if(!g) return;
+    if(mode==="hide"){ setOpacity(g,0); return; }
+    setOpacity(g,1);
+    var rc=g.querySelector("rect"), cc=g.querySelector("circle"), tx=g.querySelectorAll("text");
+    var right=mode==="right", wrong=mode==="wrong";
+    rc.setAttribute("stroke", right?"#3ddc84":wrong?"#5a64a8":"#4aa8ff");
+    rc.setAttribute("fill", right?"#0a2a1c":wrong?"#101533":"#12283f");
+    if(cc) cc.setAttribute("fill", right?"#3ddc84":wrong?"#2a336a":"#232c66");
+    if(tx[0]) tx[0].setAttribute("fill", right?"#05071a":"#e8ecff");
+    if(tx[1]) tx[1].setAttribute("fill", right?"#3ddc84":wrong?"#7a86ff":"#e8ecff");
+  }
+
+  function drawStage1(f){
+    setOpacity($("s1-title"), t(6,26,f)*(1-t(58,78,f)));
+    setOpacity($("s1-top"), t(64,84,f));
+
+    // 两台 IS 依次弹出
+    pop("s1-r1",460,310,90,f,18);
+    pop("s1-r2",820,310,125,f,18);
+
+    // 连线生长
+    var lp=ease(t(160,185,f));
+    var link=$("s1-link");
+    if(lp<=0){ setOpacity(link,0); }
+    else{ link.setAttribute("x2",(560+160*lp).toFixed(1)); setOpacity(link,1); }
+
+    // 脉冲点沿线循环
+    if(f<195){ setOpacity($("s1-pulse"),0); }
+    else{
+      var cyc=((f-195)%44)/44;
+      $("s1-pulse").setAttribute("cx",(560+160*cyc).toFixed(1));
+      setOpacity($("s1-pulse"),1);
+    }
+
+    // 邻接标签弹出
+    pop("s1-adj",640,273,220,f,16);
+
+    setOpacity($("s1-legend"), t(400,430,f));
+  }
+
+  function drawStage2(f){
+    setOpacity($("s2-top"), t(1010,1030,f));
+    setOpacity($("s2-r1"), t(1020,1050,f));
+    setOpacity($("s2-r2"), t(1020,1050,f));
+    setOpacity($("s2-link"), t(1040,1070,f));
+
+    // 首轮 IIH 互发
+    pkt("s2-pkt1",[430,310],[850,310],1080,1180,f);
+    pkt("s2-pkt2",[850,310],[430,310],1190,1290,f);
+
+    // 状态三步
+    setOpacity($("s2-steps"), t(1200,1230,f));
+    var st1=t(1200,1230,f), st2=t(1280,1310,f), st3op=t(1480,1510,f);
+    var fail = f>=1594 && f<1709;
+    setOpacity($("s2-st1"), st1);
+    setOpacity($("s2-st2"), st2);
+    setOpacity($("s2-st3"), st3op);
+    nodeState($("s2-st1").querySelector("rect"), st1>0?"ok":"dim");
+    nodeState($("s2-st2").querySelector("rect"), st2>0?"ok":"dim");
+    nodeState($("s2-st3").querySelector("rect"), (!fail && st3op>0)?"ok":"dim");
+
+    // 参数条：成功 / 失败两种文案与配色
+    setOpacity($("s2-param"), t(1360,1390,f));
+    var ptext=$("s2-paramtext"), pbox=$("s2-parambox"), area=$("s2-r2area");
+    if(fail){
+      ptext.setAttribute("fill","#ff8a5b");
+      ptext.textContent="区域号不一致 ✕，邻接停在双向确认，不会继续";
+      pbox.setAttribute("stroke","#ff8a5b");
+      area.setAttribute("fill","#ff8a5b");
+      area.textContent="Area 49.0002";
+      setOpacity($("s2-fail"), t(1600,1630,f));
+    }else{
+      ptext.setAttribute("fill","#c6cdf2");
+      ptext.textContent="区域号 · 地址族 · 认证 —— 必须全部一致才能升级为邻接";
+      pbox.setAttribute("stroke","#2a336a");
+      area.setAttribute("fill","#5f6ba8");
+      area.textContent="Area 49.0001";
+      setOpacity($("s2-fail"), 0);
+    }
+
+    // 句14：邻接 Up 后开始交换链路信息（LSP 预告）
+    pkt("s2-pkt5",[430,310],[850,310],1720,1800,f);
+
+    // 尾部：IIH 周期保活往返，保持画面动态
+    pkt("s2-pkt3",[430,310],[850,310],1850,1940,f);
+    pkt("s2-pkt4",[850,310],[430,310],1950,2040,f);
+    pkt("s2-pkt6",[430,310],[850,310],2080,2160,f);
+    pkt("s2-pkt7",[850,310],[430,310],2170,2250,f);
+  }
+
+  function drawStage3(f){
+    setOpacity($("s3-top"), t(2310,2330,f));
+    var rs=["s3-r1","s3-r2","s3-r3","s3-r4"];
+    for(var i=0;i<4;i++) setOpacity($(rs[i]), t(2320,2350+i*20,f));
+    setOpacity($("s3-l12"), t(2350,2370,f));
+    setOpacity($("s3-l23"), t(2370,2390,f));
+    setOpacity($("s3-l34"), t(2390,2410,f));
+
+    pkt("s3-p1",[320,300],[430,300],2500,2610,f);
+    pkt("s3-p4",[430,300],[320,300],2610,2720,f);
+    pkt("s3-p2",[580,300],[690,300],2580,2690,f);
+    pkt("s3-p5",[690,300],[580,300],2690,2800,f);
+    pkt("s3-p3",[840,300],[950,300],2660,2770,f);
+    pkt("s3-p6",[950,300],[840,300],2770,2880,f);
+
+    setOpacity($("s3-db1"), t(2720,2750,f));
+    setOpacity($("s3-db2"), t(2800,2830,f));
+    setOpacity($("s3-db3"), t(2880,2910,f));
+    setOpacity($("s3-db4"), t(2960,2990,f));
+    setOpacity($("s3-key"), t(3000,3040,f));
+  }
+
+  function drawStage4(f){
+    setOpacity($("s4-top"), t(3610,3630,f));
+
+    // 阶段 A：左半选之前 · 全互联 mesh
+    setOpacity($("s4-meshTitle"), t(3660,3690,f));
+    setOpacity($("s4-meshLines"), t(3690,3720,f));
+    var ms=["s4-m1","s4-m2","s4-m3","s4-m4"];
+    for(var i=0;i<4;i++) setOpacity($(ms[i]), t(3670,3690+i*20,f));
+    setOpacity($("s4-meshLabel"), t(3720,3750,f));
+
+    // 阶段 B：右半出现，比较优先级选出 DIS
+    setOpacity($("s4-rightTitle"), t(3740,3770,f));
+    setOpacity($("s4-arrow"), t(3750,3780,f));
+    setOpacity($("s4-r2"), t(3750,3780,f));
+    var ns=["s4-n1","s4-n3","s4-n4"];
+    for(var j=0;j<3;j++) setOpacity($(ns[j]), t(3770,3790+j*20,f));
+    setOpacity($("s4-pri"), t(3860,3890,f));
+
+    var elected=f>=3980, box=$("s4-r2box");
+    if(elected){
+      box.setAttribute("fill","url(#okFill)"); box.setAttribute("stroke","#3ddc84"); box.setAttribute("stroke-width","2.2");
+    }else{
+      box.setAttribute("fill","url(#devFill)"); box.setAttribute("stroke","#5a64a8"); box.setAttribute("stroke-width","1.8");
+    }
+    setOpacity($("s4-r2dis"), t(3980,4010,f));
+
+    // 阶段 C：选出后收敛为 DIS 中心星型
+    setOpacity($("s4-hub"), t(4180,4210,f));
+    setOpacity($("s4-rightLabel"), t(4200,4230,f));
+    setOpacity($("s4-note"), t(4100,4130,f));
+  }
+
+  function drawStage5(f){
+    setOpacity($("s5-top"), t(4610,4630,f));
+    setOpacity($("s5-l12"), t(4660,4680,f));
+    setOpacity($("s5-l13"), t(4670,4690,f));
+    setOpacity($("s5-l24"), t(4680,4700,f));
+    setOpacity($("s5-l34"), t(4690,4710,f));
+    setOpacity($("s5-l23"), t(4700,4720,f));
+    var rs=["s5-r1","s5-r2","s5-r3","s5-r4"];
+    for(var i=0;i<4;i++) setOpacity($(rs[i]), t(4720,4750+i*20,f));
+    setOpacity($("s5-c12"), t(4900,4920,f));
+    setOpacity($("s5-c13"), t(4910,4930,f));
+    setOpacity($("s5-c24"), t(4920,4940,f));
+    setOpacity($("s5-c34"), t(4930,4950,f));
+    setOpacity($("s5-net"), t(5200,5230,f));
+    setOpacity($("s5-netline"), t(5210,5230,f));
+    setOpacity($("s5-tbl"), t(5130,5160,f));
+    setOpacity($("s5-row1"), t(5200,5230,f));
+  }
+
+  function drawStage6(f){
+    setOpacity($("s6-top"), t(5910,5930,f));
+    setOpacity($("s6-a1"), t(5960,5990,f));
+    setOpacity($("s6-a1t"), t(5960,5990,f));
+    setOpacity($("s6-core"), t(5980,6010,f));
+    setOpacity($("s6-coret"), t(5980,6010,f));
+    setOpacity($("s6-a2"), t(6000,6030,f));
+    setOpacity($("s6-a2t"), t(6000,6030,f));
+
+    setOpacity($("s6-l1"), t(6040,6060,f));
+    setOpacity($("s6-l2"), t(6060,6080,f));
+    setOpacity($("s6-l3"), t(6080,6100,f));
+    setOpacity($("s6-l4"), t(6100,6120,f));
+
+    setOpacity($("s6-r11"), t(6060,6090,f));
+    setOpacity($("s6-r12"), t(6080,6110,f));
+    setOpacity($("s6-r21"), t(6100,6130,f));
+    setOpacity($("s6-r22"), t(6120,6150,f));
+    setOpacity($("s6-r23"), t(6140,6170,f));
+
+    // 句37：L1 仅知本区域，看不到区域外
+    setOpacity($("s6-iso"), t(6300,6330,f)*(1-t(6400,6420,f)));
+
+    setOpacity($("s6-att"), t(6420,6460,f));
+    setOpacity($("s6-def"), t(6540,6580,f));
+
+    // 句40：跨区域经 L2 骨干逐段交换
+    pkt("s6-p1",[390,440],[705,230],6665,6720,f);
+    pkt("s6-p2",[705,230],[850,230],6720,6760,f);
+    pkt("s6-p3",[850,230],[1080,440],6760,6794,f);
+
+    // 尾部：骨干内通告往返，保持画面动态
+    pkt("s6-p4",[705,230],[850,230],6830,6900,f);
+    pkt("s6-p5",[850,230],[705,230],6910,6980,f);
+    pkt("s6-p6",[705,230],[850,230],7020,7090,f);
+    pkt("s6-p7",[850,230],[705,230],7100,7170,f);
+  }
+
+  function drawStage7(f){
+    setOpacity($("s7-top"), t(7300,7320,f));
+    var rs=["s7-r1","s7-r2","s7-r3","s7-r4"];
+    for(var i=0;i<4;i++) setOpacity($(rs[i]), t(7330,7360+i*20,f));
+    setOpacity($("s7-l12"), t(7350,7370,f));
+    setOpacity($("s7-l23"), t(7350,7370,f));
+    setOpacity($("s7-l34"), t(7350,7370,f));
+    setOpacity($("s7-l41"), t(7350,7370,f));
+
+    setOpacity($("s7-break"), t(7320,7350,f));
+    pkt("s7-p1",[760,260],[280,440],7450,7620,f);
+
+    setOpacity($("s7-reroute"), t(7600,7640,f));
+    setOpacity($("s7-reroute2"), t(7700,7740,f));
+    setOpacity($("s7-note"), t(7850,7890,f));
+  }
+
+  function drawStage8(f){
+    setOpacity($("sc-top"), t(8010,8030,f));
+    setOpacity($("sc-topo"), t(8030,8060,f));
+    setOpacity($("sc-term"), t(8050,8080,f));
+
+    setOpacity($("sc-g1"), t(8080,8100,f));
+    setOpacity($("sc-c1"), t(8100,8120,f));
+    setOpacity($("sc-c2"), t(8140,8160,f));
+
+    setOpacity($("sc-g2"), t(8240,8260,f));
+    setOpacity($("sc-c4"), t(8260,8280,f));
+    setOpacity($("sc-c5"), t(8300,8320,f));
+
+    setOpacity($("sc-g3"), t(8360,8380,f));
+    setOpacity($("sc-c6"), t(8380,8400,f));
+
+    setOpacity($("sc-g4"), t(8460,8480,f));
+    setOpacity($("sc-c7"), t(8480,8500,f));
+
+    setOpacity($("sc-net"), t(8640,8680,f));
+  }
+
+  function drawStage9(f){
+    var ttl=$("s8-title");
+    if(f>=9580){ ttl.textContent=""; setOpacity(ttl, 1-t(9580,9610,f)); }
+    else { ttl.textContent="回顾 · 一条主线"; setOpacity(ttl,1); }
+
+    /* A. 三卡回顾 9110-9500 */
+    var cardsOn = f>=9110 && f<9500;
+    pop("s8-c1",305,307,9110,f,18);
+    pop("s8-c2",640,307,9140,f,18);
+    pop("s8-c3",975,307,9170,f,18);
+    if(!cardsOn){
+      setOpacity($("s8-c1"),0); setOpacity($("s8-c2"),0); setOpacity($("s8-c3"),0);
+    }
+    setOpacity($("s8-key"), appear(9330,9380,f)*(f<9500?1:0));
+
+    /* B. 随堂小测 9580-10480 */
+    var quizOn = f>=9580 && f<10480;
+    setOpacity($("s8-quiz"), quizOn?1:0);
+    setOpacity($("s8-quiz-title"), quizOn?1:0);
+    if(quizOn){
+      var lf=f-9580;
+      var qi=Math.min(2, Math.floor(lf/300));
+      var t0=lf-qi*300;
+      var ansKey=["b","b","a"];
+      for(var gq=1;gq<=3;gq++) setOpacity($("s8-q"+gq+"g"), gq===qi+1?1:0);
+      var L=["a","b","c"];
+      for(var oi=0;oi<3;oi++){
+        var oid="s8-q"+(qi+1)+L[oi];
+        if(t0 < 40+oi*22){ setOpacity($(oid),0); continue; }
+        setOpacity($(oid),1);
+        var reveal=t0>=160;
+        var isRight=(L[oi]===ansKey[qi]);
+        qopt(oid, reveal?(isRight?"right":"wrong"):"normal");
+      }
+      setOpacity($("s8-q"+(qi+1)+"x"), t0>=170?1:0);
+    } else {
+      for(var gq2=1;gq2<=3;gq2++) setOpacity($("s8-q"+gq2+"g"),0);
+    }
+
+    /* C. 收尾 10480-10800 */
+    setOpacity($("s8-end"), appear(10480,10520,f));
+    if(f>=10480){
+      var dts=[["s8-d1",470,0],["s8-d2",524,1.7],["s8-d3",502,3.1],["s8-d4",456,4.6]];
+      for(var di=0;di<dts.length;di++){
+        $(dts[di][0]).setAttribute("cy",(dts[di][1]+Math.sin(f/26+dts[di][2])*6).toFixed(1));
+      }
+    }
+  }
+
+  function drawStepper(f){
+    var g=$("stepper");
+    if(f<1000){ setOpacity(g,0); return; }
+    if(f>=8000){ setOpacity(g,1-t(8000,8040,f)); } else { setOpacity(g,1); }
+    var cur=1;
+    if(f>=7300) cur=0;
+    else if(f>=5900) cur=5;
+    else if(f>=4600) cur=4;
+    else if(f>=3600) cur=3;
+    else if(f>=2300) cur=2;
+    else if(f>=1000) cur=1;
+    for(var i=1;i<=6;i++){
+      var pl=$("stp"+i), rc=pl.querySelector("rect"), tx=pl.querySelector("text");
+      var act=(cur===i), done=(cur===0 || cur>i);
+      rc.setAttribute("fill", act?"#16305a":(done?"#0f2a20":"#0d1130"));
+      rc.setAttribute("stroke", act?"#4aa8ff":(done?"#2e6b52":"#2a336a"));
+      rc.setAttribute("stroke-width", act?"1.8":"1.2");
+      tx.setAttribute("fill", act?"#e8ecff":(done?"#4fbf8f":"#5f6ba8"));
+    }
+  }
+
+  function stageOf(f){
+    for(var i=0;i<9;i++){ if(f<STAGE_END[i]) return i+1; }
+    return 9;
+  }
+
+  function draw(frame){
+    var f=Math.min(TOTAL_FRAMES, Math.max(START_FRAME, frame));
+    for(var i=1;i<=9;i++) setOpacity($("stage"+i),0);
+    var cur=stageOf(f);
+    setOpacity($("stage"+cur),1);
+    drawStepper(f);
+    if(cur===1) drawStage1(f);
+    else if(cur===2) drawStage2(f);
+    else if(cur===3) drawStage3(f);
+    else if(cur===4) drawStage4(f);
+    else if(cur===5) drawStage5(f);
+    else if(cur===6) drawStage6(f);
+    else if(cur===7) drawStage7(f);
+    else if(cur===8) drawStage8(f);
+    else drawStage9(f);
+
+    var sub="";
+    for(var s=0;s<SUBS.length;s++){
+      if(f>=SUBS[s][0] && f<SUBS[s][1]){ sub=SUBS[s][2]; break; }
+    }
+    $("subtitle").textContent=sub;
+
+    var pct=(f/TOTAL_FRAMES)*100;
+    fill.style.width=pct+"%";
+    thumb.style.left=pct+"%";
+    frameLabel.textContent=f+" / "+TOTAL_FRAMES;
+    var sec=Math.floor(f/FPS), tot=Math.floor(TOTAL_FRAMES/FPS);
+    timeLabel.textContent=pad(sec)+" / "+pad(tot);
+  }
+  function pad(s){
+    var m=Math.floor(s/60), r=s%60;
+    return String(m).padStart(2,"0")+":"+String(r).padStart(2,"0");
+  }
+
+  var playBtn=$("playBtn"), track=$("track"), fill=$("fill"), thumb=$("thumb"),
+      frameLabel=$("frameLabel"), timeLabel=$("timeLabel");
+
+  function nowMs(){ return performance.now(); }
+  function play(){
+    if(playing) return;
+    if(currentFrame>=TOTAL_FRAMES) currentFrame=START_FRAME;
+    startTime=nowMs()-pausedElapsed;
+    playing=true; playBtn.textContent="⏸"; loop();
+  }
+  function pause(){
+    if(!playing) return;
+    pausedElapsed=nowMs()-startTime; playing=false; playBtn.textContent="▶";
+  }
+  function toggle(){ playing?pause():play(); }
+  function loop(){
+    if(!playing) return;
+    var elapsed=nowMs()-startTime;
+    currentFrame=Math.floor(elapsed/1000*FPS);
+    if(currentFrame>=TOTAL_FRAMES){ currentFrame=TOTAL_FRAMES; draw(currentFrame); pause(); return; }
+    draw(currentFrame);
+    rafId=requestAnimationFrame(loop);
+  }
+  playBtn.addEventListener("click",toggle);
+
+  var dragging=false;
+  function seekFromEvent(e){
+    var rect=track.getBoundingClientRect();
+    var x=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;
+    var ratio=Math.min(1,Math.max(0,x/rect.width));
+    currentFrame=Math.round(ratio*TOTAL_FRAMES);
+    var ms=currentFrame/FPS*1000;
+    if(playing){ startTime=nowMs()-ms; } else { pausedElapsed=ms; }
+    draw(currentFrame);
+  }
+  track.addEventListener("pointerdown",function(e){ dragging=true; track.setPointerCapture(e.pointerId); seekFromEvent(e); });
+  track.addEventListener("pointermove",function(e){ if(dragging) seekFromEvent(e); });
+  track.addEventListener("pointerup",function(){ dragging=false; });
+  track.addEventListener("pointercancel",function(){ dragging=false; });
+  document.addEventListener("keydown",function(e){ if(e.code==="Space"){ e.preventDefault(); toggle(); } });
+
+  draw(START_FRAME);
+})();
+</script>
+</body>
+</html>

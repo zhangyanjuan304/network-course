@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OSPF 路由协议微课动画</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0e27'/%3E%3Ctext x='32' y='43' font-size='24' text-anchor='middle' fill='%234aa8ff'%3EO%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#0a0e27; --panel:#141a3a; --line:#2a336a; --txt:#e8ecff; --dim:#9aa6d8;
+    --green:#3ddc84; --red:#ff5b6e; --blue:#4aa8ff; --gold:#ffd76a;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{min-height:100%;background:#05071a;font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;color:var(--txt);}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:100vh;padding:12px;}
+  .stage-wrap{width:100%;max-width:1280px;flex:0 0 auto;background:var(--bg);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.5);}
+  svg{display:block;width:100%;height:auto;flex:0 0 auto;aspect-ratio:1280/720;background:var(--bg);}
+  .controls{width:100%;max-width:1280px;flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:12px 16px;background:var(--panel);border:1px solid var(--line);border-top:none;border-radius:0 0 14px 14px;}
+  .btn{width:44px;height:44px;border-radius:50%;border:none;background:linear-gradient(145deg,#3a46a0,#232c66);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:0 0 auto;transition:transform .15s,filter .15s;}
+  .btn:hover{filter:brightness(1.2);}
+  .btn:active{transform:scale(.93);}
+  .progress-track{flex:1;position:relative;cursor:pointer;padding:12px 0;}
+  .progress-track::before{content:"";position:absolute;left:0;right:0;top:50%;height:10px;transform:translateY(-50%);background:#05071a;border:1px solid var(--line);border-radius:999px;}
+  .progress-fill{position:absolute;top:50%;height:10px;transform:translateY(-50%);left:0;width:0%;background:linear-gradient(90deg,#3a46a0,#7a86ff);border-radius:999px;}
+  .progress-thumb{position:absolute;top:50%;width:18px;height:18px;background:#fff;border-radius:50%;transform:translate(-50%,-50%);left:0%;box-shadow:0 0 10px rgba(122,134,255,.8);pointer-events:none;}
+  .time-label{font-variant-numeric:tabular-nums;font-size:13px;color:var(--dim);width:150px;text-align:right;flex:0 0 auto;}
+  .frame-label{font-variant-numeric:tabular-nums;font-size:12px;color:var(--dim);width:120px;text-align:center;flex:0 0 auto;}
+</style>
+</head>
+<body>
+
+<div class="stage-wrap">
+<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" aria-label="OSPF 路由协议动画舞台">
+  <defs>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowStrong" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <linearGradient id="devFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232c66"/><stop offset="1" stop-color="#12173a"/>
+    </linearGradient>
+    <linearGradient id="hotFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#123a52"/><stop offset="1" stop-color="#0d2438"/>
+    </linearGradient>
+    <linearGradient id="okFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d2f22"/><stop offset="1" stop-color="#0a2419"/>
+    </linearGradient>
+    <marker id="arB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#4aa8ff"/>
+    </marker>
+    <marker id="arD" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3a46a0"/>
+    </marker>
+    <marker id="arG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#3ddc84"/>
+    </marker>
+    <marker id="arR" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#ff5b6e"/>
+    </marker>
+  </defs>
+
+  <!-- ================= 第一段：为什么用动态路由 ================= -->
+  <g id="stage1" opacity="0" transform="translate(0,20)">
+    <text id="s1-top" x="640" y="46" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff" opacity="0">OSPF · 从建邻居到出路由表</text>
+
+    <g id="s1-title" opacity="0">
+      <text x="640" y="206" text-anchor="middle" font-size="46" font-weight="800" fill="#ffffff" letter-spacing="3">OSPF 路由协议：路由自己算出来</text>
+      <text x="640" y="260" text-anchor="middle" font-size="24" fill="#9aa6d8" letter-spacing="2">Open Shortest Path First · 链路状态 · 六步收敛</text>
+      <text x="640" y="324" text-anchor="middle" font-size="17" fill="#7a86ff" letter-spacing="2">建邻居 · 同步地图 · 选代表 · 算路 · 收敛 · 分区</text>
+    </g>
+
+    <!-- R1：包就住在这台路由器里，表是它的表 -->
+    <g id="s1-dev" opacity="0">
+      <rect x="300" y="262" width="190" height="120" rx="10" fill="#0f1430" stroke="#4aa8ff" stroke-width="2"/>
+      <text x="395" y="300" text-anchor="middle" font-size="17" font-weight="700" fill="#e8ecff">R1</text>
+      <text x="395" y="322" text-anchor="middle" font-size="10.5" fill="#9aa6d8">Router ID 1.1.1.1</text>
+      <g id="s1-p0"><rect x="292" y="294" width="8" height="12" rx="2" fill="#232b58" stroke="#2a336a" stroke-width="1"/><text x="296" y="288" text-anchor="middle" font-size="11" font-weight="700" fill="#5f6ba8">G0/0</text></g>
+      <g id="s1-p2"><rect x="490" y="294" width="8" height="12" rx="2" fill="#232b58" stroke="#2a336a" stroke-width="1"/><text x="498" y="290" font-size="11" font-weight="700" fill="#5f6ba8">G0/2</text></g>
+      <g id="s1-p1"><rect x="389" y="382" width="12" height="8" rx="2" fill="#232b58" stroke="#2a336a" stroke-width="1"/><text x="411" y="392" font-size="11" font-weight="700" fill="#5f6ba8">G0/1</text></g>
+    </g>
+
+    <!-- 源网段：R1 的 G0/0 就接在这里 -->
+    <g id="s1-net1" opacity="0">
+      <ellipse cx="150" cy="300" rx="78" ry="28" fill="#0f1430" stroke="#3a46a0" stroke-width="1.5"/>
+      <text x="150" y="306" text-anchor="middle" font-size="12" fill="#c6cdf2">10.0.2.0/24</text>
+    </g>
+    <line id="s1-cable" x1="228" y1="300" x2="300" y2="300" stroke="#3a46a0" stroke-width="1.8" opacity="0"/>
+
+    <!-- 目标网段 -->
+    <g id="s1-dest" opacity="0">
+      <ellipse cx="1010" cy="300" rx="90" ry="30" fill="#0f1430" stroke="#3a46a0" stroke-width="1.6" stroke-dasharray="7 5"/>
+      <text x="1010" y="306" text-anchor="middle" font-size="14" fill="#c6cdf2">10.0.4.0/24</text>
+    </g>
+
+    <line id="s1-path" x1="490" y1="300" x2="920" y2="300" stroke="#2a336a" stroke-width="1.5" stroke-dasharray="5 6" opacity="0"/>
+    <circle id="s1-t1" cx="466" cy="300" r="6" fill="#4aa8ff" opacity="0"/>
+    <circle id="s1-t2" cx="448" cy="300" r="4.5" fill="#4aa8ff" opacity="0"/>
+    <circle id="s1-t3" cx="434" cy="300" r="3" fill="#4aa8ff" opacity="0"/>
+    <circle id="s1-pkt" cx="490" cy="300" r="9" fill="#4aa8ff" filter="url(#glow)" opacity="0"/>
+    <text id="s1-q" x="908" y="258" text-anchor="middle" font-size="26" font-weight="700" fill="#ff8a5b" opacity="0">?</text>
+
+    <!-- 周围还有别的网段 -->
+    <g id="s1-net2" opacity="0">
+      <ellipse cx="196" cy="440" rx="76" ry="25" fill="#0f1430" stroke="#2a336a" stroke-width="1.3"/>
+      <text x="196" y="445" text-anchor="middle" font-size="12" fill="#8f9bd0">10.0.3.0/24</text>
+    </g>
+    <g id="s1-net3" opacity="0">
+      <ellipse cx="580" cy="140" rx="76" ry="25" fill="#0f1430" stroke="#2a336a" stroke-width="1.3"/>
+      <text x="580" y="145" text-anchor="middle" font-size="12" fill="#8f9bd0">10.0.5.0/24</text>
+    </g>
+    <g id="s1-net4" opacity="0">
+      <ellipse cx="790" cy="442" rx="76" ry="25" fill="#0f1430" stroke="#2a336a" stroke-width="1.3"/>
+      <text x="790" y="447" text-anchor="middle" font-size="12" fill="#8f9bd0">10.0.6.0/24</text>
+    </g>
+    <g id="s1-net5" opacity="0">
+      <ellipse cx="300" cy="150" rx="76" ry="25" fill="#0f1430" stroke="#2a336a" stroke-width="1.3"/>
+      <text x="300" y="155" text-anchor="middle" font-size="12" fill="#8f9bd0">10.0.7.0/24</text>
+    </g>
+    <g id="s1-net6" opacity="0">
+      <ellipse cx="572" cy="486" rx="76" ry="25" fill="#0f1430" stroke="#2a336a" stroke-width="1.3"/>
+      <text x="572" y="491" text-anchor="middle" font-size="12" fill="#8f9bd0">10.0.8.0/24</text>
+    </g>
+    <g id="s1-net7" opacity="0">
+      <ellipse cx="836" cy="152" rx="76" ry="25" fill="#0f1430" stroke="#2a336a" stroke-width="1.3"/>
+      <text x="836" y="157" text-anchor="middle" font-size="12" fill="#8f9bd0">10.0.9.0/24</text>
+    </g>
+
+    <!-- 路由表：紧贴 R1 左侧，行与口一一对齐 -->
+    <g id="s1-tbl" opacity="0">
+      <rect x="390" y="270" width="440" height="214" rx="12" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="414" y="302" font-size="13" font-weight="700" fill="#9aa6d8">R1 的路由表</text>
+      <line x1="390" y1="318" x2="830" y2="318" stroke="#2a336a" stroke-width="1"/>
+      <text id="s1-h0" x="414" y="338" font-size="10" fill="#5f6ba8" opacity="0">目的网段</text>
+      <text id="s1-h1" x="690" y="338" text-anchor="middle" font-size="10" fill="#5f6ba8" opacity="0">下一跳</text>
+      <text id="s1-h2" x="792" y="338" text-anchor="middle" font-size="10" fill="#5f6ba8" opacity="0">出接口</text>
+
+      <g id="s1-r0" opacity="0">
+        <text x="414" y="366" font-size="13" fill="#9aa6d8">10.0.2.0/24</text>
+        <text x="690" y="366" text-anchor="middle" font-size="13" fill="#7a86ff">直连</text>
+        <text x="792" y="366" text-anchor="middle" font-size="13" fill="#7a86ff">G0/0</text>
+      </g>
+      <g id="s1-r1" opacity="0">
+        <text id="s1-r1a" x="414" y="404" font-size="13" fill="#9aa6d8">10.0.3.0/24</text>
+        <text id="s1-r1b" x="690" y="404" text-anchor="middle" font-size="13" fill="#7a86ff">直连</text>
+        <text id="s1-r1c" x="792" y="404" text-anchor="middle" font-size="13" fill="#7a86ff">G0/1</text>
+      </g>
+      <g id="s1-r2" opacity="0">
+        <text id="s1-r2a" x="414" y="442" font-size="13" fill="#9aa6d8">10.0.4.0/24</text>
+        <text id="s1-r2b" x="690" y="442" text-anchor="middle" font-size="13" fill="#7a86ff">10.0.1.2</text>
+        <text id="s1-r2c" x="792" y="442" text-anchor="middle" font-size="13" fill="#7a86ff">G0/2</text>
+      </g>
+
+      <line id="s1-slot0" x1="414" y1="366" x2="806" y2="366" stroke="#242c5c" stroke-width="1" opacity="0"/>
+      <line id="s1-slot1" x1="414" y1="404" x2="806" y2="404" stroke="#1c2350" stroke-width="1" opacity="0"/>
+      <line id="s1-slot2" x1="414" y1="442" x2="806" y2="442" stroke="#1c2350" stroke-width="1" opacity="0"/>
+      <line id="s1-strike" x1="414" y1="438" x2="414" y2="438" stroke="#ff5b6e" stroke-width="1.6" opacity="0"/>
+    </g>
+
+    <!-- 从表里浮出的下一跳，长成设备 -->
+    <g id="s1-hopbox" opacity="0">
+      <rect x="900" y="230" width="180" height="96" rx="10" fill="#0f1430" stroke="#5a64a8" stroke-width="1.5"/>
+    </g>
+    <text id="s1-hop" x="690" y="442" text-anchor="middle" font-size="13" font-weight="700" fill="#e8ecff" opacity="0">10.0.1.2</text>
+  </g>
+
+  <!-- ================= 第二段：Hello 建立邻居 ================= -->
+  <g id="stage2" opacity="0">
+    <text x="640" y="66" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff">第一步 · Hello 报文建立邻居</text>
+
+    <line id="s2-link" x1="380" y1="298" x2="900" y2="298" stroke="#3a46a0" stroke-width="2" opacity="0"/>
+    <circle id="s2-hello" r="9" fill="#4aa8ff" filter="url(#glow)" opacity="0"/>
+    <circle id="s2-hello2" r="9" fill="#3ddc84" filter="url(#glow)" opacity="0"/>
+
+    <g id="s2-if" opacity="0">
+      <text x="392" y="286" font-size="11" font-weight="700" fill="#9aa6d8">G0/2</text>
+      <text x="888" y="286" text-anchor="end" font-size="11" font-weight="700" fill="#9aa6d8">G0/0</text>
+      <text x="640" y="323" text-anchor="middle" font-size="11" fill="#7a86ff">10.0.1.0/24</text>
+    </g>
+
+    <g id="s2-r1" opacity="0">
+      <rect x="200" y="250" width="180" height="96" rx="10" fill="url(#hotFill)" stroke="#4aa8ff" stroke-width="2"/>
+      <text x="290" y="288" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R1</text>
+      <text x="290" y="312" text-anchor="middle" font-size="11" fill="#9aa6d8">Router ID 1.1.1.1</text>
+    </g>
+    <g id="s2-r2" opacity="0">
+      <rect x="900" y="250" width="180" height="96" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="990" y="288" text-anchor="middle" font-size="16" font-weight="700" fill="#e8ecff">R2</text>
+      <text x="990" y="312" text-anchor="middle" font-size="11" fill="#9aa6d8">Router ID 2.2.2.2</text>
+    </g>
+
+    <g id="s2-hlabel" opacity="0">
+      <text x="640" y="272" text-anchor="middle" font-size="13" fill="#4aa8ff">Hello · 默认每 10 秒</text>
+    </g>
+
+    <g id="s2-ring" opacity="0">
+      <circle cx="290" cy="212" r="18" fill="none" stroke="#2a336a" stroke-width="3"/>
+      <circle id="s2-ringp" cx="290" cy="212" r="18" fill="none" stroke="#4aa8ff" stroke-width="3" stroke-linecap="round" transform="rotate(-90 290 212)"/>
+      <text x="290" y="178" text-anchor="middle" font-size="10" fill="#9aa6d8">10s</text>
+    </g>
+
+    <g id="s2-dead" opacity="0">
+      <text x="640" y="222" text-anchor="middle" font-size="12" fill="#ff8a5b">Dead 40 秒内没收到，才算邻居失效</text>
+    </g>
+
+    <g id="s2-st" opacity="0">
+      <g id="s2-st0"><rect x="155" y="545" width="150" height="40" rx="20" fill="#101533" stroke="#5a64a8" stroke-width="1.5"/><text x="230" y="571" text-anchor="middle" font-size="13" fill="#9aa6d8">Down</text></g>
+      <g id="s2-st1"><rect x="345" y="545" width="150" height="40" rx="20" fill="#101533" stroke="#5a64a8" stroke-width="1.5"/><text x="420" y="571" text-anchor="middle" font-size="13" fill="#9aa6d8">Init</text></g>
+      <g id="s2-st2"><rect x="535" y="545" width="150" height="40" rx="20" fill="#101533" stroke="#5a64a8" stroke-width="1.5"/><text x="610" y="571" text-anchor="middle" font-size="13" fill="#9aa6d8">Two-Way</text></g>
+      <g id="s2-st3"><rect x="725" y="545" width="150" height="40" rx="20" fill="#101533" stroke="#5a64a8" stroke-width="1.5"/><text x="800" y="571" text-anchor="middle" font-size="13" fill="#9aa6d8">ExStart</text></g>
+      <g id="s2-st4"><rect x="915" y="545" width="150" height="40" rx="20" fill="#101533" stroke="#5a64a8" stroke-width="1.5"/><text x="990" y="571" text-anchor="middle" font-size="13" fill="#9aa6d8">Full</text></g>
+    </g>
+
+    <g id="s2-tbl" opacity="0">
+      <text x="400" y="392" font-size="13" font-weight="700" fill="#c6cdf2">参数一致性检查</text>
+      <g id="s2-p0" opacity="0">
+        <text x="400" y="408" font-size="12" fill="#9aa6d8">区域号</text><text x="620" y="408" font-size="12" fill="#c6cdf2">0.0.0.0</text><text x="760" y="408" font-size="12" fill="#c6cdf2">0.0.0.0</text>
+        <text id="s2-ok0" x="900" y="408" font-size="13" fill="#3ddc84" opacity="0">✓</text>
+      </g>
+      <g id="s2-p1" opacity="0">
+        <text x="400" y="434" font-size="12" fill="#9aa6d8">Hello</text><text x="620" y="434" font-size="12" fill="#c6cdf2">10 秒</text><text x="760" y="434" font-size="12" fill="#c6cdf2">10 秒</text>
+        <text id="s2-ok1" x="900" y="434" font-size="13" fill="#3ddc84" opacity="0">✓</text>
+      </g>
+      <g id="s2-p2" opacity="0">
+        <text x="400" y="460" font-size="12" fill="#9aa6d8">Dead</text><text x="620" y="460" font-size="12" fill="#c6cdf2">40 秒</text><text x="760" y="460" font-size="12" fill="#c6cdf2">40 秒</text>
+        <text id="s2-ok2" x="900" y="460" font-size="13" fill="#3ddc84" opacity="0">✓</text>
+      </g>
+      <g id="s2-p3" opacity="0">
+        <text x="400" y="486" font-size="12" fill="#9aa6d8">网络掩码</text><text x="620" y="486" font-size="12" fill="#c6cdf2">/24</text><text x="760" y="486" font-size="12" fill="#c6cdf2">/24</text>
+        <text id="s2-ok3" x="900" y="486" font-size="13" fill="#3ddc84" opacity="0">✓</text>
+      </g>
+      <g id="s2-p4" opacity="0">
+        <text x="400" y="512" font-size="12" fill="#9aa6d8">认证</text><text x="620" y="512" font-size="12" fill="#c6cdf2">无</text><text x="760" y="512" font-size="12" fill="#c6cdf2">无</text>
+        <text id="s2-ok4" x="900" y="512" font-size="13" fill="#3ddc84" opacity="0">✓</text>
+      </g>
+    </g>
+
+    <g id="s2-warn" opacity="0">
+      <text x="990" y="392" font-size="12.5" fill="#ff5b6e">任一项不一致 → 停在原地</text>
+    </g>
+
+    <g id="s2-dbd" opacity="0">
+      <rect x="0" y="0" width="96" height="26" rx="7" fill="#12283f" stroke="#4aa8ff" stroke-width="1.6"/>
+      <text x="48" y="18" text-anchor="middle" font-size="11" fill="#4aa8ff">DBD</text>
+    </g>
+  </g>
+
+  <!-- ================= 第三段：LSA 泛洪与 LSDB ================= -->
+  <g id="stage3" opacity="0" transform="translate(0,34)">
+    <text x="640" y="66" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff">第二步 · LSA 泛洪，同步同一张地图</text>
+
+    <g stroke="#3a46a0" stroke-width="2">
+      <line id="s3-l12" x1="420" y1="300" x2="660" y2="170" opacity="0"/>
+      <line id="s3-l23" x1="660" y1="170" x2="900" y2="300" opacity="0"/>
+      <line id="s3-l34" x1="900" y1="300" x2="660" y2="430" opacity="0"/>
+      <line id="s3-l41" x1="660" y1="430" x2="420" y2="300" opacity="0"/>
+    </g>
+
+    <g id="s3-n1" opacity="0">
+      <rect x="355" y="267" width="130" height="66" rx="10" fill="url(#hotFill)" stroke="#4aa8ff" stroke-width="2"/>
+      <text x="420" y="296" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">R1</text>
+      <text x="420" y="316" text-anchor="middle" font-size="10" fill="#9aa6d8">1.1.1.1</text>
+    </g>
+    <g id="s3-n2" opacity="0">
+      <rect x="595" y="137" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="660" y="166" text-anchor="middle" font-size="14" font-weight="700" fill="#c6cdf2">R2</text>
+      <text x="660" y="186" text-anchor="middle" font-size="10" fill="#9aa6d8">2.2.2.2</text>
+    </g>
+    <g id="s3-n3" opacity="0">
+      <rect x="835" y="267" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="900" y="296" text-anchor="middle" font-size="14" font-weight="700" fill="#c6cdf2">R3</text>
+      <text x="900" y="316" text-anchor="middle" font-size="10" fill="#9aa6d8">3.3.3.3</text>
+    </g>
+    <g id="s3-n4" opacity="0">
+      <rect x="595" y="397" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="660" y="426" text-anchor="middle" font-size="14" font-weight="700" fill="#c6cdf2">R4</text>
+      <text x="660" y="446" text-anchor="middle" font-size="10" fill="#9aa6d8">4.4.4.4</text>
+    </g>
+
+    <g id="s3-lsa" opacity="0">
+      <rect x="80" y="170" width="250" height="150" rx="10" fill="#0d2438" stroke="#4aa8ff" stroke-width="1.8" filter="url(#glow)"/>
+      <text x="100" y="196" font-size="12" font-weight="700" fill="#4aa8ff">Router-LSA · R1</text>
+      <line x1="80" y1="208" x2="330" y2="208" stroke="#2a336a" stroke-width="1"/>
+      <text id="s3-lsa1" x="100" y="234" font-size="12" fill="#c6cdf2" opacity="0">我连 R2　cost 10</text>
+      <text id="s3-lsa2" x="100" y="262" font-size="12" fill="#c6cdf2" opacity="0">我连 R4　cost 10</text>
+      <text id="s3-lsa3" x="100" y="290" font-size="11" fill="#9aa6d8" opacity="0">共 2 条链路</text>
+    </g>
+
+    <g id="s3-f1" opacity="0"><rect x="0" y="0" width="34" height="22" rx="6" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/><text x="17" y="15" text-anchor="middle" font-size="10" fill="#4aa8ff">LSA</text></g>
+    <g id="s3-f2" opacity="0"><rect x="0" y="0" width="34" height="22" rx="6" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/><text x="17" y="15" text-anchor="middle" font-size="10" fill="#4aa8ff">LSA</text></g>
+    <g id="s3-f3" opacity="0"><rect x="0" y="0" width="34" height="22" rx="6" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/><text x="17" y="15" text-anchor="middle" font-size="10" fill="#4aa8ff">LSA</text></g>
+    <g id="s3-f4" opacity="0"><rect x="0" y="0" width="34" height="22" rx="6" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/><text x="17" y="15" text-anchor="middle" font-size="10" fill="#4aa8ff">LSA</text></g>
+
+    <g id="s3-db1" opacity="0">
+      <rect x="357" y="352" width="126" height="40" rx="8" fill="#101533" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="420" y="377" text-anchor="middle" font-size="11" fill="#9aa6d8">LSDB</text>
+    </g>
+    <g id="s3-db2" opacity="0">
+      <rect x="597" y="88" width="126" height="40" rx="8" fill="#101533" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="660" y="113" text-anchor="middle" font-size="11" fill="#9aa6d8">LSDB</text>
+    </g>
+    <g id="s3-db3" opacity="0">
+      <rect x="837" y="352" width="126" height="40" rx="8" fill="#101533" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="900" y="377" text-anchor="middle" font-size="11" fill="#9aa6d8">LSDB</text>
+    </g>
+    <g id="s3-db4" opacity="0">
+      <rect x="597" y="474" width="126" height="40" rx="8" fill="#101533" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="660" y="499" text-anchor="middle" font-size="11" fill="#9aa6d8">LSDB</text>
+    </g>
+
+    <g id="s3-same" opacity="0">
+      <rect x="542" y="300" width="236" height="34" rx="17" fill="#0a2a1c" stroke="#3ddc84" stroke-width="1.6"/>
+      <text x="660" y="322" text-anchor="middle" font-size="13" fill="#3ddc84">四份 LSDB 完全一致</text>
+    </g>
+
+    <g id="s3-own" opacity="0">
+      <text x="640" y="560" text-anchor="middle" font-size="13" fill="#ffd76a">地图相同，但每台路由器各自跑 SPF，路由表可以不同</text>
+    </g>
+  </g>
+
+  <!-- ================= 第四段：DR / BDR ================= -->
+  <g id="stage4" opacity="0">
+    <text x="640" y="96" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff">第三步 · 选举 DR，减少邻接数量</text>
+
+    <g id="s4-bus" opacity="0">
+      <line x1="250" y1="238" x2="1030" y2="238" stroke="#3a46a0" stroke-width="6" stroke-linecap="round"/>
+      <text x="640" y="220" text-anchor="middle" font-size="12" fill="#9aa6d8">共享以太网段 · 广播网络</text>
+    </g>
+
+    <g id="s4-r1" opacity="0">
+      <line x1="340" y1="238" x2="340" y2="300" stroke="#3a46a0" stroke-width="2"/>
+      <rect x="265" y="300" width="150" height="78" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="340" y="330" text-anchor="middle" font-size="14" font-weight="700" fill="#c6cdf2">R1</text>
+      <text id="s4-id1" x="340" y="352" text-anchor="middle" font-size="10" fill="#9aa6d8" opacity="0">RID 1.1.1.1</text>
+      <text id="s4-pri1" x="340" y="290" text-anchor="middle" font-size="11" fill="#7a86ff" opacity="0">优先级 1</text>
+    </g>
+    <g id="s4-r2" opacity="0">
+      <line x1="560" y1="238" x2="560" y2="300" stroke="#3a46a0" stroke-width="2"/>
+      <rect x="485" y="300" width="150" height="78" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="560" y="330" text-anchor="middle" font-size="14" font-weight="700" fill="#c6cdf2">R2</text>
+      <text id="s4-id2" x="560" y="352" text-anchor="middle" font-size="10" fill="#9aa6d8" opacity="0">RID 2.2.2.2</text>
+      <text id="s4-pri2" x="560" y="290" text-anchor="middle" font-size="11" fill="#7a86ff" opacity="0">优先级 1</text>
+    </g>
+    <g id="s4-r3" opacity="0">
+      <line x1="780" y1="238" x2="780" y2="300" stroke="#3a46a0" stroke-width="2"/>
+      <rect x="705" y="300" width="150" height="78" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="780" y="330" text-anchor="middle" font-size="14" font-weight="700" fill="#c6cdf2">R3</text>
+      <text id="s4-id3" x="780" y="352" text-anchor="middle" font-size="10" fill="#9aa6d8" opacity="0">RID 3.3.3.3</text>
+      <text id="s4-pri3" x="780" y="290" text-anchor="middle" font-size="11" fill="#7a86ff" opacity="0">优先级 1</text>
+    </g>
+    <g id="s4-r4" opacity="0">
+      <line x1="1000" y1="238" x2="1000" y2="300" stroke="#3a46a0" stroke-width="2"/>
+      <rect x="925" y="300" width="150" height="78" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="1000" y="330" text-anchor="middle" font-size="14" font-weight="700" fill="#c6cdf2">R4</text>
+      <text id="s4-id4" x="1000" y="352" text-anchor="middle" font-size="10" fill="#9aa6d8" opacity="0">RID 4.4.4.4</text>
+      <text id="s4-pri4" x="1000" y="290" text-anchor="middle" font-size="11" fill="#ffd76a" opacity="0">优先级 2</text>
+    </g>
+
+                <g id="s4-mx" opacity="0">
+      <text x="640" y="406" text-anchor="middle" font-size="11" fill="#7a86ff" letter-spacing="1">4 台路由器 · 邻接矩阵</text>
+      <text x="573" y="424" text-anchor="middle" font-size="10" fill="#6b78b8">R1</text>
+      <text x="613" y="424" text-anchor="middle" font-size="10" fill="#6b78b8">R2</text>
+      <text x="653" y="424" text-anchor="middle" font-size="10" fill="#6b78b8">R3</text>
+      <text x="693" y="424" text-anchor="middle" font-size="10" fill="#6b78b8">R4</text>
+      <text x="548" y="451" text-anchor="end" font-size="10" fill="#6b78b8">R1</text>
+      <text x="548" y="491" text-anchor="end" font-size="10" fill="#6b78b8">R2</text>
+      <text x="548" y="531" text-anchor="end" font-size="10" fill="#6b78b8">R3</text>
+      <text x="548" y="571" text-anchor="end" font-size="10" fill="#6b78b8">R4</text>
+      <rect id="mx00" x="556" y="430" width="34" height="34" rx="5" fill="#0e1330" stroke="#232b58" stroke-width="1"/>
+      <rect id="mx01" x="596" y="430" width="34" height="34" rx="5" fill="#1b5688" stroke="#6cc0ff" stroke-width="1.4"/>
+      <rect id="mx02" x="636" y="430" width="34" height="34" rx="5" fill="#1b5688" stroke="#6cc0ff" stroke-width="1.4"/>
+      <rect id="mx03" x="676" y="430" width="34" height="34" rx="5" fill="#1b5688" stroke="#6cc0ff" stroke-width="1.4"/>
+      <rect id="mx10" x="556" y="470" width="34" height="34" rx="5" fill="#0d1230" stroke="#1b2244" stroke-width="1"/>
+      <rect id="mx11" x="596" y="470" width="34" height="34" rx="5" fill="#0e1330" stroke="#232b58" stroke-width="1"/>
+      <rect id="mx12" x="636" y="470" width="34" height="34" rx="5" fill="#1b5688" stroke="#6cc0ff" stroke-width="1.4"/>
+      <rect id="mx13" x="676" y="470" width="34" height="34" rx="5" fill="#1b5688" stroke="#6cc0ff" stroke-width="1.4"/>
+      <rect id="mx20" x="556" y="510" width="34" height="34" rx="5" fill="#0d1230" stroke="#1b2244" stroke-width="1"/>
+      <rect id="mx21" x="596" y="510" width="34" height="34" rx="5" fill="#0d1230" stroke="#1b2244" stroke-width="1"/>
+      <rect id="mx22" x="636" y="510" width="34" height="34" rx="5" fill="#0e1330" stroke="#232b58" stroke-width="1"/>
+      <rect id="mx23" x="676" y="510" width="34" height="34" rx="5" fill="#1b5688" stroke="#6cc0ff" stroke-width="1.4"/>
+      <rect id="mx30" x="556" y="550" width="34" height="34" rx="5" fill="#0d1230" stroke="#1b2244" stroke-width="1"/>
+      <rect id="mx31" x="596" y="550" width="34" height="34" rx="5" fill="#0d1230" stroke="#1b2244" stroke-width="1"/>
+      <rect id="mx32" x="636" y="550" width="34" height="34" rx="5" fill="#0d1230" stroke="#1b2244" stroke-width="1"/>
+      <rect id="mx33" x="676" y="550" width="34" height="34" rx="5" fill="#0e1330" stroke="#232b58" stroke-width="1"/>
+      <text id="s4-mt1" x="744" y="490" font-size="14" font-weight="700" fill="#ff8a5b">上三角 6 格 = 6 条邻接</text>
+      <text id="s4-mt2" x="744" y="520" font-size="12" fill="#9aa6d8" opacity="0">台数一多，邻接数按平方涨</text>
+    </g>
+
+    <g id="s4-star" opacity="0">
+      <text x="744" y="490" font-size="14" fill="#9aa6d8">只留与 DR 的邻接</text>
+      <text x="744" y="520" font-size="14" font-weight="700" fill="#3ddc84">6 条 → 3 条</text>
+    </g>
+
+<g id="s4-star" opacity="0">
+      <text x="740" y="482" font-size="14" fill="#9aa6d8">只留与 DR 的邻接</text>
+      <text x="740" y="512" font-size="14" font-weight="700" fill="#3ddc84">6 条 → 3 条</text>
+    </g>
+
+<g id="s4-star" opacity="0">
+      <text x="640" y="466" font-size="13" fill="#3ddc84">只需与 DR 建邻接</text>
+      <text x="640" y="500" font-size="13" font-weight="700" fill="#3ddc84">6 条 → 3 条</text>
+    </g>
+
+<g id="s4-dr" opacity="0">
+      <rect x="966" y="392" width="68" height="26" rx="13" fill="#3a2f0d" stroke="#ffd76a" stroke-width="1.6"/>
+      <text x="1000" y="410" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd76a">DR</text>
+    </g>
+    <g id="s4-bdr" opacity="0">
+      <rect x="746" y="392" width="68" height="26" rx="13" fill="#0a2a1c" stroke="#3ddc84" stroke-width="1.6"/>
+      <text x="780" y="410" text-anchor="middle" font-size="12" font-weight="700" fill="#3ddc84">BDR</text>
+    </g>
+
+    <g id="s4-rule" opacity="0">
+      <text x="640" y="136" text-anchor="middle" font-size="13" fill="#9aa6d8">先比优先级（默认 1），相同再比 Router ID，取最大</text>
+    </g>
+  </g>
+
+  <!-- ================= 第五段：SPF 计算 ================= -->
+  <g id="stage5" opacity="0" transform="translate(0,30)">
+    <text x="640" y="58" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff">第四步 · SPF 算最短路径树</text>
+
+    <circle id="s5-pk1" r="6" fill="#ffd76a" filter="url(#glow)" opacity="0"/>
+    <circle id="s5-pk2" r="6" fill="#ffd76a" filter="url(#glow)" opacity="0"/>
+    <g stroke="#3a46a0" stroke-width="2">
+      <line id="s5-e12" x1="640" y1="420" x2="480" y2="300" opacity="0"/>
+      <line id="s5-e13" x1="640" y1="420" x2="800" y2="300" opacity="0"/>
+      <line id="s5-e24" x1="480" y1="300" x2="400" y2="180" opacity="0"/>
+      <line id="s5-e35" x1="800" y1="300" x2="880" y2="180" opacity="0"/>
+      <line id="s5-e23" x1="480" y1="300" x2="800" y2="300" opacity="0"/>
+    </g>
+
+    <g id="s5-n1" opacity="0">
+      <rect x="565" y="378" width="150" height="88" rx="10" fill="url(#hotFill)" stroke="#4aa8ff" stroke-width="2"/>
+      <text x="640" y="416" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">R1</text>
+      <text x="640" y="438" text-anchor="middle" font-size="10" fill="#9aa6d8">本机 · 根</text>
+    </g>
+    <g id="s5-n2" opacity="0">
+      <rect x="415" y="267" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="480" y="296" text-anchor="middle" font-size="14" font-weight="700" fill="#c6cdf2">R2</text>
+      <text x="480" y="316" text-anchor="middle" font-size="10" fill="#9aa6d8">10.0.1.2</text>
+    </g>
+    <g id="s5-n3" opacity="0">
+      <rect x="735" y="267" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="800" y="296" text-anchor="middle" font-size="14" font-weight="700" fill="#c6cdf2">R3</text>
+      <text x="800" y="316" text-anchor="middle" font-size="10" fill="#9aa6d8">10.0.1.3</text>
+    </g>
+    <g id="s5-n4" opacity="0">
+      <rect x="335" y="147" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="400" y="176" text-anchor="middle" font-size="14" font-weight="700" fill="#c6cdf2">R4</text>
+      <text x="400" y="196" text-anchor="middle" font-size="10" fill="#9aa6d8">10.0.2.2</text>
+    </g>
+    <g id="s5-n5" opacity="0">
+      <rect x="815" y="147" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="880" y="176" text-anchor="middle" font-size="14" font-weight="700" fill="#c6cdf2">R5</text>
+      <text x="880" y="196" text-anchor="middle" font-size="10" fill="#9aa6d8">10.0.3.2</text>
+    </g>
+
+    <g id="s5-root" opacity="0">
+      <text x="640" y="490" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd76a">根 = 自己</text>
+    </g>
+
+    <g id="s5-dij" opacity="0">
+      <text x="640" y="90" text-anchor="middle" font-size="12" fill="#7a86ff">SPF / Dijkstra：每轮挑最近的一台，向根扩张</text>
+    </g>
+
+    <circle id="s5-ring" cx="640" cy="420" r="30" fill="none" stroke="#4aa8ff" stroke-width="2" opacity="0"/>
+
+    <g id="s5-c1" opacity="0"><circle cx="560" cy="360" r="3" fill="#3ddc84"/><text x="546" y="356" font-size="11" fill="#3ddc84">10</text></g>
+    <g id="s5-c2" opacity="0"><circle cx="720" cy="360" r="3" fill="#3ddc84"/><text x="728" y="356" font-size="11" fill="#3ddc84">10</text></g>
+    <g id="s5-c3" opacity="0"><circle cx="440" cy="240" r="3" fill="#3ddc84"/><text x="422" y="236" font-size="11" fill="#3ddc84">10</text></g>
+    <g id="s5-c4" opacity="0"><circle cx="840" cy="240" r="3" fill="#3ddc84"/><text x="848" y="236" font-size="11" fill="#3ddc84">10</text></g>
+    <g id="s5-c5" opacity="0"><text x="640" y="292" text-anchor="middle" font-size="11" fill="#7a86ff">30（不选）</text></g>
+    <g id="s5-if-tree" opacity="0">
+      <text x="576" y="368" font-size="10" font-weight="700" fill="#9aa6d8">G0/1</text>
+      <text x="704" y="368" text-anchor="end" font-size="10" font-weight="700" fill="#9aa6d8">G0/2</text>
+      <text x="552" y="328" font-size="10" font-weight="700" fill="#9aa6d8">G0/0</text>
+      <text x="452" y="260" text-anchor="end" font-size="10" font-weight="700" fill="#9aa6d8">G0/1</text>
+      <text x="728" y="328" text-anchor="end" font-size="10" font-weight="700" fill="#9aa6d8">G0/0</text>
+      <text x="828" y="260" font-size="10" font-weight="700" fill="#9aa6d8">G0/1</text>
+      <text x="400" y="228" text-anchor="middle" font-size="10" font-weight="700" fill="#9aa6d8">G0/0</text>
+      <text x="880" y="228" text-anchor="middle" font-size="10" font-weight="700" fill="#9aa6d8">G0/0</text>
+    </g>
+    <g id="s5-if-23" opacity="0">
+      <text x="556" y="292" font-size="10" font-weight="700" fill="#7a86ff">G0/2</text>
+      <text x="724" y="292" text-anchor="end" font-size="10" font-weight="700" fill="#7a86ff">G0/2</text>
+    </g>
+
+    <g id="s5-formula" opacity="0">
+      <rect x="960" y="196" width="290" height="52" rx="10" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="1105" y="228" text-anchor="middle" font-size="13" fill="#c6cdf2">cost = 10000M ÷ 1000M = 10</text>
+    </g>
+
+    <g id="s5-rt" opacity="0">
+      <rect x="960" y="270" width="290" height="212" rx="12" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="976" y="300" font-size="13" font-weight="700" fill="#c6cdf2">算出的路由表</text>
+      <line x1="960" y1="314" x2="1250" y2="314" stroke="#2a336a" stroke-width="1"/>
+      <g id="s5-rt1" opacity="0">
+        <text x="976" y="370" font-size="12" fill="#9aa6d8">10.0.4.0/24</text><text x="1085" y="370" font-size="11" fill="#7a86ff">10.0.1.2</text><text x="1192" y="370" font-size="11" fill="#7a86ff">G0/1</text>
+      </g>
+      <g id="s5-rt2" opacity="0">
+        <text x="976" y="400" font-size="12" fill="#9aa6d8">10.0.5.0/24</text><text x="1085" y="400" font-size="11" fill="#7a86ff">10.0.1.3</text><text x="1192" y="400" font-size="11" fill="#7a86ff">G0/2</text>
+      </g>
+      <g id="s5-rt3" opacity="0">
+        <text x="976" y="430" font-size="12" fill="#9aa6d8">10.0.6.0/24</text><text x="1085" y="430" font-size="11" fill="#7a86ff">10.0.1.2</text><text x="1192" y="430" font-size="11" fill="#7a86ff">G0/1</text>
+      </g>
+      <text x="976" y="338" font-size="10" fill="#5a64a8">目的网段</text>
+      <text x="1085" y="338" font-size="10" fill="#5a64a8">下一跳</text>
+      <text x="1192" y="338" font-size="10" fill="#5a64a8">出接口</text>
+    </g>
+
+    <g id="s5-nets" opacity="0">
+      <line x1="400" y1="130" x2="400" y2="147" stroke="#3a46a0" stroke-width="1.5"/>
+      <rect x="330" y="82" width="140" height="48" rx="8" fill="#101533" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="400" y="102" text-anchor="middle" font-size="10" fill="#8f9bd0">10.0.4.0/24</text>
+      <text x="400" y="120" text-anchor="middle" font-size="10" fill="#8f9bd0">10.0.6.0/24</text>
+      <line x1="880" y1="122" x2="880" y2="147" stroke="#3a46a0" stroke-width="1.5"/>
+      <rect x="810" y="90" width="140" height="32" rx="8" fill="#101533" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="880" y="110" text-anchor="middle" font-size="10" fill="#8f9bd0">10.0.5.0/24</text>
+    </g>
+
+    <g id="s5-loop" opacity="0">
+      <text x="640" y="544" text-anchor="middle" font-size="13" fill="#3ddc84">SPF 出来的是一棵树 → 天然无环</text>
+    </g>
+
+    <g id="s5-eq" opacity="0">
+      <text x="640" y="512" text-anchor="middle" font-size="12" fill="#ffd76a">两条等价路径，可做负载分担</text>
+    </g>
+  </g>
+
+  <!-- ================= 第六段：收敛 ================= -->
+  <g id="stage6" opacity="0" transform="translate(0,34)">
+    <text x="640" y="66" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff">第五步 · 链路变化后重新收敛</text>
+
+    <g stroke="#3a46a0" stroke-width="2">
+      <line id="s6-l12" x1="420" y1="300" x2="660" y2="170" opacity="0"/>
+      <line id="s6-l23" x1="660" y1="170" x2="900" y2="300" opacity="0"/>
+      <line id="s6-l34" x1="900" y1="300" x2="660" y2="430" opacity="0"/>
+      <line id="s6-l41" x1="660" y1="430" x2="420" y2="300" opacity="0"/>
+    </g>
+
+    <g id="s6-n1" opacity="0">
+      <rect x="355" y="267" width="130" height="66" rx="10" fill="url(#hotFill)" stroke="#4aa8ff" stroke-width="2"/>
+      <text x="420" y="300" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">R1</text>
+    </g>
+    <g id="s6-n2" opacity="0">
+      <rect x="595" y="137" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="660" y="170" text-anchor="middle" font-size="14" font-weight="700" fill="#c6cdf2">R2</text>
+    </g>
+    <g id="s6-n3" opacity="0">
+      <rect x="835" y="267" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="900" y="300" text-anchor="middle" font-size="14" font-weight="700" fill="#c6cdf2">R3</text>
+    </g>
+    <g id="s6-n4" opacity="0">
+      <rect x="595" y="397" width="130" height="66" rx="10" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="660" y="430" text-anchor="middle" font-size="14" font-weight="700" fill="#c6cdf2">R4</text>
+    </g>
+
+    <g id="s6-break" opacity="0">
+      <circle cx="540" cy="365" r="16" fill="#0a0e27" stroke="#ff5b6e" stroke-width="2"/>
+      <path d="M532,357 L548,373 M548,357 L532,373" stroke="#ff5b6e" stroke-width="2.4" stroke-linecap="round"/>
+    </g>
+
+    <g id="s6-lsa" opacity="0">
+      <rect x="120" y="120" width="210" height="46" rx="8" fill="#3a2f0d" stroke="#ffd76a" stroke-width="1.8" filter="url(#glow)"/>
+      <text x="225" y="149" text-anchor="middle" font-size="12" font-weight="700" fill="#ffd76a">新 LSA · R1 链路变化</text>
+    </g>
+
+    <g id="s6-f1" opacity="0"><rect x="0" y="0" width="36" height="22" rx="6" fill="#3a2f0d" stroke="#ffd76a" stroke-width="1.5"/><text x="18" y="15" text-anchor="middle" font-size="10" fill="#ffd76a">LSA</text></g>
+    <g id="s6-f2" opacity="0"><rect x="0" y="0" width="36" height="22" rx="6" fill="#3a2f0d" stroke="#ffd76a" stroke-width="1.5"/><text x="18" y="15" text-anchor="middle" font-size="10" fill="#ffd76a">LSA</text></g>
+    <g id="s6-f3" opacity="0"><rect x="0" y="0" width="36" height="22" rx="6" fill="#3a2f0d" stroke="#ffd76a" stroke-width="1.5"/><text x="18" y="15" text-anchor="middle" font-size="10" fill="#ffd76a">LSA</text></g>
+
+    <g id="s6-upd" opacity="0">
+      <text x="660" y="520" text-anchor="middle" font-size="12" fill="#3ddc84">各节点 LSDB 更新 → 重跑 SPF</text>
+    </g>
+
+    <g id="s6-timer" opacity="0">
+      <rect x="300" y="548" width="680" height="10" rx="5" fill="#05071a" stroke="#2a336a" stroke-width="1"/>
+      <rect id="s6-bar" x="300" y="548" width="0" height="10" rx="5" fill="#3ddc84"/>
+      <text id="s6-tlabel" x="990" y="542" font-size="12" fill="#3ddc84">0.0 s</text>
+      <text id="s6-ok" x="640" y="586" text-anchor="middle" font-size="12" fill="#3ddc84" opacity="0">收敛完成</text>
+    </g>
+  </g>
+
+  <!-- ================= 第七段：区域分层 ================= -->
+  <g id="stage7" opacity="0" transform="translate(0,34)">
+    <text x="640" y="66" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff">第六步 · 用区域控制规模</text>
+
+    <g id="s7-a0" opacity="0">
+      <rect x="340" y="118" width="560" height="132" rx="14" fill="none" stroke="#2a336a" stroke-width="1.5" stroke-dasharray="7 6"/>
+      <text x="360" y="142" font-size="12" fill="#7a86ff">Area 0 · 骨干区域</text>
+      <line x1="400" y1="200" x2="840" y2="200" stroke="#3a46a0" stroke-width="3"/>
+    </g>
+    <g id="s7-c" opacity="0">
+      <rect x="400" y="167" width="120" height="62" rx="9" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="460" y="204" text-anchor="middle" font-size="13" font-weight="700" fill="#c6cdf2">ABR1</text>
+    </g>
+    <g id="s7-m" opacity="0">
+      <rect x="570" y="167" width="120" height="62" rx="9" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="630" y="204" text-anchor="middle" font-size="13" font-weight="700" fill="#c6cdf2">核心</text>
+    </g>
+    <g id="s7-d" opacity="0">
+      <rect x="720" y="167" width="120" height="62" rx="9" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.5"/>
+      <text x="780" y="204" text-anchor="middle" font-size="13" font-weight="700" fill="#c6cdf2">ABR2</text>
+    </g>
+
+    <g id="s7-a1" opacity="0">
+      <rect x="250" y="330" width="400" height="146" rx="14" fill="none" stroke="#2a336a" stroke-width="1.5" stroke-dasharray="7 6"/>
+      <text x="270" y="354" font-size="12" fill="#7a86ff">Area 1</text>
+      <line x1="460" y1="229" x2="460" y2="386" stroke="#3a46a0" stroke-width="2"/>
+      <line x1="330" y1="420" x2="580" y2="420" stroke="#3a46a0" stroke-width="2"/>
+      <rect x="275" y="386" width="110" height="56" rx="8" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.4"/>
+      <text x="330" y="419" text-anchor="middle" font-size="11" fill="#c6cdf2">R11</text>
+      <rect x="405" y="386" width="110" height="56" rx="8" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.4"/>
+      <text x="460" y="419" text-anchor="middle" font-size="11" fill="#c6cdf2">R12</text>
+      <rect x="535" y="386" width="110" height="56" rx="8" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.4"/>
+      <text x="590" y="419" text-anchor="middle" font-size="11" fill="#c6cdf2">R13</text>
+    </g>
+
+    <g id="s7-a2" opacity="0">
+      <rect x="680" y="330" width="400" height="146" rx="14" fill="none" stroke="#2a336a" stroke-width="1.5" stroke-dasharray="7 6"/>
+      <text x="700" y="354" font-size="12" fill="#7a86ff">Area 2</text>
+      <line x1="780" y1="229" x2="780" y2="386" stroke="#3a46a0" stroke-width="2"/>
+      <line x1="760" y1="420" x2="1010" y2="420" stroke="#3a46a0" stroke-width="2"/>
+      <rect x="705" y="386" width="110" height="56" rx="8" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.4"/>
+      <text x="760" y="419" text-anchor="middle" font-size="11" fill="#c6cdf2">R21</text>
+      <rect x="835" y="386" width="110" height="56" rx="8" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.4"/>
+      <text x="890" y="419" text-anchor="middle" font-size="11" fill="#c6cdf2">R22</text>
+      <rect x="965" y="386" width="110" height="56" rx="8" fill="url(#devFill)" stroke="#5a64a8" stroke-width="1.4"/>
+      <text x="1020" y="419" text-anchor="middle" font-size="11" fill="#c6cdf2">R23</text>
+    </g>
+
+    <g id="s7-sub" opacity="0">
+      <text x="330" y="458" text-anchor="middle" font-size="9.5" fill="#8f9bd0">10.1.1.0/24</text>
+      <text x="460" y="458" text-anchor="middle" font-size="9.5" fill="#8f9bd0">10.1.2.0/24</text>
+      <text x="590" y="458" text-anchor="middle" font-size="9.5" fill="#8f9bd0">10.1.3.0/24</text>
+    </g>
+
+    <g id="s7-sum" opacity="0">
+      <rect x="0" y="0" width="150" height="34" rx="8" fill="#0a2a1c" stroke="#3ddc84" stroke-width="1.6"/>
+      <text x="75" y="22" text-anchor="middle" font-size="11" fill="#3ddc84">10.1.0.0/16</text>
+    </g>
+
+    <g id="s7-note" opacity="0">
+      <text x="640" y="520" text-anchor="middle" font-size="13" fill="#ffd76a">区域内维护细节，区域外只看汇总</text>
+    </g>
+  </g>
+
+  <!-- ================= 第八段：回顾与排障 ================= -->
+  <g id="stage8" opacity="0">
+    <text id="s8-title" x="640" y="96" text-anchor="middle" font-size="20" font-weight="700" fill="#8fa0ff">回顾 · 一条主线</text>
+
+    <g id="s8-c1" opacity="0">
+      <rect x="170" y="232" width="270" height="150" rx="14" fill="#101533" stroke="#4aa8ff" stroke-width="1.8"/>
+      <text x="305" y="288" text-anchor="middle" font-size="17" font-weight="700" fill="#4aa8ff">① Hello</text>
+      <text x="305" y="328" text-anchor="middle" font-size="12.5" fill="#9aa6d8">发现并建立邻居</text>
+      <text x="305" y="356" text-anchor="middle" font-size="11" fill="#5f6ba8">10 秒 / 40 秒</text>
+    </g>
+    <g id="s8-c2" opacity="0">
+      <rect x="505" y="232" width="270" height="150" rx="14" fill="#101533" stroke="#7a86ff" stroke-width="1.8"/>
+      <text x="640" y="288" text-anchor="middle" font-size="17" font-weight="700" fill="#7a86ff">② LSA</text>
+      <text x="640" y="328" text-anchor="middle" font-size="12.5" fill="#9aa6d8">泛洪，同步同一张地图</text>
+      <text x="640" y="356" text-anchor="middle" font-size="11" fill="#5f6ba8">LSDB 四份一致</text>
+    </g>
+    <g id="s8-c3" opacity="0">
+      <rect x="840" y="232" width="270" height="150" rx="14" fill="#101533" stroke="#3ddc84" stroke-width="1.8"/>
+      <text x="975" y="288" text-anchor="middle" font-size="17" font-weight="700" fill="#3ddc84">③ SPF</text>
+      <text x="975" y="328" text-anchor="middle" font-size="12.5" fill="#9aa6d8">各自算最短路径树</text>
+      <text x="975" y="356" text-anchor="middle" font-size="11" fill="#5f6ba8">写进路由表</text>
+    </g>
+
+    <g id="s8-key" opacity="0">
+      <text x="640" y="462" text-anchor="middle" font-size="26" font-weight="700" fill="#e8ecff">地图一致　·　计算独立</text>
+    </g>
+
+    <g id="s8-tbl" opacity="0">
+      <rect x="220" y="168" width="840" height="300" rx="12" fill="#101533" stroke="#2a336a" stroke-width="1.5"/>
+      <text x="330" y="204" text-anchor="middle" font-size="13" font-weight="700" fill="#9aa6d8">对比项</text>
+      <text x="640" y="204" text-anchor="middle" font-size="13" font-weight="700" fill="#ff8a5b">RIP</text>
+      <text x="950" y="204" text-anchor="middle" font-size="13" font-weight="700" fill="#4aa8ff">OSPF</text>
+      <line x1="220" y1="220" x2="1060" y2="220" stroke="#2a336a" stroke-width="1"/>
+      <g id="s8-r1" opacity="0">
+        <text x="330" y="262" text-anchor="middle" font-size="12.5" fill="#9aa6d8">度量</text>
+        <text x="640" y="262" text-anchor="middle" font-size="12.5" fill="#c6cdf2">跳数</text>
+        <text x="950" y="262" text-anchor="middle" font-size="12.5" fill="#c6cdf2">带宽开销 cost</text>
+      </g>
+      <g id="s8-r2" opacity="0">
+        <text x="330" y="308" text-anchor="middle" font-size="12.5" fill="#9aa6d8">最大跳数</text>
+        <text x="640" y="308" text-anchor="middle" font-size="12.5" fill="#c6cdf2">16 跳即不可达</text>
+        <text x="950" y="308" text-anchor="middle" font-size="12.5" fill="#c6cdf2">无跳数限制</text>
+      </g>
+      <g id="s8-r3" opacity="0">
+        <text x="330" y="354" text-anchor="middle" font-size="12.5" fill="#9aa6d8">算法</text>
+        <text x="640" y="354" text-anchor="middle" font-size="12.5" fill="#c6cdf2">距离矢量</text>
+        <text x="950" y="354" text-anchor="middle" font-size="12.5" fill="#c6cdf2">链路状态 · SPF</text>
+      </g>
+      <g id="s8-r4" opacity="0">
+        <text x="330" y="400" text-anchor="middle" font-size="12.5" fill="#9aa6d8">拓扑变化</text>
+        <text x="640" y="400" text-anchor="middle" font-size="12.5" fill="#c6cdf2">慢，逐跳传</text>
+        <text x="950" y="400" text-anchor="middle" font-size="12.5" fill="#c6cdf2">快，泛洪后重算</text>
+      </g>
+    </g>
+
+    <g id="s8-chain" opacity="0">
+      <g id="s8-ch1">
+        <rect x="230" y="270" width="230" height="86" rx="14" fill="#101533" stroke="#5a64a8" stroke-width="1.5"/>
+        <text x="345" y="320" text-anchor="middle" font-size="15" font-weight="700" fill="#c6cdf2">邻居表</text>
+      </g>
+      <g id="s8-ch2">
+        <rect x="525" y="270" width="230" height="86" rx="14" fill="#101533" stroke="#5a64a8" stroke-width="1.5"/>
+        <text x="640" y="320" text-anchor="middle" font-size="15" font-weight="700" fill="#c6cdf2">链路状态数据库</text>
+      </g>
+      <g id="s8-ch3">
+        <rect x="820" y="270" width="230" height="86" rx="14" fill="#101533" stroke="#5a64a8" stroke-width="1.5"/>
+        <text x="935" y="320" text-anchor="middle" font-size="15" font-weight="700" fill="#c6cdf2">路由表</text>
+      </g>
+      <line x1="460" y1="313" x2="525" y2="313" stroke="#3a46a0" stroke-width="2" marker-end="url(#arD)"/>
+      <line x1="755" y1="313" x2="820" y2="313" stroke="#3a46a0" stroke-width="2" marker-end="url(#arD)"/>
+    </g>
+
+    <g id="s8-q1" opacity="0"><text x="345" y="392" text-anchor="middle" font-size="12.5" fill="#3ddc84">邻居是否 Full？</text></g>
+    <g id="s8-q2" opacity="0"><text x="640" y="392" text-anchor="middle" font-size="12.5" fill="#3ddc84">LSDB 是否同步？</text></g>
+    <g id="s8-q3" opacity="0"><text x="935" y="392" text-anchor="middle" font-size="12.5" fill="#3ddc84">路由是否算出？</text></g>
+
+    <g id="s8-quiz" opacity="0">
+      <text id="s8-quiz-title" x="640" y="118" text-anchor="middle" font-size="22" font-weight="700" fill="#fff">随堂小测验</text>
+
+      <g id="s8-q1g" opacity="0">
+        <text x="640" y="178" text-anchor="middle" font-size="19" fill="#e8ecff">第一题：Hello 参数对不上，邻居会怎样？</text>
+        <g id="s8-q1a" opacity="0">
+          <rect x="380" y="212" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="235" r="14" fill="#232c66"/>
+          <text x="414" y="240" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">A</text>
+          <text x="450" y="240" font-size="16" fill="#e8ecff">正常建立邻接</text>
+        </g>
+        <g id="s8-q1b" opacity="0">
+          <rect x="380" y="268" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="291" r="14" fill="#232c66"/>
+          <text x="414" y="296" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">B</text>
+          <text x="450" y="296" font-size="16" fill="#e8ecff">停在邻居阶段</text>
+        </g>
+        <g id="s8-q1c" opacity="0">
+          <rect x="380" y="324" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="347" r="14" fill="#232c66"/>
+          <text x="414" y="352" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">C</text>
+          <text x="450" y="352" font-size="16" fill="#e8ecff">直接被选成 DR</text>
+        </g>
+        <text id="s8-q1x" x="640" y="410" text-anchor="middle" font-size="16" fill="#3ddc84" opacity="0">正确：停在邻居阶段，参数必须全对才能升级为邻接</text>
+      </g>
+      <g id="s8-q2g" opacity="0">
+        <text x="640" y="178" text-anchor="middle" font-size="19" fill="#e8ecff">第二题：四台 LSDB 完全一致，路由表一定相同吗？</text>
+        <g id="s8-q2a" opacity="0">
+          <rect x="380" y="212" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="235" r="14" fill="#232c66"/>
+          <text x="414" y="240" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">A</text>
+          <text x="450" y="240" font-size="16" fill="#e8ecff">不一定相同</text>
+        </g>
+        <g id="s8-q2b" opacity="0">
+          <rect x="380" y="268" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="291" r="14" fill="#232c66"/>
+          <text x="414" y="296" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">B</text>
+          <text x="450" y="296" font-size="16" fill="#e8ecff">一定相同</text>
+        </g>
+        <g id="s8-q2c" opacity="0">
+          <rect x="380" y="324" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="347" r="14" fill="#232c66"/>
+          <text x="414" y="352" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">C</text>
+          <text x="450" y="352" font-size="16" fill="#e8ecff">完全不同</text>
+        </g>
+        <text id="s8-q2x" x="640" y="410" text-anchor="middle" font-size="16" fill="#3ddc84" opacity="0">正确：不一定，地图一样但每台以自己为根算树</text>
+      </g>
+      <g id="s8-q3g" opacity="0">
+        <text x="640" y="178" text-anchor="middle" font-size="19" fill="#e8ecff">第三题：五台同在一个广播网，不选 DR 要几条邻接？</text>
+        <g id="s8-q3a" opacity="0">
+          <rect x="380" y="212" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="235" r="14" fill="#232c66"/>
+          <text x="414" y="240" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">A</text>
+          <text x="450" y="240" font-size="16" fill="#e8ecff">十五条</text>
+        </g>
+        <g id="s8-q3b" opacity="0">
+          <rect x="380" y="268" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="291" r="14" fill="#232c66"/>
+          <text x="414" y="296" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">B</text>
+          <text x="450" y="296" font-size="16" fill="#e8ecff">五条</text>
+        </g>
+        <g id="s8-q3c" opacity="0">
+          <rect x="380" y="324" width="520" height="46" rx="12" fill="#12283f" stroke="#4aa8ff" stroke-width="1.5"/>
+          <circle cx="414" cy="347" r="14" fill="#232c66"/>
+          <text x="414" y="352" text-anchor="middle" font-size="14" font-weight="700" fill="#e8ecff">C</text>
+          <text x="450" y="352" font-size="16" fill="#e8ecff">十条</text>
+        </g>
+        <text id="s8-q3x" x="640" y="410" text-anchor="middle" font-size="16" fill="#3ddc84" opacity="0">正确：十条，即 n×(n-1)/2，选了 DR 只需 8 条</text>
+      </g>
+    </g>
+
+    <g id="s8-end" opacity="0">
+      <text x="640" y="392" text-anchor="middle" font-size="30" font-weight="800" fill="#ffffff">OSPF 让每台路由器握同一张地图，各自算出最优路径</text>
+      <text x="640" y="452" text-anchor="middle" font-size="20" fill="#9aa6d8">地图一致、计算独立，这就是链路状态</text>
+      <text x="640" y="548" text-anchor="middle" font-size="22" fill="#4aa8ff" letter-spacing="4">本节课到这里，感谢观看！</text>
+      <circle id="s8-d1" cx="300" cy="470" r="5" fill="#4aa8ff" opacity="0.55"/>
+      <circle id="s8-d2" cx="432" cy="524" r="4" fill="#7a86ff" opacity="0.5"/>
+      <circle id="s8-d3" cx="856" cy="502" r="5" fill="#3ddc84" opacity="0.45"/>
+      <circle id="s8-d4" cx="980" cy="456" r="4" fill="#4aa8ff" opacity="0.55"/>
+    </g>
+    <g id="s8-parts"></g>
+  </g>
+
+  <!-- 六步导航 -->
+  <g id="stepper" opacity="0">
+    <g id="stp1">
+      <rect x="267" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="325" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">① 建邻居</text>
+    </g>
+    <g id="stp2">
+      <rect x="393" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="451" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">② 同步地图</text>
+    </g>
+    <g id="stp3">
+      <rect x="519" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="577" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">③ 选代表</text>
+    </g>
+    <g id="stp4">
+      <rect x="645" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="703" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">④ 算路</text>
+    </g>
+    <g id="stp5">
+      <rect x="771" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="829" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">⑤ 收敛</text>
+    </g>
+    <g id="stp6">
+      <rect x="897" y="12" width="116" height="24" rx="12" fill="#0d1130" stroke="#2a336a" stroke-width="1.2"/>
+      <text x="955" y="28" text-anchor="middle" font-size="11" fill="#5f6ba8">⑥ 分区</text>
+    </g>
+  </g>
+
+  <!-- 固定字幕条 -->
+  <g>
+    <rect x="0" y="620" width="1280" height="54" fill="#05071a" opacity="0.82"/>
+    <text id="subtitle" x="640" y="654" text-anchor="middle" font-size="22" fill="#e8ecff"></text>
+  </g>
+</svg>
+</div>
+
+<div class="controls">
+  <button class="btn" id="playBtn" title="播放 / 暂停">▶</button>
+  <div class="progress-track" id="track">
+    <div class="progress-fill" id="fill"></div>
+    <div class="progress-thumb" id="thumb"></div>
+  </div>
+  <span class="frame-label" id="frameLabel">0 / 10800</span>
+  <span class="time-label" id="timeLabel">00:00 / 06:00</span>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var FPS = 30, TOTAL_FRAMES = 10800, START_FRAME = 0;
+  var playing = false, currentFrame = 0, startTime = 0, pausedElapsed = 0, rafId = null;
+
+  var SUBS = [
+    [0,    90,   "本微课讲解 OSPF 如何算出路由表。"],
+    [90,   180,  "这个包要去 10.0.4.0/24。"],
+    [180,  360,  "可它不知道路怎么走，网络里全是陌生网段。"],
+    [360,  540,  "它需要一张表，告诉它每个网段从哪个口出去。"],
+    [540,  720,  "手工一条条填进去，这就叫静态路由。"],
+    [720,  900,  "可链路一断，这一行就废了，还得人来改。"],
+    [900,  1080, "动态路由自己换一条。而下一跳 10.0.1.2，是台什么设备？"],
+
+    [1080, 1260, "那是一台路由器。两台设备先互相打招呼，叫 Hello 报文。"],
+    [1260, 1440, "广播网络上，Hello 默认每十秒发一次。"],
+    [1440, 1620, "连续四十秒收不到对方，才判定邻居失效。"],
+    [1620, 1800, "收到后先进 Init，双方都看到对方才进 Two-Way。"],
+    [1800, 2010, "这时还只是邻居，要参数一致才能升级为邻接。"],
+    [2010, 2250, "区域号、Hello 与 Dead 时间、掩码、认证，必须全部对上。"],
+    [2250, 2400, "对不上就卡住，永远不会建立邻接。"],
+    [2400, 2520, "对上之后，才进入数据库同步阶段。"],
+
+    [2520, 2670, "邻居建好了，接下来要交换各自看到的路。"],
+    [2670, 2850, "每台把自己的接口和开销写成 Router-LSA：我连了谁、开销多少。"],
+    [2850, 3030, "LSA 从一台路由器泛洪出去，区域内每台都会收到。"],
+    [3030, 3210, "收到的 LSA 存进链路状态数据库，简称 LSDB。"],
+    [3210, 3420, "同步完成后，同一区域内所有路由器的 LSDB 完全一致。"],
+    [3420, 3630, "这就是链路状态的核心：每人手里都有一张完整地图。"],
+    [3630, 3780, "地图一致，不代表路由表一样，各自算各自的。"],
+
+    [3780, 3960, "地图能传了，可以太网上人一多，两两建邻接就爆炸。"],
+    [3960, 4200, "不选的话，四台路由器要建六条邻接，数量随台数平方增长。"],
+    [4200, 4380, "先比优先级，默认是一，数值越大越优先。"],
+    [4380, 4560, "优先级相同再比 Router ID，取最大的那个。"],
+    [4560, 4740, "选出来以后，其他路由器只和 DR、BDR 建邻接。"],
+
+    [4740, 4920, "地图一样了，路还得自己算。每台以自己为根跑算法。"],
+    [4920, 5100, "这就是 SPF，也叫 Dijkstra 算法。"],
+    [5100, 5310, "它把数据库里的图，算成一棵以自己为根的最短路径树。"],
+    [5310, 5550, "路径长短看开销，开销等于参考带宽除以接口带宽。"],
+    [5550, 5730, "参考带宽一万兆，千兆接口的开销就是十。"],
+    [5730, 5910, "算出的下一跳和出接口，写进路由表。"],
+    [5910, 6090, "所以 OSPF 天然无环，因为它是算出来的树。"],
+    [6090, 6240, "多条等价路径还能做负载分担。"],
+
+    [6240, 6420, "拓扑不会一直不变，某条链路随时可能断掉。"],
+    [6420, 6600, "最先发现的路由器，立刻发出一条新的 LSA。"],
+    [6600, 6810, "新 LSA 泛洪全区域，所有人的数据库一起更新。"],
+    [6810, 7020, "然后各自重跑一遍 SPF，换上新算出的路由。"],
+    [7020, 7200, "从故障到恢复转发，这段时间就叫收敛。"],
+
+    [7200, 7410, "网一大，每台的数据库和计算都扛不住，只能分区。"],
+    [7410, 7650, "骨干区域是 Area 0，其他区域都必须挂在它上面。"],
+    [7650, 7890, "区域内的路由器，只维护本区域的详细地图。"],
+    [7890, 8130, "跨区域的信息由 ABR 汇总转告，细节不外泄。"],
+    [8130, 8340, "这样单台路由器的计算量和数据库都小很多。"],
+
+    [8340, 8460, "整个过程，其实就三个动作。"],
+    [8460, 8640, "Hello 建邻居，LSA 同步地图，SPF 算路径。"],
+    [8640, 8820, "地图一致、计算独立，这是链路状态的本质。"],
+    [8820, 9060, "和 RIP 比，它看带宽不看跳数，也不会数到十六跳就断。"],
+    [9060, 9270, "排障沿一条链走：邻居表、数据库、路由表。"],
+    [9270, 9480, "先看邻居 Full，再看 LSDB 是否同步，最后才查路由。"],
+    [9480, 9600, "前两步都正常还没路由，再查策略和开销。"],
+
+    [9600, 9690, "下面进入随堂小测验，检验一下学到的内容。"],
+    [9690, 9810, "Hello 参数对不上，邻居会怎样？"],
+    [9810, 9960, "答案是 B：卡在邻居阶段，建不成邻接。"],
+    [9960, 10080, "四台 LSDB 一致，路由表一定相同吗？"],
+    [10080, 10230, "答案是 A：地图一样，各自算的树不一样。"],
+    [10230, 10350, "五台在同一广播网，不选 DR 要几条邻接？"],
+    [10350, 10500, "答案是 C：十对，即 n 乘 n 减一除以二。"],
+    [10500, 10640, "Hello 建邻居，LSA 同步地图，SPF 各算各的路。"],
+    [10640, 10730, "地图一致，计算独立。这就是 OSPF。"],
+    [10730, 10800, "本节课到这里，感谢观看。"]
+  ];
+
+  var STAGE_END = [1080, 2520, 3780, 4740, 6240, 7200, 8340, 10800];
+
+  function $(id){ return document.getElementById(id); }
+  function t(a,b,f){ return Math.min(1,Math.max(0,(f-a)/(b-a))); }
+  function ease(p){ return 0.5-0.5*Math.cos(Math.PI*p); }
+  function appear(a,b,f){ return f<a?0:Math.min(1,(f-a)/20); }
+  function setOpacity(el,op){ if(el) el.setAttribute("opacity", Math.round(op*100)/100); }
+  function lerp(a,b,p){ return a+(b-a)*p; }
+
+  function pop(gid, cx, cy, start, f, dur){
+    var g=$(gid); if(!g) return;
+    dur = dur || 18;
+    var p = Math.min(1,(f-start)/dur);
+    if(p<=0){ setOpacity(g,0); return; }
+    var e = ease(p), k = 0.9+0.1*e, dy = (1-e)*14;
+    setOpacity(g, p);
+    g.setAttribute("transform","translate("+cx+","+(cy+dy).toFixed(1)+") scale("+k.toFixed(3)+") translate("+(-cx)+","+(-cy)+")");
+  }
+  function placePkt(gid, cx, cy){
+    var g=$(gid); if(!g) return;
+    var box=g.querySelector("rect"); if(!box) return;
+    var w=parseFloat(box.getAttribute("width")), h=parseFloat(box.getAttribute("height"));
+    g.setAttribute("transform","translate("+(cx-w/2)+","+(cy-h/2)+")");
+  }
+  function pkt(gid, src, dst, a, b, f){
+    var g=$(gid); if(!g) return;
+    if(f<a || f>b){ setOpacity(g,0); return; }
+    var p=ease(t(a,b,f));
+    placePkt(gid, lerp(src[0],dst[0],p), lerp(src[1],dst[1],p));
+    setOpacity(g, 1);
+  }
+  function ring(id, p){
+    var el=$(id); if(!el) return;
+    var C=2*Math.PI*18;
+    el.setAttribute("stroke-dasharray",C.toFixed(1));
+    el.setAttribute("stroke-dashoffset",(C*(1-p)).toFixed(1));
+  }
+  function nodeState(el, mode){
+    if(!el) return;
+    if(mode==="hot"){ el.setAttribute("stroke","#4aa8ff"); el.setAttribute("stroke-width","2.2"); el.setAttribute("fill","url(#hotFill)"); }
+    else if(mode==="ok"){ el.setAttribute("stroke","#3ddc84"); el.setAttribute("stroke-width","2.2"); el.setAttribute("fill","url(#okFill)"); }
+    else if(mode==="dim"){ el.setAttribute("stroke","#5a64a8"); el.setAttribute("stroke-width","1.5"); el.setAttribute("fill","url(#devFill)"); }
+  }
+
+  /* ---------- 第一段 ---------- */
+  function rise(gid,start,f,dur){
+    var g=$(gid); if(!g) return;
+    var p=t(start,start+(dur||14),f);
+    setOpacity(g,p);
+    g.setAttribute("transform","translate(0,"+((1-ease(p))*12).toFixed(1)+")");
+  }
+
+  function drawStage1(f){
+    // 0) 片头标题板
+    setOpacity($("s1-title"), t(6,26,f)*(1-t(58,78,f)));
+    setOpacity($("s1-top"), t(64,84,f));
+
+    // 1) R1 先出现；表升起前它滑到表格右侧，始终是同一台设备
+    var sp = ease(t(74,94,f));
+    var mv = ease(t(350,376,f));
+    var sc = lerp(0.94,1,sp);
+    $("s1-dev").setAttribute("transform",
+      "translate("+lerp(0,560,mv).toFixed(1)+","+lerp(0,44,mv).toFixed(1)+") translate(395,322) scale("+sc.toFixed(3)+") translate(-395,-322)");
+    setOpacity($("s1-dev"), t(74,94,f)*(1-t(1000,1026,f)));
+
+    // 2) 源网段接上 G0/0
+    setOpacity($("s1-net1"), t(80,102,f)*(1-t(330,356,f)));
+    setOpacity($("s1-cable"), t(86,108,f)*(1-t(330,356,f)));
+
+    // 3) 主干与外网段
+    setOpacity($("s1-path"), t(92,114,f)*(1-t(330,356,f)));
+    setOpacity($("s1-dest"), t(100,122,f)*(1-t(330,356,f)));
+
+    // 4) 包从 G0/2 出去，半路停住
+    var pt = ease(t(104,182,f));
+    var px = lerp(490,790,pt);
+    if(f>=182) px = 790 + Math.sin(f/6.5)*2.4;
+    $("s1-pkt").setAttribute("cx", px.toFixed(1));
+    var tail = [[ "s1-t1",26,0.5],["s1-t2",44,0.28],["s1-t3",58,0.13]];
+    for(var ti=0;ti<3;ti++){
+      var el=$(tail[ti][0]);
+      el.setAttribute("cx", Math.max(486,px-tail[ti][1]).toFixed(1));
+      setOpacity(el, t(96,118,f)*tail[ti][2]*(1-t(330,356,f)));
+    }
+    setOpacity($("s1-pkt"), t(98,116,f)*(1-t(336,362,f)));
+    setOpacity($("s1-q"), t(176,192,f)*(1-t(336,362,f)));
+
+    // 5) 周围还有别的网段
+    pop("s1-net5",300,150,186,f,16);
+    pop("s1-net3",580,140,196,f,16);
+    pop("s1-net7",836,152,206,f,16);
+    pop("s1-net2",196,440,216,f,16);
+    pop("s1-net6",572,486,226,f,16);
+    pop("s1-net4",790,442,236,f,16);
+    setOpacity($("s1-net5"), t(186,208,f)*(1-t(336,362,f)));
+    setOpacity($("s1-net3"), t(196,218,f)*(1-t(336,362,f)));
+    setOpacity($("s1-net7"), t(206,228,f)*(1-t(336,362,f)));
+    setOpacity($("s1-net2"), t(216,238,f)*(1-t(336,362,f)));
+    setOpacity($("s1-net6"), t(226,248,f)*(1-t(336,362,f)));
+    setOpacity($("s1-net4"), t(236,258,f)*(1-t(336,362,f)));
+
+    // 6) 表升起，先三条空槽
+    pop("s1-tbl",610,377,378,f,20);
+    setOpacity($("s1-slot0"), t(400,428,f));
+    setOpacity($("s1-slot1"), t(408,436,f));
+    setOpacity($("s1-slot2"), t(416,444,f));
+
+    // 7) 手工逐条填，每填一行点亮一个口
+    setOpacity($("s1-h0"), t(400,426,f));
+    setOpacity($("s1-h1"), t(408,434,f));
+    setOpacity($("s1-h2"), t(416,442,f));
+    rise("s1-r0",560,f);
+    rise("s1-r1",604,f);
+    rise("s1-r2",648,f);
+    setOpacity($("s1-slot0"), t(400,428,f)*(1-t(556,580,f)));
+    setOpacity($("s1-slot1"), t(408,436,f)*(1-t(600,624,f)));
+    setOpacity($("s1-slot2"), t(416,444,f)*(1-t(644,668,f)));
+
+    // 8) 断链
+    var brk = f>=720, fix = f>=900;
+    var cB = brk ? (fix?"#3ddc84":"#ff5b6e") : "#7a86ff";
+    var cA = brk ? (fix?"#3ddc84":"#ff5b6e") : "#9aa6d8";
+    $("s1-r2a").setAttribute("fill", cA);
+    $("s1-r2b").setAttribute("fill", cB);
+    $("s1-r2c").setAttribute("fill", cB);
+    var sp2 = Math.min(1, Math.max(0,(f-736)/24));
+    setOpacity($("s1-strike"), (sp2>0 && !fix) ? 1 : 0);
+    $("s1-strike").setAttribute("x2", (414+392*sp2).toFixed(0));
+
+    // 9) R1 三个口：跟着表格行依次亮起，断链时 G0/2 一起变红
+    var portOn=[566,610,654];
+    for(var pi=0;pi<3;pi++){
+      var pg=$("s1-p"+pi);
+      var pc=pg.querySelector("rect"), ptx=pg.querySelector("text");
+      var pon=f>=portOn[pi];
+      var pcol = pon ? "#4aa8ff" : "#5f6ba8";
+      if(pi===2 && brk) pcol = fix ? "#3ddc84" : "#ff5b6e";
+      pc.setAttribute("fill", pon? pcol : "#232b58");
+      pc.setAttribute("stroke", pon? pcol : "#2a336a");
+      ptx.setAttribute("fill", pon? pcol : "#5f6ba8");
+    }
+
+    // 10) 自动重算，下一跳飞出表格长成设备
+    var hp = ease(t(1016,1078,f));
+    setOpacity($("s1-hop"), f>=1012?1:0);
+    $("s1-hop").setAttribute("x", lerp(690,990,hp).toFixed(1));
+    $("s1-hop").setAttribute("y", lerp(442,278,hp).toFixed(1));
+    $("s1-hop").setAttribute("font-size", lerp(13,21,hp).toFixed(1));
+    setOpacity($("s1-r2b"), 1-t(1014,1030,f));
+    setOpacity($("s1-hopbox"), Math.max(0,ease(t(1040,1076,f))));
+    setOpacity($("s1-tbl"), t(378,398,f)*(1-t(1006,1038,f)));
+  }
+
+  /* ---------- 第二段 ---------- */
+  function drawStage2(f){
+    pop("s2-r1",290,298,1078,f,14);
+    pop("s2-r2",990,298,1070,f,12);
+    setOpacity($("s2-link"), t(1096,1130,f));
+    setOpacity($("s2-if"), t(1104,1136,f));
+    setOpacity($("s2-hlabel"), t(1170,1210,f));
+
+    // Hello 往返循环
+    var cyc = ((f-1180)/95)%1;
+    if(f>=1180 && f<1440 && cyc<0.5){
+      var p=ease(cyc*2);
+      setOpacity($("s2-hello"),1); setOpacity($("s2-hello2"),0);
+      $("s2-hello").setAttribute("cx", lerp(395,885,p)); $("s2-hello").setAttribute("cy",298);
+    } else if(f>=1180 && f<1440){
+      var p2=ease((cyc-0.5)*2);
+      setOpacity($("s2-hello"),0); setOpacity($("s2-hello2"),1);
+      $("s2-hello2").setAttribute("cx", lerp(885,395,p2)); $("s2-hello2").setAttribute("cy",298);
+    } else { setOpacity($("s2-hello"),0); setOpacity($("s2-hello2"),0); }
+
+    // 计时环
+    setOpacity($("s2-ring"), t(1260,1300,f)*(1-t(1800,1830,f)));
+    var rp = ((f-1260)%110)/110;
+    ring("s2-ringp", Math.min(1, rp));
+    setOpacity($("s2-dead"), t(1440,1480,f));
+    if(f>=1440){
+      var back = ((f-1440)%110)<26;
+      $("s2-dead").setAttribute("fill", back?"#3ddc84":"#ff8a5b");
+    }
+
+    // 状态链
+    setOpacity($("s2-st"), t(1620,1650,f));
+    var steps=[["s2-st0",1620],["s2-st1",1660],["s2-st2",1700],["s2-st3",2400],["s2-st4",2470]];
+    for(var i=0;i<steps.length;i++){
+      var g=$(steps[i][0]);
+      var on=f>=steps[i][1];
+      var rc=g.querySelector("rect"), tx=g.querySelector("text");
+      rc.setAttribute("stroke", on?"#4aa8ff":"#5a64a8");
+      rc.setAttribute("stroke-width", on?"2":"1.5");
+      rc.setAttribute("fill", on?"#12283f":"#101533");
+      tx.setAttribute("fill", on?"#4aa8ff":"#9aa6d8");
+    }
+
+    // 参数表
+    pop("s2-tbl",640,460,1800,f,22);
+    var prs=[["s2-p0",1800],["s2-p1",1810],["s2-p2",1820],["s2-p3",1830],["s2-p4",1840]];
+    for(var j=0;j<prs.length;j++){
+      setOpacity($(prs[j][0]), t(prs[j][1],prs[j][1]+20,f));
+      setOpacity($("s2-ok"+j), t(2010+j*40,2010+j*40+16,f));
+    }
+    setOpacity($("s2-warn"), (f>=2250)?(0.6+0.35*Math.sin(f/7)):0);
+
+    // DBD 交换
+    if(f>=2400){
+      var dbd=((f-2400)/55)%1;
+      if(dbd<0.5){
+        var pd=ease(dbd*2);
+        setOpacity($("s2-dbd"),1);
+        placePkt("s2-dbd", lerp(400,880,pd), 298);
+      } else {
+        var pd2=ease((dbd-0.5)*2);
+        setOpacity($("s2-dbd"),1);
+        placePkt("s2-dbd", lerp(880,400,pd2), 298);
+      }
+    } else setOpacity($("s2-dbd"),0);
+  }
+
+  /* ---------- 第三段 ---------- */
+  function drawStage3(f){
+    pop("s3-n1",420,300,2530,f,20);
+    pop("s3-n2",660,170,2560,f,20);
+    pop("s3-n3",900,300,2590,f,20);
+    pop("s3-n4",660,430,2620,f,20);
+    setOpacity($("s3-l12"), t(2560,2590,f));
+    setOpacity($("s3-l23"), t(2590,2620,f));
+    setOpacity($("s3-l34"), t(2620,2650,f));
+    setOpacity($("s3-l41"), t(2650,2680,f));
+
+    // LSA 从 R1 的位置长出，飞到左侧固定位
+    var lp = ease(t(2560,2625,f));
+    setOpacity($("s3-lsa"), Math.min(1,lp*2.4));
+    $("s3-lsa").setAttribute("transform","translate("+lerp(215,0,lp).toFixed(1)+","+lerp(55,0,lp).toFixed(1)+")");
+    setOpacity($("s3-lsa1"), t(2690,2720,f));
+    setOpacity($("s3-lsa2"), t(2730,2760,f));
+    setOpacity($("s3-lsa3"), t(2770,2800,f));
+
+    // 泛洪
+    pkt("s3-f1",[420,300],[660,170],2860,2920,f);
+    pkt("s3-f2",[420,300],[660,430],2880,2940,f);
+    pkt("s3-f3",[660,170],[900,300],2940,3000,f);
+    pkt("s3-f4",[660,430],[900,300],2950,3010,f);
+
+    // LSDB
+    var dbs=[["s3-db1",3030],["s3-db2",3060],["s3-db3",3090],["s3-db4",3120]];
+    for(var i=0;i<dbs.length;i++){
+      var g=$(dbs[i][0]);
+      setOpacity(g, t(dbs[i][1],dbs[i][1]+18,f));
+      var on=f>=3210;
+      var rc=g.querySelector("rect"), tx=g.querySelector("text");
+      rc.setAttribute("stroke", on?"#3ddc84":"#5a64a8");
+      rc.setAttribute("fill", on?"#0a2419":"#101533");
+      tx.setAttribute("fill", on?"#3ddc84":"#9aa6d8");
+      tx.textContent = on? "LSDB · 全图 ✓" : "LSDB";
+    }
+
+    setOpacity($("s3-same"), appear(3230,3270,f)*(1-t(3620,3660,f)));
+    var pl = [["s3-db1",420,372,3420],["s3-db2",660,108,3450],["s3-db3",900,372,3480],["s3-db4",660,494,3510]];
+    for(var pi=0;pi<4;pi++){
+      var pg=$(pl[pi][0]);
+      var pp=t(pl[pi][3],pl[pi][3]+38,f)*(1-t(3620,3650,f));
+      if(pp<=0){ pg.removeAttribute("transform"); }
+      else{
+        var kk=1+0.085*Math.sin(Math.PI*pp);
+        pg.setAttribute("transform","translate("+pl[pi][1]+","+pl[pi][2]+") scale("+kk.toFixed(3)+") translate("+(-pl[pi][1])+","+(-pl[pi][2])+")");
+      }
+    }
+    setOpacity($("s3-own"), appear(3660,3700,f));
+  }
+
+  /* ---------- 第四段 ---------- */
+  function drawStage4(f){
+    setOpacity($("s4-bus"), t(3800,3830,f));
+    pop("s4-r1",340,339,3800,f,20);
+    pop("s4-r2",560,339,3840,f,20);
+    pop("s4-r3",780,339,3880,f,20);
+    pop("s4-r4",1000,339,3920,f,20);
+
+    setOpacity($("s4-pri1"), t(4210,4230,f)*(1-t(4555,4575,f)));
+    setOpacity($("s4-pri2"), t(4220,4240,f)*(1-t(4555,4575,f)));
+    setOpacity($("s4-pri3"), t(4230,4250,f)*(1-t(4555,4575,f)));
+    setOpacity($("s4-pri4"), t(4240,4260,f)*(1-t(4555,4575,f)));
+
+    setOpacity($("s4-id1"), t(4390,4410,f));
+    setOpacity($("s4-id2"), t(4400,4420,f));
+    setOpacity($("s4-id3"), t(4410,4430,f));
+    setOpacity($("s4-id4"), t(4420,4440,f));
+
+    setOpacity($("s4-mx"), t(3990,4025,f));
+    setOpacity($("s4-mt1"), t(3990,4025,f)*(1-t(4490,4520,f)));
+    setOpacity($("s4-mt2"), t(4110,4140,f)*(1-t(4490,4520,f)));
+    setOpacity($("s4-star"), t(4520,4555,f));
+
+    // 矩阵：上三角 6 格逐个点亮；DR 选举后只留与 R4 的 3 格
+    var meshdim = f>=4520;
+    var order=[["mx01",3400],["mx02",3420],["mx12",3440],["mx03",3460],["mx13",3480],["mx23",3500]];
+    for(var mi=0;mi<order.length;mi++){
+      var id=order[mi][0], on=f>=order[mi][1];
+      var keepWithDr = (id==="mx03"||id==="mx13"||id==="mx23");
+      var el=$(id);
+      if(!on){ el.setAttribute("fill","#0e1330"); el.setAttribute("stroke","#232b58"); }
+      else if(meshdim){ el.setAttribute("fill", keepWithDr?"#17523a":"#0d1230"); el.setAttribute("stroke", keepWithDr?"#3ddc84":"#1b2244"); el.setAttribute("stroke-width", keepWithDr?"1.8":"1"); }
+      else { el.setAttribute("fill","#1b5688"); el.setAttribute("stroke","#6cc0ff"); }
+    }
+    setOpacity($("s4-rule"), t(4600,4640,f));
+
+    // DR / BDR 高亮
+    var drOn=f>=4470;
+    nodeState($("s4-r4").querySelector("rect"), drOn?"ok":"dim");
+    setOpacity($("s4-dr"), appear(4470,4500,f));
+    setOpacity($("s4-bdr"), appear(4520,4550,f));
+    nodeState($("s4-r3").querySelector("rect"), f>=4520?"hot":"dim");
+  }
+
+  /* ---------- 第五段 ---------- */
+  function drawStage5(f){
+    pop("s5-n1",640,420,4750,f,20);
+    pop("s5-n2",480,300,4770,f,20);
+    pop("s5-n3",800,300,4790,f,20);
+    pop("s5-n4",400,180,4810,f,20);
+    pop("s5-n5",880,180,4830,f,20);
+
+    setOpacity($("s5-e12"), t(4790,4820,f));
+    setOpacity($("s5-e13"), t(4810,4840,f));
+    setOpacity($("s5-e24"), t(4830,4860,f));
+    setOpacity($("s5-e35"), t(4850,4880,f));
+    setOpacity($("s5-e23"), t(4870,4900,f)*(1-t(5280,5320,f)));
+    setOpacity($("s5-if-tree"), t(4790,4860,f));
+    setOpacity($("s5-if-23"), t(4870,4900,f)*(1-t(5280,5320,f)));
+
+    setOpacity($("s5-root"), appear(4760,4800,f));
+    setOpacity($("s5-dij"), t(4930,4960,f));
+
+    // 扩散环
+    if(f>=4940 && f<5310){
+      var rp=((f-4940)/70)%1;
+      var rr=26+rp*120;
+      var el=$("s5-ring");
+      el.setAttribute("r",rr.toFixed(1));
+      el.setAttribute("opacity",(0.5*(1-rp)).toFixed(2));
+    } else setOpacity($("s5-ring"),0);
+
+    // 树边高亮 + 非树边淡出
+    var treeOn = f>=5120;
+    $("s5-e12").setAttribute("stroke", treeOn?"#3ddc84":"#3a46a0");
+    $("s5-e13").setAttribute("stroke", f>=5200?"#3ddc84":"#3a46a0");
+    $("s5-e24").setAttribute("stroke", f>=5160?"#3ddc84":"#3a46a0");
+    $("s5-e35").setAttribute("stroke", f>=5240?"#3ddc84":"#3a46a0");
+    $("s5-e23").setAttribute("stroke", f>=5280?"#2a336a":"#3a46a0");
+
+    setOpacity($("s5-c1"), t(5320,5340,f));
+    setOpacity($("s5-c2"), t(5360,5380,f));
+    setOpacity($("s5-c3"), t(5400,5420,f));
+    setOpacity($("s5-c4"), t(5440,5460,f));
+    setOpacity($("s5-c5"), t(5480,5500,f));
+
+    pop("s5-formula",1105,222,5560,f,20);
+    pop("s5-rt",1105,376,5620,f,22);
+    setOpacity($("s5-nets"), appear(5700,5740,f));
+    setOpacity($("s5-rt1"), t(5740,5760,f));
+    setOpacity($("s5-rt2"), t(5780,5800,f));
+    setOpacity($("s5-rt3"), t(5820,5840,f));
+
+    setOpacity($("s5-loop"), t(5920,5950,f));
+    setOpacity($("s5-eq"), t(6100,6130,f));
+
+    if(f>=6100){
+      var eq=((f-6100)/60)%1;
+      var p1=ease(eq), p2=ease(eq);
+      setOpacity($("s5-pk1"),1); setOpacity($("s5-pk2"),1);
+      $("s5-pk1").setAttribute("cx", lerp(640,400,p1)); $("s5-pk1").setAttribute("cy", lerp(420,180,p1));
+      $("s5-pk2").setAttribute("cx", lerp(640,880,p2)); $("s5-pk2").setAttribute("cy", lerp(420,180,p2));
+    } else { setOpacity($("s5-pk1"),0); setOpacity($("s5-pk2"),0); }
+  }
+
+  /* ---------- 第六段 ---------- */
+  function drawStage6(f){
+    pop("s6-n1",420,300,6246,f,18);
+    pop("s6-n2",660,170,6256,f,18);
+    pop("s6-n3",900,300,6266,f,18);
+    pop("s6-n4",660,430,6276,f,18);
+    setOpacity($("s6-l12"), t(6284,6306,f));
+    setOpacity($("s6-l23"), t(6290,6312,f));
+    setOpacity($("s6-l34"), t(6296,6318,f));
+
+    var brk=f>=6360;
+    $("s6-l41").setAttribute("stroke", brk?"#ff5b6e":"#3a46a0");
+    setOpacity($("s6-l41"), t(6302,6324,f));
+    setOpacity($("s6-break"), brk? Math.min(1,(f-6360)/12) : 0);
+
+    pop("s6-lsa",225,143,6440,f,20);
+
+    pkt("s6-f1",[420,300],[660,170],6610,6660,f);
+    pkt("s6-f2",[660,170],[900,300],6670,6720,f);
+    pkt("s6-f3",[900,300],[660,430],6730,6780,f);
+    setOpacity($("s6-upd"), appear(6790,6830,f));
+
+    // 重算波纹
+    if(f>=6850 && f<7020){
+      var w=((f-6850)/55)%1;
+      $("s6-l12").setAttribute("stroke-width", (2+1.6*(1-w)).toFixed(1));
+      $("s6-l23").setAttribute("stroke", f>=6910?"#3ddc84":"#3a46a0");
+      $("s6-l23").setAttribute("stroke-width", f>=6910?"2.8":"2");
+    }
+
+    setOpacity($("s6-timer"), t(7030,7060,f));
+    if(f>=7030){
+      var pr=Math.min(1,(f-7030)/110);
+      $("s6-bar").setAttribute("width",(680*pr).toFixed(0));
+      $("s6-tlabel").textContent=(4.2*pr).toFixed(1)+" s";
+      setOpacity($("s6-ok"), pr>=1?1:0);
+    }
+  }
+
+  /* ---------- 第七段 ---------- */
+  function drawStage7(f){
+    pop("s7-a0",620,184,7210,f,22);
+    pop("s7-c",460,198,7240,f,20);
+    pop("s7-m",630,198,7270,f,20);
+    pop("s7-d",780,198,7300,f,20);
+
+    pop("s7-a1",450,403,7420,f,22);
+    pop("s7-a2",880,403,7480,f,22);
+
+    var focus1 = f>=7660;
+    var dimA0 = focus1? 0.45:1, dimA2 = focus1? 0.45:1;
+    setOpacity($("s7-a0"), (f>=7210?1:0)*dimA0);
+    setOpacity($("s7-a2"), (f>=7480?1:0)*dimA2);
+    var box1=$("s7-a1").querySelector("rect");
+    if(focus1){
+      var pulse=0.6+0.4*Math.sin(f/8);
+      box1.setAttribute("stroke", "#4aa8ff");
+      box1.setAttribute("stroke-width", (1.5+pulse).toFixed(1));
+    } else {
+      box1.setAttribute("stroke", "#2a336a");
+      box1.setAttribute("stroke-width", "1.5");
+    }
+
+    // 汇总：三条明细 → 一条汇总路由
+    setOpacity($("s7-sub"), appear(7450,7480,f));
+    if(f>=7920 && f<8130){
+      var pp=t(7920,8020,f);
+      setOpacity($("s7-sum"),1);
+      placePkt("s7-sum", lerp(460,460,pp), lerp(458,150,pp));
+      setOpacity($("s7-sub"), 1-0.75*pp);
+    } else if(f>=8130){
+      placePkt("s7-sum",460,150);
+      setOpacity($("s7-sum"),0.35*(1-t(8130,8220,f)));
+      setOpacity($("s7-sub"),1);
+    } else setOpacity($("s7-sum"),0);
+
+    setOpacity($("s7-note"), appear(8160,8200,f));
+  }
+
+  /* ---------- 第八段 ---------- */
+  function drawStage8(f){
+    var ttl=$("s8-title");
+    if(f>=10500){ ttl.textContent=""; setOpacity(ttl, 1-t(10500,10530,f)); }
+    else if(f>=9600){ ttl.textContent=""; setOpacity(ttl,0); }
+    else { ttl.textContent="回顾 · 一条主线"; setOpacity(ttl,1); }
+
+    /* --- A. 三卡回顾 8340-8880 --- */
+    var cardsOn = f>=8340 && f<8880;
+    pop("s8-c1",305,307,8350,f,18);
+    pop("s8-c2",640,307,8380,f,18);
+    pop("s8-c3",975,307,8410,f,18);
+    if(!cardsOn){
+      setOpacity($("s8-c1"),0); setOpacity($("s8-c2"),0); setOpacity($("s8-c3"),0);
+    }
+    setOpacity($("s8-key"), appear(8640,8690,f)*(f<8880?1:0));
+
+    /* --- B. RIP 对比表 8820-9060 --- */
+    var tblOn = f>=8820 && f<9060;
+    setOpacity($("s8-tbl"), tblOn?1:0);
+    if(tblOn){
+      setOpacity($("s8-r1"), t(8850,8870,f));
+      setOpacity($("s8-r2"), t(8890,8910,f));
+      setOpacity($("s8-r3"), t(8950,8970,f));
+      setOpacity($("s8-r4"), t(8990,9010,f));
+    }
+
+    /* --- C. 排障链 9060-9630 --- */
+    var chainOn = f>=9060 && f<9630;
+    pop("s8-ch1",345,313,9065,f,16);
+    pop("s8-ch2",640,313,9105,f,16);
+    pop("s8-ch3",935,313,9145,f,16);
+    if(!chainOn){
+      setOpacity($("s8-chain"),0);
+      setOpacity($("s8-q1"),0); setOpacity($("s8-q2"),0); setOpacity($("s8-q3"),0);
+    }else{
+      setOpacity($("s8-chain"),1);
+      var hot1 = f>=9290, hot2 = f>=9410, hot3 = f>=9510;
+      var st=[[345,hot1],[640,hot2],[935,hot3]];
+      var ids=["s8-ch1","s8-ch2","s8-ch3"];
+      for(var ci=0;ci<3;ci++){
+        var gg=$(ids[ci]);
+        var rc=gg.querySelector("rect"), tx=gg.querySelector("text");
+        rc.setAttribute("stroke", st[ci][1]?"#3ddc84":"#5a64a8");
+        rc.setAttribute("stroke-width", st[ci][1]?"2.2":"1.5");
+        rc.setAttribute("fill", st[ci][1]?"#0a2419":"#101533");
+        tx.setAttribute("fill", st[ci][1]?"#e8ecff":"#c6cdf2");
+      }
+      setOpacity($("s8-q1"), appear(9290,9320,f));
+      setOpacity($("s8-q2"), appear(9410,9440,f));
+      setOpacity($("s8-q3"), appear(9510,9540,f));
+    }
+
+    /* --- D. 随堂小测 9630-10530 --- */
+    var quizOn = f>=9690 && f<10500;
+    setOpacity($("s8-quiz"), (f>=9600 && f<10500)?1:0);
+    setOpacity($("s8-quiz-title"), (f>=9600 && f<10500)?1:0);
+    if(quizOn){
+      var lf=f-9690;
+      var qi=Math.min(2, Math.floor(lf/270));
+      var t0=lf-qi*270;
+      var ansKey=["b","a","c"];
+      for(var gq=1;gq<=3;gq++) setOpacity($("s8-q"+gq+"g"), gq===qi+1?1:0);
+      var L=["a","b","c"];
+      for(var oi=0;oi<3;oi++){
+        var oid="s8-q"+(qi+1)+L[oi];
+        if(t0 < 40+oi*22){ setOpacity($(oid),0); continue; }
+        setOpacity($(oid),1);
+        var reveal=t0>=150;
+        var isRight=(L[oi]===ansKey[qi]);
+        qopt(oid, reveal?(isRight?"right":"wrong"):"normal");
+      }
+      setOpacity($("s8-q"+(qi+1)+"x"), t0>=160?1:0);
+    } else {
+      for(var gq=1;gq<=3;gq++) setOpacity($("s8-q"+gq+"g"),0);
+    }
+
+    /* --- E. 收尾 10530-10800 --- */
+    setOpacity($("s8-end"), appear(10510,10550,f));
+    if(f>=10510){
+      var dts=[["s8-d1",470,0],["s8-d2",524,1.7],["s8-d3",502,3.1],["s8-d4",456,4.6]];
+      for(var di=0;di<dts.length;di++){
+        $(dts[di][0]).setAttribute("cy",(dts[di][1]+Math.sin(f/26+dts[di][2])*6).toFixed(1));
+      }
+    }
+    var parts=$("s8-parts").querySelectorAll(".s8-f");
+    for(var pi=0;pi<parts.length;pi++){
+      if(!parts[pi].getAttribute("data-base")) parts[pi].setAttribute("data-base", parts[pi].getAttribute("cy"));
+      var baseY=parseFloat(parts[pi].getAttribute("data-base"));
+      if(f>=10510){
+        var yy=baseY-((f-10510)/6+pi*11)%70;
+        parts[pi].setAttribute("cy", yy.toFixed(1));
+        parts[pi].setAttribute("opacity",(0.3+0.28*Math.sin(f/12+pi)).toFixed(2));
+      } else parts[pi].setAttribute("opacity","0");
+    }
+  }
+
+  function qopt(id, mode){
+    var g=$(id); if(!g) return;
+    if(mode==="hide"){ setOpacity(g,0); return; }
+    setOpacity(g,1);
+    var rc=g.querySelector("rect"), cc=g.querySelector("circle"), tx=g.querySelectorAll("text");
+    var right=mode==="right", wrong=mode==="wrong";
+    rc.setAttribute("stroke", right?"#3ddc84":wrong?"#5a64a8":"#4aa8ff");
+    rc.setAttribute("fill", right?"#0a2a1c":wrong?"#101533":"#12283f");
+    if(cc) cc.setAttribute("fill", right?"#3ddc84":wrong?"#2a336a":"#232c66");
+    if(tx[0]) tx[0].setAttribute("fill", right?"#05071a":"#e8ecff");
+    if(tx[1]) tx[1].setAttribute("fill", right?"#3ddc84":wrong?"#7a86ff":"#e8ecff");
+  }
+
+  function drawStepper(f){
+    var g=$("stepper");
+    if(f<1080){ setOpacity(g,0); return; }
+    if(f>=10500){ setOpacity(g,1-t(10500,10540,f)); return; }
+    setOpacity(g,1);
+    var cur=1;
+    if(f>=8340) cur=0;            // 全部完成
+    else if(f>=7200) cur=6;
+    else if(f>=6240) cur=5;
+    else if(f>=4740) cur=4;
+    else if(f>=3780) cur=3;
+    else if(f>=2520) cur=2;
+    for(var i=1;i<=6;i++){
+      var pl=$("stp"+i), rc=pl.querySelector("rect"), tx=pl.querySelector("text");
+      var act=(cur===i), done=(cur===0 || cur>i);
+      rc.setAttribute("fill", act?"#16305a":(done?"#0f2a20":"#0d1130"));
+      rc.setAttribute("stroke", act?"#4aa8ff":(done?"#2e6b52":"#2a336a"));
+      rc.setAttribute("stroke-width", act?"1.8":"1.2");
+      tx.setAttribute("fill", act?"#e8ecff":(done?"#4fbf8f":"#5f6ba8"));
+    }
+  }
+
+  function stageOf(f){
+    for(var i=0;i<8;i++){ if(f<STAGE_END[i]) return i+1; }
+    return 8;
+  }
+
+  function draw(frame){
+    var f=Math.min(TOTAL_FRAMES, Math.max(START_FRAME, frame));
+    for(var i=1;i<=8;i++) setOpacity($("stage"+i),0);
+    var cur=stageOf(f);
+    setOpacity($("stage"+cur),1);
+    drawStepper(f);
+    if(cur===1) drawStage1(f);
+    else if(cur===2) drawStage2(f);
+    else if(cur===3) drawStage3(f);
+    else if(cur===4) drawStage4(f);
+    else if(cur===5) drawStage5(f);
+    else if(cur===6) drawStage6(f);
+    else if(cur===7) drawStage7(f);
+    else drawStage8(f);
+
+    var sub="";
+    for(var s=0;s<SUBS.length;s++){
+      if(f>=SUBS[s][0] && f<SUBS[s][1]){ sub=SUBS[s][2]; break; }
+    }
+    $("subtitle").textContent=sub;
+
+    var pct=(f/TOTAL_FRAMES)*100;
+    fill.style.width=pct+"%";
+    thumb.style.left=pct+"%";
+    frameLabel.textContent=f+" / "+TOTAL_FRAMES;
+    var sec=Math.floor(f/FPS), tot=Math.floor(TOTAL_FRAMES/FPS);
+    timeLabel.textContent=pad(sec)+" / "+pad(tot);
+  }
+  function pad(s){
+    var m=Math.floor(s/60), r=s%60;
+    return String(m).padStart(2,"0")+":"+String(r).padStart(2,"0");
+  }
+
+  var stages=[];
+  var playBtn=$("playBtn"), track=$("track"), fill=$("fill"), thumb=$("thumb"),
+      frameLabel=$("frameLabel"), timeLabel=$("timeLabel");
+
+  function nowMs(){ return performance.now(); }
+  function play(){
+    if(playing) return;
+    if(currentFrame>=TOTAL_FRAMES) currentFrame=START_FRAME;
+    startTime=nowMs()-pausedElapsed;
+    playing=true; playBtn.textContent="⏸"; loop();
+  }
+  function pause(){
+    if(!playing) return;
+    pausedElapsed=nowMs()-startTime; playing=false; playBtn.textContent="▶";
+  }
+  function toggle(){ playing?pause():play(); }
+  function loop(){
+    if(!playing) return;
+    var elapsed=nowMs()-startTime;
+    currentFrame=Math.floor(elapsed/1000*FPS);
+    if(currentFrame>=TOTAL_FRAMES){ currentFrame=TOTAL_FRAMES; draw(currentFrame); pause(); return; }
+    draw(currentFrame);
+    rafId=requestAnimationFrame(loop);
+  }
+  playBtn.addEventListener("click",toggle);
+
+  var dragging=false;
+  function seekFromEvent(e){
+    var rect=track.getBoundingClientRect();
+    var x=(e.touches?e.touches[0].clientX:e.clientX)-rect.left;
+    var ratio=Math.min(1,Math.max(0,x/rect.width));
+    currentFrame=Math.round(ratio*TOTAL_FRAMES);
+    var ms=currentFrame/FPS*1000;
+    if(playing){ startTime=nowMs()-ms; } else { pausedElapsed=ms; }
+    draw(currentFrame);
+  }
+  track.addEventListener("pointerdown",function(e){ dragging=true; track.setPointerCapture(e.pointerId); seekFromEvent(e); });
+  track.addEventListener("pointermove",function(e){ if(dragging) seekFromEvent(e); });
+  track.addEventListener("pointerup",function(){ dragging=false; });
+  track.addEventListener("pointercancel",function(){ dragging=false; });
+  document.addEventListener("keydown",function(e){ if(e.code==="Space"){ e.preventDefault(); toggle(); } });
+
+  draw(START_FRAME);
+})();
+</script>
+</body>
+</html>
