@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>STP 生成树｜动画推演版</title>
+<style>
+html,body{margin:0;padding:0;background:#04060e;color:#eaf2ff;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;}
+.stage{position:relative;width:1280px;height:720px;margin:0 auto;overflow:hidden;background:#0a0e27;box-shadow:0 0 70px rgba(0,0,0,.85);}
+svg{display:block;position:absolute;left:0;top:0;width:1280px;height:720px;}
+body{padding-bottom:62px}
+.stage{margin:0 auto}
+#ctlBar{position:fixed;left:0;right:0;bottom:0;height:52px;display:flex;align-items:center;gap:14px;
+  padding:0 22px;background:rgba(8,12,26,.94);border-top:1px solid #1a2450;
+  font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;transition:opacity .5s;}
+#ctlBar.hide{opacity:0;pointer-events:none;}
+#cPlay{width:34px;height:34px;border-radius:50%;border:1px solid #4fc3f7;background:rgba(79,195,247,.12);
+  color:#4fc3f7;font-size:15px;line-height:1;cursor:pointer;flex:0 0 auto;}
+#cRange{flex:1;height:4px;-webkit-appearance:none;appearance:none;background:#1b2550;border-radius:2px;outline:none;cursor:pointer;}
+#cRange::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;border-radius:50%;background:#4fc3f7;box-shadow:0 0 8px rgba(79,195,247,.8);}
+#cTime{font-size:13px;color:#7c89ad;font-variant-numeric:tabular-nums;flex:0 0 auto;}
+</style>
+</head>
+<body>
+<div class="stage">
+<svg id="svg" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg">
+  <rect x="0" y="0" width="1280" height="720" fill="#0a0e27"/>
+  <g id="stars"></g>
+  <g id="s1" opacity="0"></g>
+  <g id="s2" opacity="0"></g>
+  <g id="s3" opacity="0"></g>
+  <g id="s4" opacity="0"></g>
+  <g id="s5" opacity="0"></g>
+  <g id="s6" opacity="0"></g>
+  <g id="s7" opacity="0"></g>
+  <g id="s8" opacity="0"></g>
+  <g id="s9" opacity="0"></g>
+  <g id="s10" opacity="0"></g>
+  <g id="s11" opacity="0"></g>
+  <g id="s12" opacity="0"></g>
+  <g id="s13" opacity="0"></g>
+  <g id="s14" opacity="0"></g>
+  <g id="s15" opacity="0"></g>
+  <g id="s15b" opacity="0"></g>
+  <g id="s16" opacity="0"></g>
+  <g id="s17" opacity="0"></g>
+  <g id="s18" opacity="0"></g>
+  <g id="s19" opacity="0"></g>
+  <g id="s20" opacity="0"></g>
+  <rect id="redPulse" x="0" y="0" width="1280" height="720" fill="#ff2d4b" opacity="0"/>
+  <rect id="trans" x="0" y="0" width="1280" height="720" fill="#dfe9ff" opacity="0"/>
+  <rect x="0" y="632" width="1280" height="88" fill="#070b1e" opacity="0.94"/>
+  <line x1="0" y1="633" x2="1280" y2="633" stroke="#1e2750" stroke-width="1"/>
+  <text id="subText" x="640" y="686" text-anchor="middle" font-size="21" fill="#f2f6ff" opacity="0"></text>
+</svg>
+</div>
+<div id="ctlBar">
+  <button id="cPlay">▶</button>
+  <input id="cRange" type="range" min="0" max="7560" value="0" step="1">
+  <span id="cTime">00:00 / 04:12</span>
+</div>
+<script>
+"use strict";
+var NS="http://www.w3.org/2000/svg";
+var FPS=30, TOTAL=10800, S={};
+var $=function(i){return document.getElementById(i);};
+function c01(v){return v<0?0:v>1?1:v;}
+function tw(lt,a,b){return c01((lt-a)/(b-a));}
+function E(t,a,p){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;}
+function TX(p,x,y,s,sz,fill,o){var e=E("text",{x:x,y:y,"font-size":sz,fill:fill},p);if(o)for(var k in o)e.setAttribute(k,o[k]);e.textContent=s;return e;}
+function setO(e,v){if(e)e.setAttribute("opacity",c01(v).toFixed(3));}
+(function(){var g=$("stars");for(var i=0;i<70;i++){var x=Math.random()*1280,y=Math.random()*720,r=Math.random()*1.3+0.4;
+  E("circle",{cx:x.toFixed(1),cy:y.toFixed(1),r:r.toFixed(2),fill:"#8fa6dd","fill-opacity":(Math.random()*0.5+0.15).toFixed(2)},g);}})();
+
+function mkTopo(parent,X,Y,Z,o){
+  o=o||{};
+  var g=E("g",{},parent),L=[],B=[];
+  function box(pt,name){
+    var b=E("g",{},g);
+    E("rect",{x:pt[0]-60,y:pt[1]-40,width:120,height:80,rx:10,fill:"#16203f",stroke:"#4fc3f7","stroke-width":2},b);
+    TX(b,pt[0],pt[1]+8,name,22,"#eaf2ff",{"text-anchor":"middle","font-weight":700});
+    B.push(b);return b;
+  }
+  function ln(a,b,lbl,t){
+    L.push(E("line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:"#4fc3f7","stroke-width":3,"stroke-opacity":0.3},g));
+    if(o.nolabel)return;
+    var dx=b[0]-a[0],dy=b[1]-a[1],len=Math.sqrt(dx*dx+dy*dy)||1;
+    var cx=a[0]+dx*(t||0.34),cy=a[1]+dy*(t||0.34);
+    if(Math.abs(dx)<1){
+      TX(g,cx+13,cy+4,lbl,10,"#6b86bd",{"font-weight":600});
+    }else{
+      var nx=-dy/len,ny=dx/len;
+      if(ny>0){nx=-nx;ny=-ny;}
+      TX(g,cx+nx*15,cy+ny*15+3,lbl,10,"#6b86bd",{"text-anchor":"middle","font-weight":600});
+    }
+  }
+  function port(a,b){
+    if(o.noport)return;
+    var dx=b[0]-a[0],dy=b[1]-a[1];
+    var k=Math.min(Math.abs(dx)>0?60/Math.abs(dx):1e9,Math.abs(dy)>0?40/Math.abs(dy):1e9);
+    E("circle",{cx:(a[0]+dx*k).toFixed(1),cy:(a[1]+dy*k).toFixed(1),r:3.6,fill:"#0e1730",stroke:"#4fc3f7","stroke-width":1.6},g);
+  }
+  o.nolabel=1;
+  ln(X,Y,"",0.34);ln(X,Z,"",0.34);ln(Y,Z,"",0.62);
+  box(X,"SW1");box(Y,"SW2");box(Z,"SW3");
+  port(X,Y);port(X,Z);port(Y,Z);port(Y,X);port(Z,X);port(Z,Y);
+  return {g:g,L:L,B:B,X:X,Y:Y,Z:Z};
+}
+function badge(parent,label,w){
+  var g=E("g",{opacity:0,transform:"translate(-300,-300)"},parent);
+  E("rect",{x:-(w||94)/2,y:-16,width:w||94,height:32,rx:6,fill:"#ffd54f"},g);
+  var bt=TX(g,0,6,label,14.5,"#0a0e27",{"text-anchor":"middle","font-weight":700});
+  bt.setAttribute("data-k","14.5");
+  return g;
+}
+function cap(parent,x,y,w,label,color,bg,txtColor,h){
+  var g=E("g",{opacity:0},parent);
+  var hh=h||34;
+  E("rect",{x:x,y:y,width:w,height:hh,rx:7,fill:bg||"rgba(79,195,247,0.14)",stroke:color,"stroke-width":1},g);
+  var ct=TX(g,x+w/2,y+hh/2+5,label,15.5,txtColor||color,{"text-anchor":"middle"});
+  ct.setAttribute("data-k","15.5");
+  return g;
+}
+function hdr(parent,x,y,w,text,color){
+  var g=E("g",{},parent);
+  E("rect",{x:x,y:y,width:w,height:52,rx:14,fill:"rgba(255,255,255,0.03)",stroke:color,"stroke-width":1.6},g);
+  TX(g,x+w/2,y+34,text,20,color,{"text-anchor":"middle","font-weight":700});
+  return g;
+}
+
+/* S1 */
+(function(){
+  var p=$("s1");
+  TX(p,640,272,"STP 生成树协议",50,"#eaf2ff",{"text-anchor":"middle","font-weight":700});
+  S.s1a=TX(p,640,326,"用动画把环，剪成一棵树",20,"#ffd54f",{"text-anchor":"middle",opacity:0});
+  S.s1b=TX(p,640,392,"选根桥 → 算代价 → 定角色 → 剪环",15,"#8fa0c8",{"text-anchor":"middle",opacity:0});
+  S.s1l=E("rect",{x:640,y:296,width:0,height:3,rx:1.5,fill:"#4fc3f7",opacity:0},p);
+})();
+
+/* S2 环路形成 */
+(function(){
+  var p=$("s2");
+  S.t2=mkTopo(p,[400,400],[840,240],[840,560]);
+  S.s2t=cap(p,250,252,168,"多一条备用线","#4fc3f7","rgba(79,195,247,0.14)","#9fd8ff");
+  S.s2r=E("g",{opacity:0},p);
+  E("circle",{cx:727,cy:400,r:104,fill:"none",stroke:"#ff5b6e","stroke-width":2,"stroke-dasharray":"6 8"},S.s2r);
+  TX(S.s2r,727,418,"环",22,"#ff5b6e",{"text-anchor":"middle","opacity":0.75});
+  TX(S.s2r,700,178,"环路闭合",14,"#ff9ba8",{"text-anchor":"middle","font-weight":700});
+  S.s2m=TX(p,640,592,"备份链路，同时也是环",13,"#7c89ad",{"text-anchor":"middle",opacity:0});
+  S.s2x=TX(p,856,340,"备 用 线",11,"#ff9ba8",{"opacity":0});
+})();
+
+/* S3 风暴机制：帧倍增 + 带宽柱 */
+(function(){
+  var p=$("s3");
+  hdr(p,380,20,520,"没有 TTL：帧越转越多","#ff5b6e");
+  S.t3=mkTopo(p,[400,400],[840,240],[840,560]);
+  S.pk3=[];var gg=E("g",{},p);
+  for(var i=0;i<56;i++){
+    var el=E("circle",{cx:-200,cy:-200,r:4.5,fill:"#ff5b6e",opacity:0},gg);
+    S.pk3.push({el:el,b:(i*0.29)%1,sp:0.7+(i%11)*0.02,t0:0.8+i*0.06});
+  }
+  S.c3=E("g",{opacity:0},p);
+  TX(S.c3,1000,196,"广播帧数量",12,"#7c89ad");
+  S.n3=TX(S.c3,1222,198,"×1",30,"#ff2d4b",{"text-anchor":"end","font-weight":700});
+  TX(S.c3,1000,262,"链路带宽",12,"#7c89ad");
+  S.bw3=TX(S.c3,1222,264,"5%",12,"#7c89ad",{"text-anchor":"end"});
+  E("rect",{x:1000,y:280,width:240,height:16,rx:8,fill:"rgba(255,255,255,0.10)"},S.c3);
+  S.bwf3=E("rect",{x:1000,y:280,width:12,height:16,rx:8,fill:"#4fc3f7"},S.c3);
+  S.ttl3=E("g",{opacity:0},p);
+  TX(S.ttl3,1000,350,"帧头没有 TTL 字段",12,"#ff8a99",{"font-weight":700});
+  TX(S.ttl3,1000,376,"二层帧不会过期，",11,"#c8d4f0");
+  TX(S.ttl3,1000,398,"所以每圈都多一份。",11,"#c8d4f0");
+})();
+
+/* S4 根因 */
+(function(){
+  var p=$("s4");
+  hdr(p,360,20,560,"风暴是结果，根因是「没有秩序」","#ffd54f");
+  S.mini=E("g",{opacity:1},p);
+  S.m4L=[];
+  [[360,420,640,260],[360,420,640,580],[640,260,640,580]].forEach(function(c){
+    S.m4L.push(E("line",{x1:c[0],y1:c[1],x2:c[2],y2:c[3],stroke:"#ff5b6e","stroke-width":2.5,"stroke-opacity":0.75},S.mini));
+  });
+  S.m4C=[];
+  [["SW1",360,420],["SW2",640,260],["SW3",640,580]].forEach(function(a){
+    S.m4C.push(E("circle",{cx:a[1],cy:a[2],r:34,fill:"rgba(255,91,110,0.18)",stroke:"#ff5b6e","stroke-width":1.6},S.mini));
+    TX(S.mini,a[1],a[2]+5,a[0],13,"#ffd6da",{"text-anchor":"middle","font-weight":700});
+  });
+    S.m4q=TX(p,546,432,"?",44,"#ff5b6e",{"text-anchor":"middle","font-weight":700,opacity:0});
+  S.m4P=[];var pg4=E("g",{},S.mini);
+  for(var i4=0;i4<9;i4++){
+    var e4=E("circle",{cx:-200,cy:-200,r:3.2,fill:"#ff6b7c",opacity:0},pg4);
+    S.m4P.push({el:e4,b:(i4*0.29)%1,sp:0.55+(i4%5)*0.06});
+  }
+  E("line",{x1:744,y1:264,x2:744,y2:470,stroke:"#2b3a6b","stroke-width":1,"stroke-opacity":0.9},p);
+  S.qa=TX(p,790,318,"① 谁当中心？",20,"#eaf2ff",{"font-weight":700,opacity:0});
+  S.qb=TX(p,790,392,"② 哪条口该停下？",20,"#eaf2ff",{"font-weight":700,opacity:0});
+  S.qby=TX(p,790,452,"—— 这两个问题，STP 一次答完",13,"#ffd54f",{opacity:0});
+})();
+
+/* S5 根桥比较表 */
+(function(){
+  var p=$("s5");
+  hdr(p,330,20,620,"第一步：用 Bridge ID 比出根桥","#4fc3f7");
+  function sbox(cx,cy,nm,bid){
+    var g=E("g",{},p);
+    E("rect",{x:cx-62,y:cy-48,width:124,height:96,rx:10,fill:"#16203f",stroke:"#4fc3f7","stroke-width":2},g);
+    TX(g,cx,cy-2,nm,21,"#eaf2ff",{"text-anchor":"middle","font-weight":700});
+    TX(g,cx,cy+28,bid,10,"#8fa0c8",{"text-anchor":"middle"});
+    return g;
+  }
+  S.b5a=sbox(200,240,"SW1","32768 · 0001");S.b5b=sbox(200,400,"SW2","32768 · 0002");S.b5c=sbox(200,560,"SW3","32768 · 0003");
+
+  var pan=E("g",{},p);
+  TX(pan,340,180,"Bridge ID = 前 2 字节优先级 + 后 6 字节 MAC",13,"#9fb3e8");
+  ["SW1","SW2","SW3"].forEach(function(n,i){TX(pan,520+i*240,234,n,15,"#9fd8ff",{"text-anchor":"middle","font-weight":700});});
+  E("line",{x1:330,y1:250,x2:1240,y2:250,stroke:"#26315c","stroke-width":1},pan);
+
+  S.r5a=E("g",{opacity:0},pan);
+  TX(S.r5a,340,306,"优先级",13,"#c8d4f0");
+  ["32768","32768","32768"].forEach(function(v,i){TX(S.r5a,520+i*240,306,v,17,"#ffd54f",{"text-anchor":"middle","font-weight":700});});
+  S.eq5=TX(pan,1150,306,"全部相同",13,"#8fa0c8",{"text-anchor":"end",opacity:0});
+  S.ln5=E("line",{x1:330,y1:330,x2:1240,y2:330,stroke:"#26315c","stroke-width":1,opacity:0},pan);
+  [640,880].forEach(function(x){E("line",{x1:x,y1:250,x2:x,y2:404,stroke:"#1c2547","stroke-width":1},pan);});
+
+  S.r5b=E("g",{opacity:0},pan);
+  TX(S.r5b,340,382,"MAC 末位",13,"#c8d4f0");
+  S.m5=[];
+  ["01","02","03"].forEach(function(v,i){
+    var t=TX(S.r5b,520+i*240,382,v,17,"#c8d4f0",{"text-anchor":"middle","font-weight":700});
+    S.m5.push(t);
+  });
+  S.win5=TX(pan,340,470,"打平 → 比 MAC → 01 最小 → SW1 为根桥",15,"#37d67a",{opacity:0});
+  S.scan5=E("rect",{x:332,y:252,width:706,height:30,rx:15,fill:"#5fa8ff",opacity:0},pan);
+  S.crown5=TX(p,200,172,"👑 根桥",14,"#ffd54f",{"text-anchor":"middle","font-weight":700,opacity:0});
+})();
+
+/* S6 BPDU：三台 Root ID 被改写 */
+(function(){
+  var p=$("s6");
+  hdr(p,400,20,480,"第二步：用 BPDU 把 Root ID 统一","#ffd54f");
+  S.t6=mkTopo(p,[400,400],[840,240],[840,560]);
+  S.bp=a=>a;
+  S.b1=badge(p,"BPDU",80);S.b2=badge(p,"BPDU",80);S.b3=badge(p,"BPDU",80);
+
+  function rootTag(x,y){
+    var g=E("g",{opacity:0},p);
+    E("rect",{x:x-6,y:y-3,width:120,height:32,rx:7,fill:"rgba(79,195,247,0.12)",stroke:"#4fc3f7","stroke-width":1},g);
+    var t=TX(g,x+54,y+17,"",11.5,"#9fd8ff",{"text-anchor":"middle"});
+    t.setAttribute("data-k","16.5");
+    return {g:g,t:t};
+  }
+  S.r1=rootTag(516,398);S.r2=rootTag(786,150);S.r3=rootTag(646,560);
+
+  var card=S.card6=E("g",{opacity:0},p);
+  E("rect",{x:1020,y:180,width:236,height:300,rx:12,fill:"rgba(24,31,64,0.82)",stroke:"#4fc3f7","stroke-opacity":0.3,"stroke-width":1},card);
+  TX(card,1038,206,"BPDU 报文字段",12,"#9fd8ff",{"font-weight":700});
+  E("line",{x1:1038,y1:218,x2:1246,y2:218,stroke:"#1e2750","stroke-width":1},card);
+  var fs=[["Root ID","根桥编号，越小越优"],["Path Cost","我到根桥的累计代价"],["Sender","发送者自己的 Bridge ID"],["Port ID","发送者端口，用来认口"],["Hello 2s","每 2 秒发一次"]];
+  S.f6=[];
+  fs.forEach(function(f,i){
+    var g=E("g",{opacity:0},card);
+    TX(g,1038,246+i*54,f[0],11,"#ffd54f",{"font-weight":700});
+    TX(g,1038,262+i*54,f[1],10,"#9fb3e8");
+    S.f6.push(g);
+  });
+  S.rd=TX(p,1100,516,"",12,"#ffd54f",{"text-anchor":"middle",opacity:0});
+})();
+
+/* S7 算代价，定端口角色 */
+(function(){
+  var p=$("s7");
+  hdr(p,380,20,520,"第三步：算代价，选代价最小的口","#a78bfa");
+  S.t7=mkTopo(p,[400,400],[840,240],[840,560]);
+  S.nd7=[[400,400],[840,240],[840,560]];
+  S.f7a=mkFlow(p,[[400,400],[840,240]],"#7fe3ff",4,2.8);
+  S.f7b=mkFlow(p,[[400,400],[840,560]],"#7fe3ff",4,2.8);
+  S.f7c=mkFlow(p,[[840,240],[840,560]],"#7fe3ff",4,2.8);
+
+  function costDot(x,y){
+    var g=E("g",{opacity:0},p);
+    E("circle",{cx:x,cy:y,r:12,fill:"rgba(255,213,79,0.18)",stroke:"#ffd54f","stroke-width":1.2},g);
+    TX(g,x,y+5,"1",11,"#ffd54f",{"text-anchor":"middle","font-weight":700});
+    return g;
+  }
+  S.cd1=costDot(620,318);S.cd2=costDot(620,482);S.cd3=costDot(840,400);
+
+  S.rc1=cap(p,336,318,110,"root cost 0","#ffd54f","rgba(255,213,79,0.14)","#ffd54f");
+  S.rc2=cap(p,908,296,110,"root cost 1","#ffd54f","rgba(255,213,79,0.14)","#ffd54f");
+  S.rc3=cap(p,908,588,110,"root cost 1","#ffd54f","rgba(255,213,79,0.14)","#ffd54f");
+
+  var card=E("g",{opacity:0},p);S.card7=card;
+  E("rect",{x:40,y:150,width:292,height:340,rx:12,fill:"rgba(24,31,64,0.82)",stroke:"#a78bfa","stroke-opacity":0.35,"stroke-width":1},card);
+  TX(card,60,182,"SW3 该怎么走？",13,"#c4b5fd",{"font-weight":700});
+  TX(card,60,206,"每条链路代价 = 1",10,"#7c89ad");
+  S.w7a=TX(card,60,262,"经 SW1：1",15,"#ffd54f",{opacity:0});
+  S.w7b=TX(card,60,320,"经 SW2：1 + 1 = 2",15,"#c8d4f0",{opacity:0});
+  S.w7c=TX(card,60,380,"选更小的 → 走 SW1",14,"#37d67a",{opacity:0});
+  E("line",{x1:60,y1:410,x2:312,y2:410,stroke:"#1e2750","stroke-width":1},card);
+  S.w7d=TX(card,60,442,"根端口：SW3 到 SW1 那个口",11,"#c8d4f0",{opacity:0});
+  S.w7e=TX(card,60,466,"另一个口 → 阻塞（非指定）",11,"#ff9ba8",{opacity:0});
+
+  S.blk7=E("g",{opacity:0},p);
+  E("circle",{cx:840,cy:400,r:17,fill:"none",stroke:"#ff5b6e","stroke-width":2},S.blk7);
+  E("line",{x1:829,y1:389,x2:851,y2:411,stroke:"#ff5b6e","stroke-width":2},S.blk7);
+})();
+
+/* S8 阻塞不等于断开 */
+(function(){
+  var p=$("s8");
+  hdr(p,400,20,480,"阻塞：逻辑拦，物理通","#ff5b6e");
+  S.t8=mkTopo(p,[400,400],[840,240],[840,560]);
+  S.f8=E("circle",{r:7,fill:"#ff5b6e",opacity:0},p);
+  S.bb8=badge(p,"BPDU",80);
+  S.n8a=cap(p,940,300,220,"业务帧：被拦下","#ff5b6e","rgba(255,91,110,0.14)","#ff9ba8");
+  S.n8b=cap(p,940,384,220,"BPDU：照样通过","#37d67a","rgba(55,214,122,0.14)","#7ee2ab");
+})();
+
+/* S9 状态机 + 计时环 */
+(function(){
+  var p=$("s9");
+  hdr(p,380,20,520,"第四步：等够时间才敢放行","#4fc3f7");
+  S.t9=mkTopo(p,[460,400],[900,240],[900,560]);
+  var rows=[["Blocking","不转发，只听 BPDU",""],["Listening","听 BPDU，不学 MAC","15"],["Learning","学 MAC，仍不转发","15"],["Forwarding","开始转发业务帧",""],["Disabled","人为关闭",""]];
+  S.st=[];
+  rows.forEach(function(r,i){
+    var y=178+i*74;
+    var g=E("g",{},p);
+    var rect=E("rect",{x:56,y:y,width:276,height:62,rx:10,fill:"rgba(24,31,64,0.7)",stroke:"#26315c","stroke-width":1},g);
+    var bar=E("rect",{x:56,y:y,width:4,height:62,rx:2,fill:"#4fc3f7"},g);
+    var nm=TX(g,76,y+27,r[0],15,"#8fa0c8",{"font-weight":700});
+    var ds=TX(g,76,y+47,r[1],11,"#7c89ad");
+    var ring=E("circle",{cx:304,cy:y+31,r:13,fill:"none",stroke:"#ffd54f","stroke-width":2.5,"stroke-dasharray":"81.7 81.7","stroke-dashoffset":81.7,opacity:0},g);
+    var rt=TX(g,304,y+35,"",11,"#ffffff",{"text-anchor":"middle","font-weight":700,opacity:0});
+    S.st.push({g:g,rect:rect,bar:bar,name:nm,desc:ds,ring:ring,rt:rt});
+  });
+  S.note9=TX(p,300,566,"Listening 与 Learning 各 15 秒，合计约 30 秒",11,"#7c89ad",{opacity:0});
+})();
+
+/* S10 故障切换 */
+(function(){
+  var p=$("s10");
+  hdr(p,380,20,520,"最后一环：断了之后怎么接回去","#37d67a");
+  S.t10=mkTopo(p,[400,400],[840,240],[840,560]);
+  S.x10=E("g",{opacity:0},p);
+  E("line",{x1:596,y1:300,x2:644,y2:340,stroke:"#ff5b6e","stroke-width":3},S.x10);
+  E("line",{x1:644,y1:300,x2:596,y2:340,stroke:"#ff5b6e","stroke-width":3},S.x10);
+  S.hello10=TX(p,838,308,"直连断 → 立即感知",12,"#ff9ba8",{"text-anchor":"start",opacity:0});
+  S.ring10=E("circle",{cx:876,cy:342,r:16,fill:"none",stroke:"#ffd54f","stroke-width":3,"stroke-dasharray":"100.5 100.5","stroke-dashoffset":100.5,opacity:0},p);
+  S.rt10=TX(p,876,346,"30",10,"#ffffff",{"text-anchor":"middle","font-weight":700,opacity:0});
+  S.unlock10=cap(p,180,468,200,"备份口解锁：再等 30 秒","#37d67a","rgba(55,214,122,0.16)","#7ee2ab");
+  S.f10=E("circle",{r:6,fill:"#37d67a",opacity:0},p);
+})();
+
+/* S16 练习引导：与后面三题一一对应的题目索引 */
+(function(){
+  var p=$("s16");
+  hdr(p,380,20,520,"随堂练习","#37d67a");
+  TX(p,640,132,"三道题，考的就是刚才推过的步骤",15,"#8fa0c8",{"text-anchor":"middle"});
+  var cards=[["第 1 题","STP 是干什么的","把环剪成一棵无环的树","#4fc3f7"],
+             ["第 2 题","选根桥先比什么","先比优先级，再比 MAC","#ffd54f"],
+             ["第 3 题","阻塞口是什么状态","逻辑阻断，仍收 BPDU","#ff7b8a"]];
+  S.c16=[];
+  cards.forEach(function(t,i){
+    var g=E("g",{opacity:0},p);
+    var x=110+i*356;
+    E("rect",{x:x,y:206,width:324,height:196,rx:12,fill:"rgba(24,31,64,0.75)",stroke:t[3],"stroke-width":1.4,"stroke-opacity":0.5},g);
+    E("rect",{x:x,y:206,width:324,height:4,rx:2,fill:t[3]},g);
+    var tag=TX(g,x+24,258,t[0],14,"#8fa0c8");
+    tag.setAttribute("data-k","14");
+    var hd=TX(g,x+24,302,t[1],21,"#eaf2ff",{"font-weight":700});
+    hd.setAttribute("data-k","21");
+    var sm=TX(g,x+24,344,t[2],14,"#a7b6d6");
+    sm.setAttribute("data-k","14");
+    S.c16.push({g:g,c:t[3]});
+  });
+  var tip=TX(p,640,470,"三题都在这段里，一题一题讲",15,"#ffd54f",{"text-anchor":"middle",opacity:0});
+  tip.setAttribute("data-k","15");
+  S.t16=tip;
+})();
+
+/* S17-S19 三题 */
+function buildQuiz(p,idx,q,opts,exp1,exp2){
+  var o={cards:[]};
+  var bg=E("g",{opacity:0},p);
+  E("rect",{x:96,y:56,width:92,height:30,rx:8,fill:"rgba(79,195,247,0.12)",stroke:"#4fc3f7","stroke-width":1},bg);
+  TX(bg,142,77,"第 "+idx+" 题",13,"#9fd8ff",{"text-anchor":"middle","font-weight":700});
+  o.tag=bg;
+  o.q=TX(p,640,122,q,25,"#eaf2ff",{"text-anchor":"middle","font-weight":700,opacity:0});
+  opts.forEach(function(t,i){
+    var g=E("g",{opacity:0},p),y=172+i*78;
+    var ph=E("rect",{x:190,y:y,width:900,height:64,rx:10,fill:"none",stroke:"#2b3762","stroke-width":1,"stroke-dasharray":"7 7",opacity:0},g);
+    var rect=E("rect",{x:190,y:y,width:900,height:64,rx:10,fill:"rgba(24,31,64,0.6)",stroke:"#26315c","stroke-width":1.2},g);
+    var cir=E("circle",{cx:230,cy:y+32,r:17,fill:"rgba(79,195,247,0.12)",stroke:"#4fc3f7","stroke-width":1},g);
+    var lt2=TX(g,230,y+38,String.fromCharCode(65+i),15,"#9fd8ff",{"text-anchor":"middle","font-weight":700});
+    var tx=TX(g,262,y+38,t,17,"#dfe8ff",{"font-weight":500});
+    var mk=TX(g,1062,y+38,"",20,"#37d67a",{"text-anchor":"middle","font-weight":700,opacity:0});
+    o.cards.push({g:g,rect:rect,cir:cir,letter:lt2,tx:tx,mk:mk,ph:ph});
+  });
+  o.bar=E("rect",{x:540,y:152,width:0,height:3,rx:1.5,fill:"#4fc3f7",opacity:0},p);
+  o.ans=TX(p,640,440,"",20,"#37d67a",{"text-anchor":"middle","font-weight":700,opacity:0});
+  o.e1=TX(p,640,498,exp1,17.5,"#a8bce8",{"text-anchor":"middle",opacity:0});
+  o.e2=TX(p,640,534,exp2,17.5,"#a8bce8",{"text-anchor":"middle",opacity:0});
+  return o;
+}
+function animQuiz(o,lt,ai){
+  setO(o.tag,tw(lt,0,0.5));
+  setO(o.q,tw(lt,0.15,0.85));
+  var bp=c01((lt-0.5)/3.2);
+  o.bar.setAttribute("width",(210*bp).toFixed(1));
+  o.bar.setAttribute("x",(640-105*bp).toFixed(1));
+  o.bar.setAttribute("opacity",lt<4.2?(0.22+0.5*Math.abs(Math.sin(lt*2.4))).toFixed(2):"0");
+  var ct=[3.9,6.9,10.9];
+  o.cards.forEach(function(c,i){
+    setO(c.g,tw(lt,ct[i],ct[i]+0.6));
+    var on=lt>0.9&&lt<ct[i]+0.2;
+    c.ph.setAttribute("opacity",on?(0.14+0.12*Math.abs(Math.sin(lt*1.8+i*1.1))).toFixed(3):"0");
+  });
+  if(lt<14.9&&lt>3.9){
+    var ri=lt<7?0:(lt<11?1:2);
+    o.cards.forEach(function(c,i){
+      var cur=(i===ri);
+      c.rect.setAttribute("stroke",cur?"#6fc9f5":"#232c52");
+      c.rect.setAttribute("stroke-width",cur?(1.6+0.9*Math.abs(Math.sin(lt*3.1))).toFixed(2):"1.2");
+      c.rect.setAttribute("fill",cur?"rgba(79,195,247,0.10)":"rgba(24,31,64,0.55)");
+      c.cir.setAttribute("fill",cur?"rgba(79,195,247,0.30)":"rgba(79,195,247,0.12)");
+      c.cir.setAttribute("stroke",cur?"#8fd9ff":"#4fc3f7");
+    });
+  }
+  if(lt>14.9){
+    o.cards.forEach(function(c,i){
+      var right=(i===ai);
+      c.rect.setAttribute("stroke",right?"#37d67a":"#232c52");
+      c.rect.setAttribute("fill",right?"rgba(55,214,122,0.14)":"rgba(24,31,64,0.3)");
+      c.rect.setAttribute("stroke-width",right?"2":"1");
+      c.g.setAttribute("opacity",right?"1":"0.42");
+      c.mk.textContent=right?"✓":"";
+      c.mk.setAttribute("opacity",right?(0.65+0.35*Math.abs(Math.sin(lt*3))).toFixed(2):"0");
+    });
+  }
+  if(lt>15.0){o.ans.textContent="答案是 "+String.fromCharCode(65+ai);}
+  setO(o.ans,tw(lt,15.0,15.8));
+  setO(o.e1,tw(lt,17.5,18.4));
+  setO(o.e2,tw(lt,22.0,22.8));
+}
+(function(){
+  S.q17=buildQuiz($("s17"),1,"STP 协议的主要作用是？",
+    ["防止三层路由环路","防止二层交换环路、广播风暴","实现负载均衡"],
+    "STP 在二层，靠 BPDU 把环剪成一棵树。",
+    "三层环路归 TTL 管，与 STP 无关。");
+})();
+(function(){
+  S.q18=buildQuiz($("s18"),2,"STP 选举根桥，优先比较什么？",
+    ["MAC 地址","交换机优先级，也就是桥优先级","端口带宽"],
+    "先比桥优先级，数值越小越优先。",
+    "优先级完全相同，才比 MAC 地址。");
+})();
+(function(){
+  S.q19=buildQuiz($("s19"),3,"STP 阻塞端口，描述正确的是？",
+    ["物理网线被断开","逻辑阻断，但仍监听 BPDU 报文","阻塞端口永远不会转发任何报文"],
+    "物理线是通的，只是不转发业务帧。",
+    "它照样收 BPDU，故障后能顶上来。");
+})();
+/* S20 收尾 */
+(function(){
+  var p=$("s20");
+  S.t20a=TX(p,640,300,"三题讲完",44,"#eaf2ff",{"text-anchor":"middle","font-weight":700,opacity:0});
+  S.t20b=TX(p,640,378,"防环 · 选根桥 · 留冗余",22,"#ffd54f",{"text-anchor":"middle","font-weight":700,opacity:0});
+  S.t20c=TX(p,640,440,"这就是 STP 的全部核心",15,"#8fa0c8",{"text-anchor":"middle",opacity:0});
+})();
+
+/* S11 小结：环 → 树 */
+(function(){
+  var p=$("s11");
+  hdr(p,330,20,620,"STP 做的三件事","#ffd54f");
+  var L=E("g",{},p);
+  E("line",{x1:150,y1:310,x2:250,y2:240,stroke:"#ff5b6e","stroke-width":2.5,"stroke-opacity":0.7},L);
+  E("line",{x1:150,y1:310,x2:250,y2:400,stroke:"#ff5b6e","stroke-width":2.5,"stroke-opacity":0.7},L);
+  E("line",{x1:250,y1:240,x2:250,y2:400,stroke:"#ff5b6e","stroke-width":2.5,"stroke-opacity":0.7},L);
+  [[150,310],[250,240],[250,400]].forEach(function(a){
+    E("circle",{cx:a[0],cy:a[1],r:17,fill:"rgba(255,91,110,0.18)",stroke:"#ff5b6e","stroke-width":1.4},L);
+  });
+  S.p11a=[];S.p11b=[];
+  for(var i11=0;i11<7;i11++){
+    S.p11a.push({el:E("circle",{cx:-9,cy:-9,r:2.8,fill:"#ff6b7c",opacity:0.8},L),b:(i11/7)});
+    S.p11b.push({el:E("circle",{cx:-9,cy:-9,r:2.8,fill:"#7ee2ab",opacity:0.8},R),b:(i11/7)});
+  }
+  TX(L,200,452,"环：三条线都通",13,"#ff9ba8",{"text-anchor":"middle"});
+  S.arw11=TX(p,320,318,"→",28,"#ffd54f",{"text-anchor":"middle"});
+
+
+  var R=E("g",{},p);
+  E("line",{x1:390,y1:310,x2:490,y2:240,stroke:"#37d67a","stroke-width":2.5},R);
+  E("line",{x1:390,y1:310,x2:490,y2:400,stroke:"#37d67a","stroke-width":2.5},R);
+  E("line",{x1:490,y1:240,x2:490,y2:400,stroke:"#5a6488","stroke-width":2,"stroke-dasharray":"7 6","stroke-opacity":0.55},R);
+  [[390,310],[490,240],[490,400]].forEach(function(a){
+    E("circle",{cx:a[0],cy:a[1],r:17,fill:"rgba(55,214,122,0.16)",stroke:"#37d67a","stroke-width":1.4},R);
+  });
+  TX(R,490,452,"树：留一条备用",13,"#7ee2ab",{"text-anchor":"middle"});
+
+  S.sum=[];
+  [["① 选根桥：Bridge ID 最小者胜","先比前 2 字节优先级，再比 MAC"],
+   ["② 算代价：到根桥累计 cost 最小","定出根端口，其余口做指定/阻塞"],
+   ["③ 剪环：其余口阻塞，业务不转发","冗余保留，逻辑上不再成环"]].forEach(function(t,i){
+    var g=E("g",{opacity:0},p);
+    var y=250+i*96;
+    E("rect",{x:648,y:y-26,width:600,height:76,rx:10,fill:"rgba(24,31,64,0.62)",stroke:"#26315c","stroke-width":1},g);
+    TX(g,668,y,t[0],17,"#eaf2ff",{"font-weight":700});
+    TX(g,668,y+28,t[1],12.5,"#8fa0c8");
+    S.sum.push(g);
+  });
+})();
+
+/* S12 风暴的代价 */
+(function(){
+  var p=$("s12");
+  hdr(p,340,20,600,"风暴的代价：不只是变慢","#ff5b6e");
+  S.t12=mkTopo(p,[400,400],[840,240],[840,560]);
+  var card=E("g",{},p);
+  E("rect",{x:960,y:150,width:300,height:400,rx:12,fill:"rgba(24,31,64,0.8)",stroke:"#ff5b6e","stroke-opacity":0.3,"stroke-width":1},card);
+  TX(card,980,182,"被风暴拖垮的三件事",13,"#ff9ba8",{"font-weight":700});
+  S.r12=[];
+  [["CPU 被广播帧占满","正常报文排不上队"],["MAC 表被反复覆盖","表项乱跳，转发跟着错"],["端口灯全部狂闪","链路利用率跑到 100%"]].forEach(function(t,i){
+    var g=E("g",{opacity:0},card);
+    var y=232+i*92;
+    E("rect",{x:980,y:y-14,width:6,height:6,rx:3,fill:"#ff5b6e"},g);
+    TX(g,996,y,t[0],13.5,"#ffd0d6",{"font-weight":700});
+    TX(g,996,y+22,t[1],11,"#8fa0c8");
+    S.r12.push(g);
+  });
+  TX(card,980,476,"CPU 占用",14,"#8fa0c8");
+  E("rect",{x:980,y:492,width:186,height:12,rx:6,fill:"rgba(255,255,255,0.10)"},card);
+  S.cpu12=E("rect",{x:980,y:492,width:20,height:12,rx:6,fill:"#4fc3f7"},card);
+  S.cpuT=TX(card,1174,504,"20%",13,"#ff9ba8",{"font-weight":700});
+
+  /* 风暴粒子：沿线狂涌 */
+  S.pk12=[];var gg=E("g",{},p);
+  for(var q=0;q<44;q++){
+    var el=E("circle",{cx:-200,cy:-200,r:3.4,fill:"#ff5b6e",opacity:0},gg);
+    S.pk12.push({el:el,b:(q*0.137)%1,sp:1.35+(q%9)*0.09});
+  }
+  /* 端口灯：狂闪 */
+  S.lamp12=[];
+  [[444,374],[884,214],[884,534]].forEach(function(c2){
+    E("circle",{cx:c2[0],cy:c2[1],r:7,fill:"rgba(255,91,110,0.20)"},p);
+    S.lamp12.push(E("circle",{cx:c2[0],cy:c2[1],r:3.6,fill:"#ff2d4b",opacity:0.4},p));
+  });
+})();
+
+/* S13 等价路径：端口 ID 决胜 + 三种端口 */
+(function(){
+  var p=$("s13");
+  var hA=E("g",{},p);S.hA13=hA;
+  hdr(hA,380,20,520,"两条一样快，怎么选？","#4fc3f7");
+  S.gA13=E("g",{},p);
+  function node(g,x,y,t,r,fill,color){
+    E("circle",{cx:x,cy:y,r:r||30,fill:fill,stroke:color,"stroke-width":1.8},g);
+    TX(g,x,y+5,t,11.5,color,{"text-anchor":"middle","font-weight":700});
+  }
+  var A=S.gA13;
+  S.nd13=[[150,370],[500,280],[500,460],[860,370]];
+  S.f13a=mkFlow(A,[[150,370],[500,280],[860,370]],"#7fe3ff",5,3);
+  S.f13b=mkFlow(A,[[150,370],[500,460],[860,370]],"#ffd54f",5,3);
+  [[150,370,500,280],[500,280,860,370],[150,370,500,460],[500,460,860,370]].forEach(function(a){
+    E("line",{x1:a[0],y1:a[1],x2:a[2],y2:a[3],stroke:"#4fc3f7","stroke-width":2.2,"stroke-opacity":0.55},A);
+  });
+  node(A,150,370,"ROOT",40,"rgba(255,213,79,0.18)","#ffd54f");
+  node(A,500,280,"SW-A",36,"rgba(79,195,247,0.14)","#4fc3f7");
+  node(A,500,460,"SW-B",36,"rgba(79,195,247,0.14)","#4fc3f7");
+  node(A,860,370,"SW3",40,"rgba(79,195,247,0.16)","#9fd8ff");
+  TX(A,320,296,"cost 1",10.5,"#7c89ad",{"text-anchor":"middle"});
+  TX(A,320,476,"cost 1",10.5,"#7c89ad",{"text-anchor":"middle"});
+  TX(A,690,308,"cost 1",10.5,"#7c89ad",{"text-anchor":"middle"});
+  TX(A,690,424,"cost 1",10.5,"#7c89ad",{"text-anchor":"middle"});
+  S.pi13=[];
+  S.pi13.push(cap(A,930,290,140,"端口 128.1","#37d67a","rgba(55,214,122,0.14)","#7ee2ab"));
+  S.pi13.push(cap(A,930,420,140,"端口 128.5","#8fa0c8","rgba(143,160,200,0.12)","#c8d4f0"));
+  S.win13=TX(A,620,566,"两个方向都是 2 → 比端口 ID → 小的赢",13,"#37d67a",{"text-anchor":"middle",opacity:0});
+
+  var hB=E("g",{opacity:0},p);S.hB13=hB;
+  hdr(hB,360,20,560,"三种端口，一次分清","#4fc3f7");
+  S.gB13=E("g",{opacity:0},p);
+  [["根端口 Root Port","非根桥上，到根桥代价最小的那个口","每台非根桥只有一个","#37d67a"],
+   ["指定端口 Designated","每条链路里，靠根桥那一侧的那个口","朝下转发，负责送帧出去","#4fc3f7"],
+   ["阻塞端口 Non-designated","剩下的口，不让业务帧过","只收 BPDU，随时准备接管","#ff5b6e"]].forEach(function(t,i){
+    var g=E("g",{opacity:0},S.gB13);
+    var y=190+i*130;
+    E("rect",{x:200,y:y,width:840,height:108,rx:12,fill:"rgba(24,31,64,0.72)",stroke:t[3],"stroke-opacity":0.45,"stroke-width":1.4},g);
+    E("rect",{x:200,y:y,width:5,height:108,rx:2.5,fill:t[3]},g);
+    TX(g,228,y+34,t[0],16,t[3],{"font-weight":700});
+    TX(g,228,y+62,t[1],12.5,"#c8d4f0");
+    TX(g,228,y+86,t[2],11,"#8fa0c8");
+    S["t13"+i]=g;
+  });
+})();
+
+/* S14 为什么新口不能马上转发 */
+(function(){
+  var p=$("s14");
+  hdr(p,360,20,560,"新口为什么不能马上转发？","#ffd54f");
+  var T=E("g",{},p);
+  E("rect",{x:300,y:290,width:150,height:100,rx:10,fill:"#16203f",stroke:"#4fc3f7","stroke-width":2},T);
+  TX(T,375,350,"SW1",16,"#eaf2ff",{"text-anchor":"middle","font-weight":700});
+  E("rect",{x:790,y:290,width:150,height:100,rx:10,fill:"#16203f",stroke:"#4fc3f7","stroke-width":2},T);
+  TX(T,865,350,"SW3",16,"#eaf2ff",{"text-anchor":"middle","font-weight":700});
+  S.ln14=E("line",{x1:450,y1:340,x2:790,y2:340,stroke:"#4fc3f7","stroke-width":2.6,"stroke-opacity":0.4},T);
+  TX(T,620,436,"新插上的一条链路",13,"#6b86bd",{"text-anchor":"middle","font-weight":600});
+  E("circle",{cx:450,cy:340,r:3.6,fill:"#0e1730",stroke:"#4fc3f7","stroke-width":1.6},T);
+  E("circle",{cx:790,cy:340,r:3.6,fill:"#0e1730",stroke:"#4fc3f7","stroke-width":1.6},T);
+  S.loop14=E("g",{opacity:0},p);
+  E("ellipse",{cx:620,cy:340,rx:96,ry:56,fill:"none",stroke:"#ff5b6e","stroke-width":2.4,"stroke-dasharray":"12 8"},S.loop14);
+  TX(S.loop14,620,268,"环又回来了",13,"#ff9ba8",{"text-anchor":"middle","font-weight":700});
+  S.note14=TX(p,620,236,"两端同时放开，环立刻重现",13,"#ffd54f",{"text-anchor":"middle",opacity:0});
+  S.bar14=[];
+  [["Listening","只听 BPDU，不建 MAC 表","#ffd54f",470],["Learning","建 MAC 表，但仍不转发","#4fc3f7",540]].forEach(function(t,i){
+    var g=E("g",{opacity:0},p);
+    TX(g,300,t[3]-8,t[0]+"  15 秒",13,"#eaf2ff",{"font-weight":700});
+    TX(g,470,t[3]-8,t[1],11,"#8fa0c8");
+    E("rect",{x:300,y:t[3],width:400,height:12,rx:6,fill:"rgba(255,255,255,0.10)"},g);
+    var fill=E("rect",{x:300,y:t[3],width:2,height:12,rx:6,fill:t[2]},g);
+    S.bar14.push({g:g,f:fill});
+  });
+})();
+
+/* S15 收尾：根桥可以人为指定 */
+(function(){
+  var p=$("s15");
+  hdr(p,340,20,600,"根桥可以人为指定","#a78bfa");
+  S.t15=mkTopo(p,[400,400],[840,240],[840,560]);
+  S.nd15=[[400,400],[840,240],[840,560]];
+  S.f15=mkFlow(p,[[400,400],[840,240],[840,560],[400,400]],"#7ee2ab",7,2.8);
+  S.pw1=TX(p,400,470,"优先级 32768",11,"#8fa0c8",{"text-anchor":"middle"});
+  S.pw2=TX(p,916,250,"优先级 32768",11,"#8fa0c8",{"text-anchor":"start"});
+  S.cr15=TX(p,400,326,"👑 根桥",12,"#ffd54f",{"text-anchor":"middle","font-weight":700});
+  S.pw3=TX(p,916,566,"优先级 32768",11,"#8fa0c8",{"text-anchor":"start"});
+  S.tip15=TX(p,560,120,"根桥最好放在网络中心，不是性能最强的那台",18,"#c4b5fd",{"text-anchor":"middle",opacity:0});
+  S.tip15b=TX(p,560,154,"优先级只能按 4096 的整数倍调：0、4096、8192",17,"#7c89ad",{"text-anchor":"middle",opacity:0});
+})();
+
+/* S15b 原理小结：四步串成一条线 */
+(function(){
+  var p=$("s15b");
+  hdr(p,300,20,680,"原理小结：四步走完一棵树","#37d67a");
+  S.sb=[];
+  [["①","选根桥","Bridge ID 最小者胜：先比优先级，再比 MAC","#4fc3f7"],
+   ["②","算代价","到根桥累计 cost 最小的那个口，是根端口","#ffd54f"],
+   ["③","定角色","每条链路靠根桥那一侧，是指定端口","#a78bfa"],
+   ["④","剪环","其余口阻塞：逻辑断开，物理线还通","#37d67a"]].forEach(function(t,i){
+    var g=E("g",{opacity:0},p);
+    var y=134+i*96;
+    E("rect",{x:180,y:y,width:920,height:84,rx:12,fill:"rgba(24,31,64,0.62)",stroke:"#26315c","stroke-width":1},g);
+    var bar=E("rect",{x:180,y:y+14,width:5,height:0,rx:2.5,fill:t[3]},g);
+    E("circle",{cx:232,cy:y+42,r:21,fill:"rgba(14,23,48,0.9)",stroke:t[3],"stroke-width":1.6},g);
+    TX(g,232,y+50,t[0],19,t[3],{"text-anchor":"middle","font-weight":700});
+    TX(g,276,y+37,t[1],22,"#eaf2ff",{"font-weight":700});
+    TX(g,276,y+67,t[2],19,"#a8bce8");
+    S.sb.push({g:g,bar:bar,y:y});
+  });
+  S.sbPh=[];
+  for(var q=0;q<4;q++){
+    var ph=E("rect",{x:180,y:134+q*96,width:920,height:84,rx:12,fill:"rgba(24,31,64,0.22)",stroke:"#2b375f","stroke-width":1,"stroke-dasharray":"9 7",opacity:0.75},p);
+    S.sbPh.push(ph);
+  }
+  S.sbF=mkFlow(p,[[960,0],[1040,0]],"#37d67a",4,2.6);
+  S.sbSum=TX(p,640,584,"四步走完：环变树，断了自动接管。",20,"#7ee2ab",{"text-anchor":"middle","opacity":0});
+  S.sbLine=E("line",{x1:640,y1:606,x2:640,y2:606,stroke:"#37d67a","stroke-width":2,"stroke-opacity":0.45},p);
+})();
+
+/* ===== 时间轴 ===== */
+var SC=[[0,240,"s1"],[240,540,"s2"],[540,1200,"s3"],[1200,1740,"s12"],[1740,2100,"s4"],[2100,3000,"s5"],[3000,3600,"s6"],[3600,4320,"s7"],[4320,4920,"s13"],[4920,5280,"s8"],[5280,5760,"s14"],[5760,6240,"s9"],[6240,6840,"s10"],[6840,7080,"s11"],[7080,7560,"s15"],[7560,8160,"s15b"],[8160,8340,"s16"],[8340,9120,"s17"],[9120,9900,"s18"],[9900,10680,"s19"],[10680,10800,"s20"]];
+var SUBS=[
+  [0,120,"同学们好，今天讲 STP，生成树协议。"],
+  [120,240,"先看它要解决的问题。"],
+  [240,360,"为了可靠，两台之间多接一条备用线。"],
+  [360,480,"三台首尾相接，就闭成了一个环。"],
+  [480,540,"麻烦从这里开始。"],
+  [540,720,"交换机收到广播帧，除了入口，其它口都复制转发。"],
+  [720,900,"二层帧头没有 TTL，不会过期，就一直转。"],
+  [900,1020,"一圈回来两份，再一圈四份。"],
+  [1020,1200,"指数增长，把带宽吃满，这就是广播风暴。"],
+  [1200,1308,"风暴不只是慢，还会把交换机拖垮。"],
+  [1308,1452,"CPU 被广播帧占满，正常报文排不上队。"],
+  [1452,1590,"MAC 表被反复覆盖，转发跟着出错。"],
+  [1590,1740,"端口灯全部狂闪，链路利用率跑满。"],
+  [1740,1860,"但风暴只是结果。"],
+  [1860,1980,"真正的问题是：没人知道谁当中心。"],
+  [1980,2100,"也没人知道哪条口该停。"],
+  [2100,2280,"既然没人当中心，那就选一个出来。"],
+  [2280,2460,"每台交换机有唯一编号，Bridge ID，八字节。"],
+  [2460,2640,"前两字节优先级，后六字节是 MAC。"],
+  [2640,2760,"三台优先级都一样，全是 32768。"],
+  [2760,2880,"打平了，比 MAC，末位 01 最小。"],
+  [2880,3000,"所以 SW1 当根桥。"],
+  [3000,3120,"可它们怎么知道彼此的编号？"],
+  [3120,3240,"靠 BPDU，每两秒发一次。"],
+  [3240,3360,"一开始每台都写自己，Root 就是自己。"],
+  [3360,3480,"收到更小的，就改写成对方的。"],
+  [3480,3600,"几轮之后，三台都写成 SW1。"],
+  [3600,3720,"根桥定了，接着算代价。"],
+  [3720,3840,"每条链路记 1，往根桥方向累加。"],
+  [3840,3960,"SW1 是 0，SW2、SW3 都是 1。"],
+  [3960,4080,"代价最小的口，就是根端口。"],
+  [4080,4200,"走 SW1 得 1，走 SW2 得 2。"],
+  [4200,4320,"走 SW1，另一个口被阻塞。"],
+  [4320,4500,"两条路的代价一样，还要再比一个东西。"],
+  [4500,4680,"比端口 ID：优先级 128 加端口号，小的那条留下。"],
+  [4680,4920,"随之分出三种端口：根端口朝根，指定朝下，其余阻塞。"],
+  [4920,5040,"阻塞只是不转发业务帧。"],
+  [5040,5160,"BPDU 照样过，线一直是通的。"],
+  [5160,5280,"这也是它随时能接管的原因。"],
+  [5280,5480,"那接管上来的口，能马上转发吗？"],
+  [5480,5620,"因为两端同时放开，环立刻就回来了。"],
+  [5620,5760,"所以先听、再学，最后才敢转发。"],
+  [5760,5880,"这三步，一步都不能省。"],
+  [5880,6000,"先听十五秒，Listening。"],
+  [6000,6120,"再学十五秒，Learning。"],
+  [6120,6240,"才进 Forwarding，共约三十秒。"],
+  [6240,6360,"主链路断了，会怎样？"],
+  [6360,6480,"直连断了，交换机立刻就能发现。"],
+  [6480,6600,"备份口要重新等三十秒才放行。"],
+  [6600,6720,"所以传统 STP 恢复要三十秒以上。"],
+  [6720,6840,"换句话说，整棵树得重新算一遍。"],
+  [6840,6960,"选根桥、算代价、剪环——就这三件。"],
+  [6960,7080,"原理讲完，最后补个实战要点。"],
+  [7080,7240,"根桥，其实是可以人为指定的。"],
+  [7240,7400,"把某台的优先级调低，它就能当根桥。"],
+  [7400,7560,"但选根桥要看网络结构，不是看性能最好。"],
+  [7560,7680,"整条线走完，回头串一遍。"],
+  [7680,7800,"第一步，选根桥：Bridge ID 最小的当中心。"],
+  [7800,7920,"第二步，算代价：累计 cost 最小的是根端口。"],
+  [7920,8040,"第三步，每条链路靠根桥那侧，是指定端口。"],
+  [8040,8160,"第四步，其余口阻塞——环就被剪成了树。"],
+  [8160,8250,"小结过完，下面做随堂练习。"],
+  [8250,8340,"三道题，一题一题往下看。"],
+  [8340,8460,"STP 协议的主要作用是？"],
+  [8460,8550,"A，防止三层路由环路。"],
+  [8550,8670,"B，防止二层环路和广播风暴。"],
+  [8670,8790,"C，实现负载均衡。"],
+  [8790,8865,"答案是 B。"],
+  [8865,9000,"STP 在二层，靠 BPDU 把环剪成一棵树。"],
+  [9000,9120,"三层环路归 TTL 管，与 STP 无关。"],
+  [9120,9240,"STP 选举根桥，优先比较什么？"],
+  [9240,9330,"A，MAC 地址。"],
+  [9330,9450,"B，交换机优先级，也就是桥优先级。"],
+  [9450,9570,"C，端口带宽。"],
+  [9570,9645,"答案是 B。"],
+  [9645,9780,"先比桥优先级，数值越小越优先。"],
+  [9780,9900,"优先级完全相同，才比 MAC 地址。"],
+  [9900,10020,"STP 阻塞端口，描述正确的是？"],
+  [10020,10110,"A，物理网线被断开。"],
+  [10110,10230,"B，逻辑阻断，但仍监听 BPDU 报文。"],
+  [10230,10350,"C，阻塞端口永远不转发任何报文。"],
+  [10350,10425,"答案是 B。"],
+  [10425,10560,"物理线是通的，只是不转发业务帧。"],
+  [10560,10680,"它照样收 BPDU，故障后能顶上来。"],
+  [10680,10800,"三题做完，STP 的核心就摸清了。"],
+];
+
+function ringPos(s,A,B,C){
+  s=(s%1+1)%1;
+  if(s<0.34){var u=s/0.34;return [A[0]+(B[0]-A[0])*u,A[1]+(B[1]-A[1])*u];}
+  if(s<0.67){var u2=(s-0.34)/0.33;return [B[0]+(C[0]-B[0])*u2,B[1]+(C[1]-B[1])*u2];}
+  var u3=(s-0.67)/0.33;return [C[0]+(A[0]-C[0])*u3,C[1]+(A[1]-C[1])*u3];
+}
+function inBox(x,y,cx,cy){return Math.abs(x-cx)<66&&Math.abs(y-cy)<46;}
+
+/* 沿折线流动的光点：让"已经画完"的拓扑继续有生命，画面不停 */
+function mkFlow(parent,pts,color,n,r){
+  var arr=[];
+  for(var i=0;i<n;i++)arr.push(E("circle",{cx:-99,cy:-99,r:r||3.2,fill:color,opacity:0},parent));
+  return arr;
+}
+function flowPos(pts,u){
+  var segs=[],total=0,i;
+  for(i=0;i<pts.length-1;i++){
+    var d=Math.sqrt(Math.pow(pts[i+1][0]-pts[i][0],2)+Math.pow(pts[i+1][1]-pts[i][1],2));
+    segs.push({a:pts[i],b:pts[i+1],d:d});total+=d;
+  }
+  var t=u*total;
+  for(i=0;i<segs.length;i++){
+    if(t<=segs[i].d||i===segs.length-1){
+      var k=segs[i].d?t/segs[i].d:0;
+      return [segs[i].a[0]+(segs[i].b[0]-segs[i].a[0])*k,segs[i].a[1]+(segs[i].b[1]-segs[i].a[1])*k];
+    }
+    t-=segs[i].d;
+  }
+  return pts[0];
+}
+function animFlow(arr,pts,lt,speed,nodes,alpha){
+  arr.forEach(function(el,i){
+    var u=(lt*speed+i/arr.length)%1;
+    var q=flowPos(pts,u);
+    el.setAttribute("cx",q[0].toFixed(1));
+    el.setAttribute("cy",q[1].toFixed(1));
+    var hide=false;
+    if(nodes)for(var j=0;j<nodes.length;j++)if(inBox(q[0],q[1],nodes[j][0],nodes[j][1]))hide=true;
+    el.setAttribute("opacity",hide?"0":(alpha||0.9).toFixed(2));
+  });
+}
+
+function u1(lt){
+  setO(S.s1a,tw(lt,1,2.4));
+  setO(S.s1b,tw(lt,4,5.6));
+  var w=260*c01((lt-0.6)/2.4);
+  S.s1l.setAttribute("width",w.toFixed(1));
+  S.s1l.setAttribute("x",(640-w/2).toFixed(1));
+  S.s1l.setAttribute("opacity",(0.25+0.4*Math.abs(Math.sin(lt*2.2))).toFixed(2));
+}
+
+function u2(lt){
+  S.t2.L.forEach(function(l,i){
+    if(i===2){                       /* SW2-SW3：新接的那条备用线 */
+      l.setAttribute("stroke","#ff5b6e");
+      l.setAttribute("stroke-opacity",(0.25+0.7*c01((lt-1.2)/2.0)).toFixed(3));
+      l.setAttribute("stroke-dasharray",lt<3.2?"8 8":"none");
+    }else{
+      l.setAttribute("stroke","#4fc3f7");
+      l.setAttribute("stroke-opacity",(0.3+0.45*c01(lt/2)).toFixed(3));
+      l.setAttribute("stroke-dasharray","none");
+    }
+  });
+  setO(S.s2t,tw(lt,1,2.4));
+  setO(S.s2r,tw(lt,4.2,5.6));
+  setO(S.s2m,tw(lt,7.6,9.0));
+  setO(S.s2x,tw(lt,4.4,5.6));
+}
+
+function u3(lt){
+  setO(S.ttl3,tw(lt,6.6,8.0));
+  setO(S.c3,tw(lt,11.8,13.2));
+  var A=[400,400],B=[840,240],C=[840,560];
+  S.pk3.forEach(function(pk){
+    if(lt>pk.t0){
+      var p=ringPos(pk.b+pk.sp*lt,A,B,C);
+      pk.el.setAttribute("cx",p[0].toFixed(1));
+      pk.el.setAttribute("cy",p[1].toFixed(1));
+      pk.el.setAttribute("r",(4.5+3*Math.min(1,Math.max(0,lt-0.8)/12)).toFixed(1));
+      pk.el.setAttribute("opacity",(inBox(p[0],p[1],400,400)||inBox(p[0],p[1],840,240)||inBox(p[0],p[1],840,560))?"0":"1");
+    }else pk.el.setAttribute("opacity","0");
+  });
+  var k=Math.min(6,Math.max(0,Math.floor((lt-12)/1.7)+1));
+  var t="×"+(1<<k);
+  if(S.n3.textContent!==t)S.n3.textContent=t;
+  var pr=Math.min(1,0.05+0.95*c01((lt-15)/6.5));
+  S.bwf3.setAttribute("width",(240*pr).toFixed(1));
+  var f=pr,rr=Math.round(79+136*f),gg=Math.round(195-140*f),bb=Math.round(247-150*f);
+  S.bwf3.setAttribute("fill","rgb("+rr+","+gg+","+bb+")");
+  var pt=Math.round(5+95*pr)+"%";
+  if(S.bw3.textContent!==pt)S.bw3.textContent=pt;
+  setO($("redPulse"),lt>19?(0.45+0.45*Math.sin(lt*5))*(0.05+0.08*pr):0);
+}
+
+function u4(lt){
+  setO(S.mini,1-0.42*c01((lt-0.5)/2.5));
+  setO(S.qa,tw(lt,2.6,4));
+  setO(S.qb,tw(lt,5.4,6.8));
+  setO(S.qby,tw(lt,8.4,9.8));
+  /* 环一直在转：帧沿三边循环流动 */
+  S.m4P.forEach(function(pk){
+    var q=ringPos(pk.b+pk.sp*lt,[360,420],[640,260],[640,580]);
+    pk.el.setAttribute("cx",q[0].toFixed(1));
+    pk.el.setAttribute("cy",q[1].toFixed(1));
+    var hide=inBox(q[0],q[1],360,420)||inBox(q[0],q[1],640,260)||inBox(q[0],q[1],640,580);
+    pk.el.setAttribute("opacity",hide?"0":(0.45+0.55*Math.abs(Math.sin(lt*4+pk.b*7))).toFixed(2));
+  });
+  /* 三台轮流"想当中心"：圆呼吸放大 */
+  S.m4C.forEach(function(c,i){
+    var ph=(Math.sin(lt*1.6-i*2.1)+1)/2;
+    c.setAttribute("r",(34+3.2*ph).toFixed(1));
+    c.setAttribute("stroke-opacity",(0.45+0.55*ph).toFixed(2));
+  });
+  /* 第二问起：三条线轮流闪，谁该停看不出来 */
+  if(lt>5.4&&lt<9.2){
+    var k=Math.floor((lt-5.4)*1.9)%3;
+    S.m4L.forEach(function(l,i){
+      l.setAttribute("stroke",i===k?"#ff2d4b":"#9c3a4c");
+      l.setAttribute("stroke-width",i===k?4.2:2.4);
+    });
+  }else{
+    S.m4L.forEach(function(l){
+      l.setAttribute("stroke","#ff5b6e");l.setAttribute("stroke-width",2.5);
+    });
+  }
+  /* 中心的问号：谁来当中心？ */
+  S.m4q.setAttribute("opacity",(0.10+0.16*Math.abs(Math.sin(lt*1.4))).toFixed(3));
+}
+
+function u5(lt){
+  setO(S.r5a,tw(lt,4.6,6.2));
+  setO(S.eq5,tw(lt,18.2,19.6));
+  setO(S.ln5,tw(lt,7.2,8.4));
+  setO(S.r5b,tw(lt,8.4,9.8));
+  if(lt>12.2){
+    S.m5[0].setAttribute("fill",lt>13.2?"#37d67a":"#c8d4f0");
+    S.m5[1].setAttribute("fill",lt>13.2?"#8fa0c8":"#c8d4f0");
+    S.m5[2].setAttribute("fill",lt>13.2?"#8fa0c8":"#c8d4f0");
+  }
+  /* 表格扫描光带 + 三台框缓呼吸，避免整段看上去像静止截图 */
+  var sy=252+146*(0.5-0.5*Math.cos(lt*0.85));
+  S.scan5.setAttribute("y",sy.toFixed(1));
+  S.scan5.setAttribute("opacity",(0.055+0.035*Math.abs(Math.sin(lt*0.85))).toFixed(3));
+  [S.b5a,S.b5b,S.b5c].forEach(function(g,i){
+    g.firstChild.setAttribute("stroke-width",(2+0.9*Math.abs(Math.sin(lt*1.7+i*2.2))).toFixed(2));
+  });
+  setO(S.win5,tw(lt,22.4,23.8));
+  setO(S.crown5,tw(lt,26.4,28));
+  var hot=lt>26.4?1:0;
+  S.b5a.setAttribute("opacity",1);
+  if(hot){
+    S.b5a.setAttribute("transform","scale(1.06) translate(-12,-14.4)");
+    S.b5a.setAttribute("filter","none");
+  }
+}
+
+function u6(lt){
+  setO(S.b1,tw(lt,4.2,5.2));
+  setO(S.b2,tw(lt,4.6,5.6));
+  setO(S.b3,tw(lt,5.0,6.0));
+  setO(S.card6,tw(lt,5.2,6.6));
+  setO(S.r1.g,tw(lt,5.6,6.8));
+  setO(S.r2.g,tw(lt,6.0,7.2));
+  setO(S.r3.g,tw(lt,6.4,7.6));
+  ["r1","r2","r3"].forEach(function(k,i){
+    var up=12.4+i*1.2;
+    var txt=(lt>up)?"Root = SW1":"Root = 自己";
+    if(S[k].t.textContent!==txt)S[k].t.textContent=txt;
+    S[k].t.setAttribute("fill",(lt>up)?"#7ee2ab":"#9fd8ff");
+    S[k].g.setAttribute("stroke",(lt>up)?"#37d67a":"#4fc3f7");
+    S[k].g.firstChild.setAttribute("stroke",(lt>up)?"#37d67a":"#4fc3f7");
+  });
+  setO(S.f6[0],tw(lt,5.4,6.4));
+  setO(S.f6[1],tw(lt,6.2,7.2));
+  setO(S.f6[2],tw(lt,7.0,8.0));
+  setO(S.f6[3],tw(lt,7.8,8.8));
+  var rd=lt<12?"第 1 轮":(lt<15.4?"第 2 轮":"第 3 轮 → 全网统一");
+  if(S.rd.textContent!==rd&&lt>16.4){S.rd.textContent=rd;S.rd.setAttribute("opacity","1");}
+  var wob=0.5+0.2*Math.sin(lt*Math.PI*2/3.2);
+  function place(g,a,b){g.setAttribute("transform","translate("+(a[0]+(b[0]-a[0])*wob).toFixed(1)+","+(a[1]+(b[1]-a[1])*wob).toFixed(1)+")");}
+  place(S.b1,[400,400],[840,240]);place(S.b2,[400,400],[840,560]);place(S.b3,[840,240],[840,560]);
+}
+
+function u7(lt){
+  S.t7.L.forEach(function(l){l.setAttribute("stroke-opacity","0.55");});
+  animFlow(S.f7a,[[400,400],[840,240]],lt,0.16,S.nd7,0.8);
+  animFlow(S.f7b,[[400,400],[840,560]],lt,0.16,S.nd7,0.8);
+  animFlow(S.f7c,[[840,240],[840,560]],lt,0.16,S.nd7,0.8);
+  setO(S.cd1,tw(lt,4.4,5.4));setO(S.cd2,tw(lt,5.2,6.2));setO(S.cd3,tw(lt,6.0,7.0));
+  setO(S.rc1,tw(lt,8.6,9.8));setO(S.rc2,tw(lt,9.4,10.6));setO(S.rc3,tw(lt,10.2,11.4));
+  setO(S.card7,tw(lt,12.2,13.6));
+  setO(S.w7d,tw(lt,12.6,13.8));
+  setO(S.w7a,tw(lt,16.6,17.8));
+  setO(S.w7b,tw(lt,17.8,19.0));
+  setO(S.w7c,tw(lt,20.4,21.6));
+  setO(S.w7e,tw(lt,21.2,22.4));
+  if(lt>7.2){
+    var br=(0.62+0.38*Math.abs(Math.sin(lt*1.8))).toFixed(3);
+    [S.cd1,S.cd2,S.cd3].forEach(function(g){g.setAttribute("opacity",br);});
+  }
+  var blk=lt>21.4;
+  var L3=S.t7.L[2];
+  L3.setAttribute("stroke",blk?"#5a6488":"#4fc3f7");
+  L3.setAttribute("stroke-dasharray",blk?"9 7":"none");
+  L3.setAttribute("stroke-opacity",blk?"0.4":"0.55");
+  setO(S.blk7,tw(lt,21.4,22.4));
+}
+
+function u8(lt){
+  S.t8.L.forEach(function(l){l.setAttribute("stroke-opacity","0.5");});
+  var L3=S.t8.L[2];
+  L3.setAttribute("stroke","#5a6488");L3.setAttribute("stroke-dasharray","9 7");L3.setAttribute("stroke-opacity","0.4");
+  if(lt>1&&lt<6){
+    var u=0.5-0.5*Math.cos((lt-1)/5*Math.PI*2);
+    var y=560-150*Math.abs(Math.sin((lt-1)/2.2*Math.PI/2));
+    S.f8.setAttribute("cx","840");
+    S.f8.setAttribute("cy",y.toFixed(1));
+    S.f8.setAttribute("opacity",(inBox(840,y,840,560)?"0":"1"));
+  }else setO(S.f8,0);
+  setO(S.bb8,tw(lt,2,3));
+  if(lt>2){
+    var bp=((lt-2.2)%2.4)/1.4;
+    if(bp>1)bp=1;
+    S.bb8.setAttribute("transform","translate(840,"+(240+(560-240)*bp).toFixed(1)+")");
+    S.bb8.setAttribute("opacity",(bp<0.999?"1":"0"));
+  }
+  setO(S.n8a,tw(lt,1.6,3));
+  setO(S.n8b,tw(lt,4.4,5.8));
+}
+
+function u9(lt){
+  var act=-1;
+  if(lt<3.6)act=0;else if(lt<8)act=1;else if(lt<12)act=2;else act=3;
+  S.st.forEach(function(r,i){
+    var on=(i===act);
+    r.rect.setAttribute("fill",on?"rgba(79,195,247,0.14)":"rgba(24,31,64,0.7)");
+    r.rect.setAttribute("stroke",on?"#4fc3f7":"#26315c");
+    r.name.setAttribute("fill",on?"#eaf2ff":"#8fa0c8");
+    r.bar.setAttribute("fill",on?"#ffd54f":"#4fc3f7");
+    r.bar.setAttribute("opacity",on?(0.55+0.45*Math.abs(Math.sin(lt*2.6))).toFixed(2):"1");
+    r.rect.setAttribute("stroke-width",on?(1.3+0.9*Math.abs(Math.sin(lt*2.6))).toFixed(2):"1");
+  });
+  S.t9.L.forEach(function(l,i){
+    if(i===2){
+      l.setAttribute("stroke","#5a6488");l.setAttribute("stroke-dasharray","9 7");l.setAttribute("stroke-opacity","0.38");
+    }else{
+      l.setAttribute("stroke",lt>12?"#37d67a":"#4fc3f7");
+      l.setAttribute("stroke-dasharray","none");
+      l.setAttribute("stroke-opacity",(lt>12?0.7:0.35).toFixed(2));
+    }
+  });
+  var C=81.7;
+  [1,2].forEach(function(i){
+    var on=(i===1&&lt>=3.8&&lt<7.8)||(i===2&&lt>=8.2&&lt<12);
+    var p=on?c01((lt-(i===1?3.8:8.2))/4):1;
+    var r=S.st[i];
+    setO(r.ring,on?1:0);
+    setO(r.rt,on?1:0);
+    r.ring.setAttribute("stroke-dashoffset",(C*p).toFixed(1));
+    var n=Math.round(15*(1-p));
+    var s=String(n);
+    if(r.rt.textContent!==s)r.rt.textContent=s;
+  });
+  setO(S.note9,tw(lt,13.4,15));
+}
+
+function u10(lt){
+  S.t10.L.forEach(function(l){l.setAttribute("stroke-opacity","0.6");});
+  var L1=S.t10.L[0];
+  var brk=lt>1.4;
+  L1.setAttribute("stroke-opacity",brk?"0.12":"0.6");
+  L1.setAttribute("stroke-dasharray",brk?"8 6":"none");
+  setO(S.x10,tw(lt,0.8,2));
+  setO(S.hello10,tw(lt,4.4,5.6));
+  setO(S.ring10,tw(lt,4.6,5.8));
+  setO(S.rt10,tw(lt,4.6,5.8));
+  var C=100.5;
+  var p=c01((lt-4.6)/2.2);
+  S.ring10.setAttribute("stroke-dashoffset",(C*(1-p)).toFixed(1));
+  setO(S.unlock10,tw(lt,8,9.4));
+  var L3=S.t10.L[2];
+  L3.setAttribute("stroke",lt>9?"#37d67a":"#5a6488");
+  L3.setAttribute("stroke-dasharray",lt>9?"none":"9 7");
+  L3.setAttribute("stroke-opacity",lt>9?"0.7":"0.4");
+  if(lt>11){
+    var u=((lt-11)/3.4)%1;
+    var A=[400,400],Z=[840,560],Y=[840,240];
+    var q=(u<0.5)?[A[0]+(Z[0]-A[0])*(u*2),A[1]+(Z[1]-A[1])*(u*2)]
+               :[Z[0]+(Y[0]-Z[0])*((u-0.5)*2),Z[1]+(Y[1]-Z[1])*((u-0.5)*2)];
+    S.f10.setAttribute("cx",q[0].toFixed(1));
+    S.f10.setAttribute("cy",q[1].toFixed(1));
+    S.f10.setAttribute("opacity",(inBox(q[0],q[1],400,400)||inBox(q[0],q[1],840,560)||inBox(q[0],q[1],840,240))?"0":"1");
+  }else setO(S.f10,0);
+}
+
+function u11(lt){
+  S.sum.forEach(function(g,i){setO(g,tw(lt,0.2+i*0.7,1.2+i*0.7));});
+  S.p11a.forEach(function(pk){
+    var q=ringPos(pk.b+lt*0.28,[150,310],[250,240],[250,400]);
+    pk.el.setAttribute("cx",q[0].toFixed(1));pk.el.setAttribute("cy",q[1].toFixed(1));
+  });
+  S.p11b.forEach(function(pk){
+    var q=ringPos(pk.b+lt*0.28,[390,310],[490,240],[490,400]);
+    pk.el.setAttribute("cx",q[0].toFixed(1));pk.el.setAttribute("cy",q[1].toFixed(1));
+    pk.el.setAttribute("opacity",(0.55+0.45*Math.abs(Math.sin(lt*3+pk.b*6))).toFixed(2));
+  });
+  S.arw11.setAttribute("opacity",(0.55+0.45*Math.abs(Math.sin(lt*2.4))).toFixed(2));
+}
+
+function u12(lt){
+  S.t12.L.forEach(function(l,i){
+    l.setAttribute("stroke","#ff5b6e");
+    l.setAttribute("stroke-opacity",(0.35+0.3*Math.abs(Math.sin(lt*2.2+i*1.3))).toFixed(3));
+    l.setAttribute("stroke-width",(2.4+1.5*Math.abs(Math.sin(lt*3.1+i*1.7))).toFixed(2));
+  });
+  S.pk12.forEach(function(pk){
+    var q=ringPos(pk.b+pk.sp*lt,[400,400],[840,240],[840,560]);
+    pk.el.setAttribute("cx",q[0].toFixed(1));
+    pk.el.setAttribute("cy",q[1].toFixed(1));
+    var hide=inBox(q[0],q[1],400,400)||inBox(q[0],q[1],840,240)||inBox(q[0],q[1],840,560);
+    pk.el.setAttribute("opacity",hide?"0":(0.45+0.55*Math.abs(Math.sin(lt*5+pk.b*9))).toFixed(2));
+  });
+  S.lamp12.forEach(function(lm,i){
+    lm.setAttribute("opacity",(0.2+0.8*Math.abs(Math.sin(lt*7.5+i*2.1))).toFixed(2));
+  });
+  S.r12.forEach(function(g,i){setO(g,tw(lt,3.8+i*4.7,5.0+i*4.7));});
+  var pr=c01((lt-3.8)/5.4);
+  S.cpu12.setAttribute("width",(20+160*pr).toFixed(1));
+  S.cpuT.textContent=Math.round(20+79*pr)+"%";
+  var rr=Math.round(79+176*pr),gg=Math.round(195-160*pr),bb=Math.round(247-190*pr);
+  S.cpu12.setAttribute("fill","rgb("+rr+","+gg+","+bb+")");
+}
+
+function u13(lt){
+  var on=lt<12.4;
+  setO(S.hA13,on?1:0);setO(S.gA13,on?1:0);
+  if(on){
+    animFlow(S.f13a,[[150,370],[500,280],[860,370]],lt,0.20,[[150,370],[500,280],[860,370]],0.85);
+    animFlow(S.f13b,[[150,370],[500,460],[860,370]],lt,0.20,[[150,370],[500,460],[860,370]],0.85);
+    setO(S.pi13[0],tw(lt,6.6,7.6));
+    setO(S.pi13[1],tw(lt,7.6,8.6));
+    setO(S.win13,tw(lt,9.4,10.6));
+    if(lt>7.8){
+      var cmp=0.5+0.5*Math.sin(lt*4.2);
+      S.pi13[0].setAttribute("opacity",tw(lt,6.6,7.6));
+      S.pi13[0].setAttribute("transform","translate(0,"+(-2.4*cmp).toFixed(2)+")");
+      S.pi13[1].setAttribute("transform","translate(0,"+(2.4*cmp).toFixed(2)+")");
+    }
+  }
+  setO(S.hB13,tw(lt,11.6,12.8));
+  setO(S.gB13,tw(lt,11.8,13.0));
+  [0,1,2].forEach(function(i){setO(S["t13"+i],tw(lt,12.6+i*1.1,13.6+i*1.1));});
+  if(lt>15.2){
+    var k=Math.floor((lt-15.2)/1.55)%3;
+    [0,1,2].forEach(function(i){
+      var g=S["t13"+i],on=(i===k);
+      g.firstChild.setAttribute("stroke-opacity",on?"1":"0.35");
+      g.firstChild.setAttribute("stroke-width",on?"2.4":"1.4");
+      g.setAttribute("transform",on?"translate(10,0)":"translate(0,0)");
+    });
+  }
+}
+
+function u14(lt){
+  S.ln14.setAttribute("stroke-opacity",(0.3+0.5*c01(lt/1.6)).toFixed(3));
+  setO(S.note14,lt<9.6?tw(lt,0.8,2):0);
+  var on=(lt>4.8&&lt<9.4);
+  S.loop14.setAttribute("opacity",on?(0.55+0.42*Math.abs(Math.sin(lt*5))):0);
+  if(on)S.loop14.firstChild.setAttribute("stroke-dashoffset",(-lt*26).toFixed(1));
+  S.bar14.forEach(function(b,i){
+    var st=10.4+i*3.2;
+    setO(b.g,tw(lt,st-1.2,st));
+    var pr=c01((lt-st)/2.9);
+    b.f.setAttribute("width",(2+398*pr).toFixed(1));
+  });
+}
+
+function u15(lt){
+  animFlow(S.f15,[[400,400],[840,240],[840,560],[400,400]],lt,0.12,S.nd15,0.75);
+  if(lt>5.6&&S.pw2.textContent!=="优先级 4096 ← 调低")S.pw2.textContent="优先级 4096 ← 调低";
+  S.pw2.setAttribute("fill",lt>5.6?"#37d67a":"#8fa0c8");
+  var mv=c01((lt-5.8)/1.9);
+  S.cr15.setAttribute("x",(400+(840-400)*mv).toFixed(0));
+  S.cr15.setAttribute("y",(326+(172-326)*mv).toFixed(0));
+  setO(S.tip15,tw(lt,11.0,12.2));setO(S.tip15b,tw(lt,11.8,13.0));
+  S.t15.L.forEach(function(l){
+    l.setAttribute("stroke",lt>6.2?"#37d67a":"#4fc3f7");
+    l.setAttribute("stroke-opacity","0.5");
+  });
+}
+
+function u15b(lt){
+  var t0=[4.1,8.1,12.1,16.1];
+  S.sb.forEach(function(o,i){
+    var k=c01((lt-t0[i]+0.4)/1.2);
+    o.g.setAttribute("opacity",(0.20+0.80*k+0.05*(1-k)*Math.sin(lt*1.6+i)).toFixed(2));
+    o.g.setAttribute("transform","translate(0,"+(9*(1-k)).toFixed(1)+")");
+    var k2=c01((lt-t0[i]+0.4)/0.8);
+    o.bar.setAttribute("height",(4+52*k2).toFixed(1));
+    o.bar.setAttribute("y",(o.y+14+(1-k2)*26).toFixed(1));
+  });
+  S.sbPh.forEach(function(ph){ setO(ph,0); });
+  S.sbF.forEach(function(el){ el.setAttribute("opacity",0); });
+  setO(S.sbSum,tw(lt,16.6,17.7));
+  var kk=c01((lt-16.6)/1.7);
+  S.sbLine.setAttribute("x1",(640-300*kk).toFixed(0));
+  S.sbLine.setAttribute("x2",(640+300*kk).toFixed(0));
+}
+
+function u16(lt){
+  S.c16.forEach(function(o,i){
+    setO(o.g,tw(lt,0.6+i*1.0,1.8+i*1.0));
+    if(lt>0.6+i*1.0){
+      var k=0.55+0.45*Math.abs(Math.sin(lt*1.3-i*0.9));
+      o.g.lastChild.setAttribute("opacity",k.toFixed(2));
+      var on=(Math.floor((lt-0.6)*0.8)%3)===i;
+      o.g.firstChild.setAttribute("stroke-opacity",on?"0.95":"0.45");
+      o.g.firstChild.setAttribute("stroke-width",on?"2":"1.4");
+    }
+  });
+  setO(S.t16,tw(lt,4.2,5.6));
+}
+
+function u17(lt){animQuiz(S.q17,lt,1);}
+function u18(lt){animQuiz(S.q18,lt,1);}
+function u19(lt){animQuiz(S.q19,lt,1);}
+function u20(lt){
+  setO(S.t20a,tw(lt,0.3,1.4));
+  setO(S.t20b,tw(lt,1.4,2.3));
+  setO(S.t20c,tw(lt,2.4,3.3));
+}
+
+var U=[u1,u2,u3,u12,u4,u5,u6,u7,u13,u8,u14,u9,u10,u11,u15,u15b,u16,u17,u18,u19,u20];
+
+/* ---- 可读性补丁：全片小字号统一放大 + 过淡文字提亮 ---- */
+(function(){
+  var t=document.querySelectorAll("#stage text, svg text");
+  for(var i=0;i<t.length;i++){
+    var e=t[i],sz=parseFloat(e.getAttribute("font-size"));
+    if(e.getAttribute("data-k")){e.setAttribute("font-size",e.getAttribute("data-k"));continue;}
+    if(sz&&sz<16){
+      var ns = sz<11 ? 17 : (sz<12.5 ? 19 : (sz<15 ? 19 : 19.5));
+      e.setAttribute("font-size",ns);
+    }
+    var f=e.getAttribute("fill");
+    if(f==="#6b86bd"||f==="#7c89ad")e.setAttribute("fill","#93a8d0");
+    else if(f==="#5b6b96")e.setAttribute("fill","#7b8cb5");
+  }
+})();
+
+var cur=0;
+function fmt(fr){var s=Math.floor(fr/FPS);var m=Math.floor(s/60);var ss=s%60;return (m<10?"0":"")+m+":"+(ss<10?"0":"")+ss;}
+function render(rf){
+  rf=Math.max(0,Math.min(TOTAL-1,rf));
+  setO($("redPulse"),0);
+  for(var i=0;i<SC.length;i++){
+    var st=SC[i][0],en=SC[i][1],eid=SC[i][2];
+    setO($(eid),(rf>=st&&rf<en)?(i===0?1:c01((rf-st)/5)):0);
+    if(rf>=st&&rf<en)U[i]((rf-st)/FPS);
+  }
+  var tb=1e9;
+  for(var j=1;j<SC.length;j++){var dd=Math.abs(rf-SC[j][0]);if(dd<tb)tb=dd;}
+  setO($("trans"),tb<6?(1-tb/6)*0.055:0);
+  var txt="",ss=0;
+  for(var k=0;k<SUBS.length;k++){if(rf>=SUBS[k][0]&&rf<SUBS[k][1]){txt=SUBS[k][2];ss=SUBS[k][0];break;}}
+  var el=$("subText");
+  if(el.textContent!==txt)el.textContent=txt;
+  setO(el,txt?(0.65+0.35*c01((rf-ss)/8)):0);
+  if(!dragTime)$("cRange").value=rf;
+  $("cTime").textContent=fmt(rf)+" / "+fmt(TOTAL);
+  cur=rf;
+}
+window.__stpSeek=function(f){render(f);};
+window.__stpSubs=SUBS;
+
+var playing=false,wt0=0,wf0=0;
+function icon(on){$("cPlay").textContent=on?"\u23F8":"\u25B6";}
+function loop(){
+  if(!playing)return;
+  var f=wf0+Math.floor((performance.now()-wt0)/1000*FPS);
+  if(f>=TOTAL){render(TOTAL-1);playing=false;icon(false);return;}
+  render(f);requestAnimationFrame(loop);
+}
+function toggle(){
+  playing=!playing;
+  if(playing){wf0=cur>=TOTAL-1?0:cur;wt0=performance.now();icon(true);if(typeof showUI==="function")showUI();requestAnimationFrame(loop);}
+  else{icon(false);if(typeof showUI==="function")showUI();}
+}
+/* ---- 控件自动隐藏（录制用：鼠标不动就干净） ---- */
+var uiTimer=null,dragTime=false;
+function hideUI(){$("ctlBar").classList.add("hide");}
+function showUI(){
+  $("ctlBar").classList.remove("hide");
+  clearTimeout(uiTimer);
+  if(playing)uiTimer=setTimeout(hideUI,2600);
+}
+document.addEventListener("mousemove",function(e){if(e.clientY<window.innerHeight-70)hideUI();else showUI();});
+document.addEventListener("touchstart",showUI,{passive:true});
+$("cPlay").addEventListener("click",function(e){e.stopPropagation();toggle();});
+$("cRange").addEventListener("input",function(){if(playing){playing=false;icon(false);}dragTime=true;render(parseInt(this.value,10));});
+$("cRange").addEventListener("change",function(){dragTime=false;showUI();});
+$("svg").addEventListener("click",function(){toggle();});   /* 点画面＝播放/暂停 */
+document.addEventListener("keydown",function(e){
+  if(e.code==="Space"){e.preventDefault();toggle();}
+  if(e.key==="h"||e.key==="H"){hideUI();}
+});
+render(0);
+</script>
+</body>
+</html>
+<!-- （注：内容由AI生成） -->

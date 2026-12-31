@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VLAN 基础与单交换机划分｜6分钟完整版（含随堂测验）</title>
+<style>
+html,body{margin:0;padding:0;background:#05071a;height:100%;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;}
+#stage-wrap{position:relative;width:100%;max-width:1280px;margin:0 auto;aspect-ratio:16/9;}
+svg{display:block;width:100%;height:auto;background:#0a0e27;}
+#controls{display:flex;align-items:center;gap:14px;padding:10px 16px;background:#0a0e27;border-top:1px solid #1e2750;}
+#playBtn{width:44px;height:44px;border-radius:50%;border:none;background:#4fc3f7;color:#0a0e27;font-size:18px;cursor:pointer;flex:0 0 auto;display:flex;align-items:center;justify-content:center;}
+#progress{flex:1;height:8px;background:#1e2750;border-radius:4px;overflow:hidden;cursor:pointer;}
+#progressFill{height:100%;width:0%;background:linear-gradient(90deg,#4fc3f7,#7c5cff);border-radius:4px;}
+#timeLabel{color:#d3dff8;font-size:14px;min-width:110px;text-align:right;font-variant-numeric:tabular-nums;}
+#tip{font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#a3b1d4;text-align:center;padding:6px 12px 2px;background:#05071a;}
+</style>
+</head>
+<body>
+<div id="stage-wrap">
+<svg id="stage" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="cardFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#161f45"/><stop offset="100%" stop-color="#101733"/></linearGradient>
+    <linearGradient id="subMask" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05071a" stop-opacity="0"/><stop offset="22%" stop-color="#05071a" stop-opacity="1"/><stop offset="100%" stop-color="#05071a" stop-opacity="1"/></linearGradient>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M64 0H0V64" fill="none" stroke="#111a3a" stroke-width="1"/></pattern>
+  </defs>
+
+  <rect x="0" y="0" width="1280" height="720" fill="#0a0e27"/>
+  <rect x="0" y="0" width="1280" height="720" fill="url(#grid)" opacity="0.5"/>
+  <circle cx="640" cy="280" r="380" fill="rgba(79,195,247,0.025)"/>
+
+  <g id="gTitle">
+    <text x="640" y="286" text-anchor="middle" font-size="46" font-weight="900" fill="#eaf2ff">VLAN 基础与单交换机划分</text>
+    <text x="640" y="340" text-anchor="middle" font-size="19" fill="#9fb3e8">广播域隔离 · 创建 VLAN · 端口归属 · 三层互通</text>
+  </g>
+
+  <g id="gHead" opacity="0">
+    <rect x="262" y="18" width="756" height="44" rx="11" fill="rgba(79,195,247,0.05)" stroke="#4fc3f7" stroke-opacity="0.5" stroke-width="1.3"/>
+    <text id="headTxt" x="640" y="46" text-anchor="middle" font-size="18" font-weight="700" fill="#a9dcff"></text>
+  </g>
+
+  <g id="gNet"></g>
+  <g id="gRuler"></g>
+  <g id="gRouter"></g>
+  <g id="gUse"></g>
+  <g id="gBottom"></g>
+  <g id="gQuiz"></g>
+  <g id="gDecor"></g>
+  <g id="layerPkts"></g>
+
+  <g id="subBar">
+    <rect x="0" y="638" width="1280" height="82" fill="url(#subMask)"/>
+    <line x1="0" y1="639" x2="1280" y2="639" stroke="#1e2750" stroke-opacity="0.85"/>
+    <text id="subText" x="640" y="690" text-anchor="middle" font-size="21" fill="#eaf2ff"></text>
+  </g>
+</svg>
+
+<div id="controls">
+  <button id="playBtn">▶</button>
+  <div id="progress"><div id="progressFill"></div></div>
+  <div id="timeLabel">00:00 / 06:00</div>
+</div>
+</div>
+<div id="tip">空格键暂停 / 继续 · 进度条可点击跳转</div>
+
+<script>
+(function(){
+"use strict";
+var NS="http://www.w3.org/2000/svg";
+var FPS=30, TOTAL=10800;
+var BLUE="#4fc3f7", ORANGE="#ffa726", PURPLE="#c084fc", RED="#ff5b6e", GREEN="#37d67a", GREY="#39456f", GOLD="#ffd54f";
+var $=function(id){return document.getElementById(id);};
+function clamp01(v){return v<0?0:(v>1?1:v);}
+function ease(t){t=clamp01(t);return t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}
+function lerp(a,b,t){return a+(b-a)*t;}
+function so(id,v){var e=$(id);if(e)e.setAttribute("opacity",Math.max(0,Math.min(1,v)));}
+function win(f,a,b,step){step=step||30;if(f<a||f>b)return 0;return clamp01((f-a)/step)*(1-clamp01((f-(b-step))/step));}
+function flashAt(f,start,dur){if(f<start)return 0;var t=(f-start)/dur;return t>1?0:Math.sin(t*Math.PI);}
+function el(tag,attrs){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);return e;}
+function tx(x,y,size,fill,content,anchor,weight){
+  var t=el("text",{x:x,y:y,"font-size":size,fill:fill});
+  if(anchor)t.setAttribute("text-anchor",anchor);
+  if(weight)t.setAttribute("font-weight",weight);
+  if(content!==undefined)t.textContent=content;return t;
+}
+function mono(x,y,size,fill,content){var t=tx(x,y,size,fill,content,null,"500");t.setAttribute("font-family","ui-monospace,Menlo,Consolas,monospace");return t;}
+function mkPath(pts){return {at:function(t){t=clamp01(t);var n=pts.length-1,i=Math.min(n-1,Math.floor(t*n)),lt=t*n-i;return [lerp(pts[i][0],pts[i+1][0],lt),lerp(pts[i][1],pts[i+1][1],lt)];}};}
+function mkPacket(w,h,fill,color,size){
+  var g=el("g",{opacity:"0"});
+  g.appendChild(el("rect",{x:-w/2,y:-h/2,width:w,height:h,rx:h/2,fill:fill,stroke:"rgba(255,255,255,0.4)","stroke-width":"1"}));
+  var t=el("text",{"text-anchor":"middle",y:size*0.36,"font-size":size,"font-weight":"700",fill:color});
+  g.appendChild(t);$("layerPkts").appendChild(g);
+  return {g:g,
+    set:function(x,y,sc){g.setAttribute("transform","translate("+x+","+y+")"+(sc!==undefined?" scale("+sc.toFixed(3)+")":""));},
+    op:function(o){g.setAttribute("opacity",clamp01(o));},
+    label:function(s){if(t.textContent!==s)t.textContent=s;},
+    paint:function(f,c){g.children[0].setAttribute("fill",f);t.setAttribute("fill",c);}};
+}
+
+/* ============ 布局 ============ */
+var SWX=470, SWY=120, SWW=340, SWH=300;
+var PCS=[
+  {x:90, y:150, w:250, h:80, name:"PC-1", ip:"192.168.1.1", cy:190},
+  {x:90, y:300, w:250, h:80, name:"PC-2", ip:"192.168.1.2", cy:340},
+  {x:940,y:150, w:250, h:80, name:"PC-3", ip:"192.168.1.3", cy:190},
+  {x:940,y:300, w:250, h:80, name:"PC-4", ip:"192.168.1.4", cy:340}
+];
+var PORTS=[[440,176],[440,326],[814,176],[814,326]];
+var LINKS=[[[340,190],[440,190]],[[340,340],[440,340]],[[940,190],[840,190]],[[940,340],[840,340]]];
+var pcToSw=LINKS.map(function(p){return mkPath([[p[0][0],p[0][1]],[p[1][0],p[1][1]]]);});
+var swToPc=LINKS.map(function(p){return mkPath([[p[1][0],p[1][1]],[p[0][0],p[0][1]]]);});
+var swShort=LINKS.map(function(p){var ex=(p[0][0]<640)?p[0][0]+58:p[0][0]-58;return mkPath([[p[1][0],p[1][1]],[ex,p[0][1]]]);});
+var pkXPath=mkPath([[340,190],[440,190],[620,208],[734,236]]);
+var p3Path=mkPath([[840,190],[904,190]]);
+
+/* ============ 场景：网络拓扑 ============ */
+(function(){
+  var g=$("gNet");
+  g.appendChild(el("rect",{id:"dom1",x:"64",y:"132",width:"1152",height:"112",rx:"18",fill:"none",stroke:BLUE,"stroke-width":"2","stroke-dasharray":"10 7",opacity:"0"}));
+  g.appendChild(el("rect",{id:"dom2",x:"64",y:"280",width:"1152",height:"112",rx:"18",fill:"none",stroke:ORANGE,"stroke-width":"2","stroke-dasharray":"10 7",opacity:"0"}));
+
+  g.appendChild(el("rect",{id:"swBox",x:SWX,y:SWY,width:SWW,height:SWH,rx:"16",fill:"#141c3d",stroke:"#a78bfa","stroke-width":"2"}));
+  g.appendChild(el("rect",{id:"swHalo",x:SWX-6,y:SWY-6,width:SWW+12,height:SWH+12,rx:"20",fill:"none",stroke:"#a78bfa","stroke-width":"3",opacity:"0"}));
+  g.appendChild(tx(640,144,15,"#c7b6ff","交换机 Switch","middle","700"));
+
+  var va=el("g",{id:"vlanA",opacity:"0"});
+  va.appendChild(el("rect",{id:"vaRect",x:"482",y:"158",width:"316",height:"76",rx:"10",fill:"rgba(79,195,247,0.10)",stroke:BLUE,"stroke-width":"1.3"}));
+  va.appendChild(tx(640,190,16,BLUE,"VLAN 10","middle","700"));
+  va.appendChild(tx(640,212,13.5,"#8fc9ea","广播域 ①","middle"));
+  g.appendChild(va);
+
+  var vb=el("g",{id:"vlanB",opacity:"0"});
+  vb.appendChild(el("rect",{id:"vbRect",x:"482",y:"244",width:"316",height:"76",rx:"10",fill:"rgba(255,167,38,0.10)",stroke:ORANGE,"stroke-width":"1.3"}));
+  vb.appendChild(tx(640,276,16,ORANGE,"VLAN 20","middle","700"));
+  vb.appendChild(tx(640,298,13.5,"#e0b183","广播域 ②","middle"));
+  g.appendChild(vb);
+
+  g.appendChild(tx(640,392,13.5,"#5b6ea8","一个物理交换机","middle")).setAttribute("id","swCap");
+
+  ["1","2","3","4"].forEach(function(n,i){
+    var p=PORTS[i];
+    var pg=el("g",{id:"port"+(i+1)});
+    pg.appendChild(el("rect",{x:p[0],y:p[1],width:"28",height:"28",rx:"7",fill:"rgba(255,255,255,0.04)",stroke:"#5b6ea8","stroke-width":"1.2"}));
+    pg.appendChild(tx(p[0]+14,p[1]+19,13,"#9fb3e8",n,"middle","700"));
+    g.appendChild(pg);
+  });
+
+  PCS.forEach(function(p,i){
+    var g2=el("g",{id:"pcg"+(i+1),opacity:"0"});
+    g2.appendChild(el("rect",{id:"pcrect"+(i+1),x:p.x,y:p.y,width:p.w,height:p.h,rx:"13",fill:"url(#cardFill)",stroke:GREY,"stroke-width":"1.4"}));
+    g2.appendChild(el("circle",{id:"pcdot"+(i+1),cx:p.x+24,cy:p.y+24,r:"5",fill:"#7f8fc4"}));
+    g2.appendChild(tx(p.x+42,p.y+30,17,"#eaf2ff",p.name,null,"700"));
+    g2.appendChild(tx(p.x+20,p.y+60,14,"#9fb3e8",p.ip));
+    var chip=el("g",{id:"pcchip"+(i+1),opacity:"0"});
+    chip.appendChild(el("rect",{id:"pcchipbg"+(i+1),x:p.x+p.w-108,y:p.y+12,width:"94",height:"26",rx:"13",fill:"rgba(79,195,247,0.12)",stroke:BLUE,"stroke-width":"1"}));
+    chip.appendChild(tx(p.x+p.w-61,p.y+30,14.5,BLUE,"VLAN 10","middle","700"));
+    g2.appendChild(chip);
+    g.appendChild(g2);
+  });
+
+  LINKS.forEach(function(p,i){
+    g.appendChild(el("line",{id:"link"+(i+1),x1:p[0][0],y1:p[0][1],x2:p[1][0],y2:p[1][1],stroke:GREY,"stroke-width":"2.6","stroke-dasharray":"8 6",opacity:"0"}));
+  });
+
+  var xb=el("g",{id:"xBlock",opacity:"0",transform:"translate(736,238)"});
+  xb.appendChild(el("circle",{cx:"0",cy:"0",r:"30",fill:"rgba(255,91,110,0.10)",stroke:"#ff5b6e","stroke-width":"2"}));
+  xb.appendChild(el("line",{x1:"-16",y1:"-16",x2:"16",y2:"16",stroke:"#ff5b6e","stroke-width":"5","stroke-linecap":"round"}));
+  xb.appendChild(el("line",{x1:"16",y1:"-16",x2:"-16",y2:"16",stroke:"#ff5b6e","stroke-width":"5","stroke-linecap":"round"}));
+  g.appendChild(xb);
+
+  var nr=el("g",{id:"noteNo",opacity:"0"});
+  nr.appendChild(tx(352,398,13.5,"#7d8bb5","收不到","end"));
+  nr.appendChild(tx(948,398,13.5,"#7d8bb5","收不到","start"));
+  g.appendChild(nr);
+})();
+
+/* ============ 场景：VLAN ID 编号尺 ============ */
+(function(){
+  var g=$("gRuler");
+  g.appendChild(tx(640,196,18,"#a9dcff","一台交换机的 VLAN 编号空间","middle","700"));
+  g.appendChild(el("rect",{x:"172",y:"228",width:"936",height:"34",rx:"17",fill:"rgba(255,255,255,0.03)",stroke:"#2f3d72","stroke-width":"1.2"}));
+  var seg1=el("g",{id:"rg1",opacity:"0"});
+  seg1.appendChild(el("rect",{x:"176",y:"232",width:"86",height:"30",rx:"15",fill:"rgba(255,213,79,0.18)",stroke:GOLD,"stroke-width":"1.3"}));
+  seg1.appendChild(tx(219,252,13,GOLD,"1","middle","700"));
+  g.appendChild(seg1);
+  var seg2=el("g",{id:"rg2",opacity:"0"});
+  seg2.appendChild(el("rect",{x:"268",y:"232",width:"836",height:"30",rx:"15",fill:"rgba(79,195,247,0.14)",stroke:BLUE,"stroke-width":"1.3"}));
+  seg2.appendChild(tx(566,252,14.5,BLUE,"2 — 4094   可自建 VLAN","middle","700"));
+  g.appendChild(seg2);
+
+  g.appendChild(tx(219,292,13.5,"#c9a94a","VLAN 1 · 默认","middle"));
+  g.appendChild(tx(566,292,13.5,"#7fb6d8","出厂时所有端口都在 VLAN 1","middle"));
+  g.appendChild(tx(1052,292,13.5,"#5b6ea8","共 4094 个","end"));
+
+  var tips=el("g",{id:"rgTip",opacity:"0"});
+  tips.appendChild(el("rect",{x:"300",y:"330",width:"622",height:"120",rx:"14",fill:"rgba(255,255,255,0.03)",stroke:"#2f3d72","stroke-width":"1.1"}));
+  tips.appendChild(tx(330,364,15,GOLD,"① VLAN 1 是默认，不要拿它当业务网","start","700"));
+  tips.appendChild(tx(330,398,15,"#dbe7ff","② 2—4094 可自建，实际按整十编号好记：10 教学 / 20 办公 / 30 财务"));
+  tips.appendChild(tx(330,432,15,"#dbe7ff","③ 编号只在本机有效，两端交换机要一致"));
+  g.appendChild(tips);
+
+  var cm=el("g",{id:"rgCm",opacity:"0"});
+  [["10","教学",BLUE],["20","办公",ORANGE],["30","财务",GREEN]].forEach(function(d,i){
+    var x=340+i*220;
+    cm.appendChild(el("rect",{x:x,y:"480",width:"190",height:"86",rx:"12",fill:"rgba(255,255,255,0.04)",stroke:d[2],"stroke-opacity":"0.6","stroke-width":"1.2"}));
+    cm.appendChild(tx(x+95,514,15,d[2],"VLAN "+d[0],"middle","700"));
+    cm.appendChild(tx(x+95,544,14.5,"#9fb3e8",d[1],"middle"));
+  });
+  g.appendChild(cm);
+})();
+
+/* ============ 场景：三层设备 ============ */
+(function(){
+  var g=$("gRouter");
+  var lb=el("g",{id:"rtLbl",opacity:"0"});
+  lb.appendChild(tx(452,110,15,"#c7f5d9","路由器 / 三层交换机","end","700"));
+  lb.appendChild(tx(452,132,13.5,"#7d94c8","用 VLANIF 接口做一次三层转发","end"));
+  g.appendChild(lb);
+
+  var pill=el("g",{id:"rtPill",opacity:"0"});
+  pill.appendChild(el("rect",{x:"470",y:"225",width:"340",height:"28",rx:"14",fill:"rgba(55,214,122,0.18)",stroke:"#37d67a","stroke-width":"1.6"}));
+  pill.appendChild(el("circle",{cx:"492",cy:"239",r:"5",fill:"#37d67a"}));
+  pill.appendChild(tx(506,244,13.5,"#e6fff0","VLANIF 10  ↔  VLANIF 20  三层转发","start","700"));
+  g.appendChild(pill);
+})();
+
+/* ============ 场景：三部门共用一台交换机 ============ */
+(function(){
+  var g=$("gUse");
+  var data=[["办公室","VLAN 10","接口 1、3 · 蓝色",BLUE],["学生机房","VLAN 20","接口 2、4 · 橙色",ORANGE],["财务室","VLAN 30","接口 5、6 · 绿色",GREEN]];
+  data.forEach(function(d,i){
+    var y=436+i*58;
+    var c=el("g",{id:"use"+(i+1),opacity:"0"});
+    c.appendChild(el("rect",{x:"230",y:y,width:"820",height:"48",rx:"12",fill:"rgba(255,255,255,0.035)",stroke:d[3],"stroke-opacity":"0.6","stroke-width":"1.2"}));
+    c.appendChild(tx(262,y+30,15,d[3],"●","start","700"));
+    c.appendChild(tx(292,y+30,15,"#eaf2ff",d[0],"start","700"));
+    c.appendChild(tx(452,y+30,14,d[3],d[1],"start","700"));
+    c.appendChild(tx(610,y+30,14.5,"#9fb3e8",d[2],"start"));
+    c.appendChild(tx(992,y+30,14,"#7d8bb5","互不互通","end"));
+    g.appendChild(c);
+  });
+})();
+
+/* ============ 底部面板 ============ */
+(function(){
+  var g=$("gBottom");
+
+  /* 为什么怕广播 */
+  var prob=el("g",{id:"panProb",opacity:"0"});
+  prob.appendChild(el("rect",{x:"250",y:"436",width:"780",height:"152",rx:"14",fill:"rgba(192,132,252,0.06)",stroke:PURPLE,"stroke-opacity":"0.45","stroke-width":"1.2"}));
+  prob.appendChild(tx(288,474,16,PURPLE,"为什么怕广播？","start","700"));
+  prob.appendChild(tx(288,512,15,"#dbe7ff","一台设备发广播 = 教室里一个人大喊，所有人都得停下来听"));
+  prob.appendChild(tx(288,546,15,"#dbe7ff","几十上百个端口各复制一份出去，带宽和 CPU 就被吃掉了"));
+  prob.appendChild(el("rect",{x:"288",y:"560",width:"704",height:"10",rx:"5",fill:"#1e2750"}));
+  prob.appendChild(el("rect",{id:"meterFill",x:"288",y:"560",width:"0",height:"10",rx:"5",fill:PURPLE}));
+  g.appendChild(prob);
+
+  /* 两个广播域对照 */
+  var cmp=el("g",{id:"panCmp",opacity:"0"});
+  cmp.appendChild(el("rect",{x:"220",y:"440",width:"840",height:"148",rx:"14",fill:"rgba(255,255,255,0.03)",stroke:"#2f3d72","stroke-width":"1.1"}));
+  cmp.appendChild(el("rect",{x:"240",y:"462",width:"800",height:"48",rx:"10",fill:"rgba(79,195,247,0.10)",stroke:BLUE,"stroke-opacity":"0.7","stroke-width":"1.2"}));
+  cmp.appendChild(tx(262,493,15,BLUE,"VLAN 10","start","700"));
+  cmp.appendChild(tx(370,493,14,"#cfe8fb","PC-1、PC-3  ←→  接口 1、3    一个广播域"));
+  cmp.appendChild(el("rect",{x:"240",y:"522",width:"800",height:"48",rx:"10",fill:"rgba(255,167,38,0.10)",stroke:ORANGE,"stroke-opacity":"0.7","stroke-width":"1.2"}));
+  cmp.appendChild(tx(262,553,15,ORANGE,"VLAN 20","start","700"));
+  cmp.appendChild(tx(370,553,14,"#f2dcc3","PC-2、PC-4  ←→  接口 2、4    另一个广播域"));
+  g.appendChild(cmp);
+
+  /* VLAN 表 */
+  var vt=el("g",{id:"gVlan",opacity:"0"});
+  vt.appendChild(el("rect",{x:"190",y:"436",width:"400",height:"168",rx:"12",fill:"rgba(22,31,69,0.92)",stroke:"#2f3d72","stroke-width":"1.1"}));
+  vt.appendChild(tx(212,462,13.5,"#8fa1cf","VLAN 表（display vlan）"));
+  vt.appendChild(el("line",{x1:"206",y1:"472",x2:"574",y2:"472",stroke:"#243160"}));
+  vt.appendChild(tx(212,494,14,"#7b8cc0","VLAN ID"));
+  vt.appendChild(tx(286,494,14,"#7b8cc0","名称"));
+  vt.appendChild(tx(436,494,14,"#7b8cc0","成员端口"));
+  var vr1=el("g",{id:"vrow1",opacity:"0"});
+  vr1.appendChild(tx(212,536,16,BLUE,"10"));
+  vr1.appendChild(tx(286,536,15,"#dbe7ff","teaching"));
+  var m1=el("text",{id:"vm1",x:"436",y:"536","font-size":"14",fill:"#6b7ba8"});m1.textContent="—";vr1.appendChild(m1);
+  vt.appendChild(vr1);
+  var vr2=el("g",{id:"vrow2",opacity:"0"});
+  vr2.appendChild(tx(212,584,16,ORANGE,"20"));
+  vr2.appendChild(tx(286,584,14,"#dbe7ff","office"));
+  var m2=el("text",{id:"vm2",x:"436",y:"584","font-size":"14",fill:"#6b7ba8"});m2.textContent="—";vr2.appendChild(m2);
+  vt.appendChild(vr2);
+  g.appendChild(vt);
+
+  /* 创建 VLAN 的命令行 */
+  var cli=el("g",{id:"gCli",opacity:"0"});
+  cli.appendChild(el("rect",{x:"620",y:"436",width:"470",height:"168",rx:"12",fill:"#080d24",stroke:"#24d3a0","stroke-opacity":"0.45","stroke-width":"1.1"}));
+  cli.appendChild(tx(640,460,13.5,"#24d3a0","Switch 命令行 · 创建 VLAN"));
+  cli.appendChild(el("line",{x1:"634",y1:"470",x2:"1076",y2:"470",stroke:"#122a3f"}));
+  ["Switch(config)# vlan 10","Switch(config-vlan)# name teaching","Switch(config)# vlan 20","Switch(config-vlan)# name office"]
+  .forEach(function(t,i){
+    var e=el("text",{id:"cliL"+i,x:"640",y:String(498+i*26),"font-size":"14.5","font-family":"ui-monospace,Menlo,Consolas,monospace",fill:"#9fe8ff",opacity:"0"});
+    e.textContent=t;cli.appendChild(e);
+  });
+  g.appendChild(cli);
+
+  /* 加端口的命令行 */
+  var cli2=el("g",{id:"gCli2",opacity:"0"});
+  cli2.appendChild(el("rect",{x:"190",y:"436",width:"400",height:"168",rx:"12",fill:"#080d24",stroke:"#24d3a0","stroke-opacity":"0.45","stroke-width":"1.1"}));
+  cli2.appendChild(tx(212,460,13.5,"#24d3a0","Switch 命令行 · 接口入 VLAN"));
+  cli2.appendChild(el("line",{x1:"204",y1:"470",x2:"576",y2:"470",stroke:"#122a3f"}));
+  ["Switch(config)# interface Ethernet 1","Switch(config-if)# port link-type access","Switch(config-if)# port default vlan 10","                              ↑ 先定类型，再定 VLAN"]
+  .forEach(function(t,i){
+    var e=el("text",{id:"c2L"+i,x:"206",y:String(500+i*26),"font-size":"12.5","font-family":"ui-monospace,Menlo,Consolas,monospace",fill:(i===3?"#ffd54f":"#9fe8ff"),opacity:"0"});
+    e.textContent=t;cli2.appendChild(e);
+  });
+  g.appendChild(cli2);
+
+  /* display vlan 输出 */
+  var disp=el("g",{id:"gDisp",opacity:"0"});
+  disp.appendChild(el("rect",{x:"620",y:"430",width:"470",height:"178",rx:"12",fill:"#080d24",stroke:"#24d3a0","stroke-opacity":"0.45","stroke-width":"1.1"}));
+  disp.appendChild(tx(640,456,11.5,"#24d3a0","display vlan 输出"));
+  disp.appendChild(el("line",{x1:"634",y1:"466",x2:"1076",y2:"466",stroke:"#122a3f"}));
+  ["VLAN 10  teaching   Ports: 1, 3","VLAN 20  office     Ports: 2, 4","VLAN 30  finance    Ports:  —（空）"]
+  .forEach(function(t,i){
+    var e=el("text",{id:"dp"+i,x:"640",y:String(500+i*30),"font-size":"14","font-family":"ui-monospace,Menlo,Consolas,monospace",fill:(i===2?"#ff8b8b":"#9fe8ff"),opacity:"0"});
+    e.textContent=t;disp.appendChild(e);
+  });
+  var warn=el("text",{id:"dpWarn",x:"640",y:"588","font-size":"13.5",fill:"#ff8b8b",opacity:"0"});
+  warn.textContent="建了 VLAN 却没有 Ports —— 端口根本没加进去";
+  disp.appendChild(warn);
+  g.appendChild(disp);
+
+  /* 端口映射表 */
+  var pt=el("g",{id:"gPort",opacity:"0"});
+  pt.appendChild(el("rect",{x:"620",y:"430",width:"470",height:"178",rx:"12",fill:"rgba(22,31,69,0.92)",stroke:"#2f3d72","stroke-width":"1.1"}));
+  pt.appendChild(tx(640,458,13.5,"#8fa1cf","端口 → VLAN 映射"));
+  pt.appendChild(el("line",{x1:"636",y1:"468",x2:"1074",y2:"468",stroke:"#243160"}));
+  for(var i=0;i<4;i++){
+    var rg=el("g",{id:"prow"+(i+1),opacity:"0"});
+    rg.appendChild(el("rect",{id:"prowbg"+(i+1),x:"636",y:String(478+i*30),width:"438",height:"24",rx:"8",fill:"rgba(255,255,255,0.02)",stroke:"#243160","stroke-width":"0.9"}));
+    rg.appendChild(tx(650,495+i*30,14,"#dbe7ff","接口 "+(i+1)));
+    var v=el("text",{id:"pv"+(i+1),x:"1060",y:String(495+i*30),"font-size":"14","text-anchor":"end",fill:"#6b7ba8"});
+    v.textContent="未分配";rg.appendChild(v);
+    pt.appendChild(rg);
+  }
+  g.appendChild(pt);
+
+  /* 同VLAN/跨VLAN 结论卡 */
+  var res=el("g",{id:"panRes",opacity:"0"});
+  res.appendChild(el("rect",{x:"250",y:"436",width:"780",height:"152",rx:"14",fill:"rgba(255,255,255,0.03)",stroke:"#2f3d72","stroke-width":"1.1"}));
+  res.appendChild(tx(288,474,15,GREEN,"✔  PC-1 → PC-3   同 VLAN：帧正常送达","start","700"));
+  res.appendChild(tx(288,510,14.5,"#8fa1cf","   PC-2、PC-4 收不到，它们不在这个广播域里"));
+  res.appendChild(tx(288,552,15,RED,"✘  PC-1 → PC-4   跨 VLAN：帧在交换机里被丢弃","start","700"));
+  g.appendChild(res);
+
+  /* 二层/三层 规则卡 */
+  var rule=el("g",{id:"panRule",opacity:"0"});
+  rule.appendChild(el("rect",{x:"250",y:"438",width:"780",height:"150",rx:"14",fill:"rgba(55,214,122,0.05)",stroke:"#37d67a","stroke-opacity":"0.45","stroke-width":"1.2"}));
+  rule.appendChild(tx(288,478,16,"#7de2a8","一句话记住分工","start","700"));
+  rule.appendChild(tx(288,516,15,"#dbe7ff","VLAN 隔离在二层 —— 交换机自己就能把帧挡住"));
+  rule.appendChild(tx(288,550,15,"#dbe7ff","VLAN 互通靠三层 —— 路由器 / 三层交换机 VLANIF 转发"));
+  g.appendChild(rule);
+
+  /* 小结 */
+  var sum=el("g",{id:"gSum",opacity:"0"});
+  sum.appendChild(tx(640,468,26,GOLD,"VLAN 用逻辑划分，把一台交换机变成多个广播域","middle","900"));
+  var items=[["① 先建 VLAN","vlan 10 / vlan 20",BLUE],["② 端口定归属","access + port default vlan",ORANGE],["③ 广播不出域","跨域默认隔离",GREEN]];
+  items.forEach(function(it,i){
+    var x=222+i*278;
+    var cg=el("g",{id:"sumc"+(i+1),opacity:"0"});
+    cg.appendChild(el("rect",{x:x,y:"494",width:"252",height:"92",rx:"12",fill:"rgba(255,255,255,0.04)",stroke:it[2],"stroke-opacity":"0.55","stroke-width":"1.2"}));
+    cg.appendChild(tx(x+126,528,15,it[2],it[0],"middle","700"));
+    cg.appendChild(tx(x+126,558,13.5,"#9fb3e8",it[1],"middle"));
+    sum.appendChild(cg);
+  });
+  var tail=el("text",{id:"sumTail",x:"640",y:"616","text-anchor":"middle","font-size":"16",fill:"#7f8fc4",opacity:"0"});
+  tail.textContent="建 VLAN → 加端口 → display vlan 验证 → 广播不出域";
+  sum.appendChild(tail);
+  g.appendChild(sum);
+})();
+
+/* ============ 随堂测验面板 ============ */
+(function(){
+  var g=$("gQuiz");
+  g.appendChild(el("rect",{x:"140",y:"84",width:"1000",height:"524",rx:"16",fill:"rgba(16,23,51,0.92)",stroke:"#2f3d72","stroke-width":"1.2"}));
+  g.appendChild(el("rect",{x:"140",y:"84",width:"1000",height:"52",rx:"16",fill:"rgba(79,195,247,0.07)"}));
+  g.appendChild(tx(170,117,15,BLUE,"随堂测验","start","700"));
+  g.appendChild(tx(1008,117,13.5,"#7d8bb5","VLAN 基础与单交换机划分","end"));
+  var qs=el("text",{id:"qStep",x:"1095",y:"117","font-size":"15","text-anchor":"end",fill:GOLD,"font-weight":"700"});
+  qs.textContent="1 / 3";g.appendChild(qs);
+
+  var forS=el("text",{id:"qStem",x:"180",y:"182","font-size":"19",fill:"#eaf2ff","font-weight":"700"});
+  g.appendChild(forS);
+
+  for(var i=0;i<4;i++){
+    var y=238+i*56;
+    var og=el("g",{id:"qo"+(i+1),opacity:"0"});
+    og.appendChild(el("rect",{id:"qobg"+(i+1),x:"180",y:y-30,width:"920",height:"46",rx:"10",fill:"rgba(255,255,255,0.03)",stroke:"#2f3d72","stroke-width":"1.1"}));
+    var t=el("text",{id:"qot"+(i+1),x:"204",y:y,"font-size":"16",fill:"#cfdbf5"});
+    og.appendChild(t);
+    var mk=el("text",{id:"qok"+(i+1),x:"1070",y:y,"font-size":"18","text-anchor":"end",fill:GREEN,opacity:"0"});
+    mk.textContent="✔";og.appendChild(mk);
+    g.appendChild(og);
+  }
+
+  g.appendChild(tx(180,482,15,"#7de2a8","",null,"700")).setAttribute("id","qAns");
+  $("qAns").textContent="";
+
+  var hint=el("text",{id:"qHint",x:"640",y:"470","font-size":"16","text-anchor":"middle",fill:"#7d8bb5","opacity":"0"});
+  hint.textContent="先想一想，答案马上揭晓 ……";
+  g.appendChild(hint);
+
+  var eb=el("g",{id:"qExpBox",opacity:"0"});
+  eb.appendChild(el("rect",{x:"180",y:"496",width:"920",height:"96",rx:"10",fill:"rgba(255,213,79,0.05)",stroke:GOLD,"stroke-opacity":"0.35","stroke-width":"1"}));
+  g.appendChild(eb);
+  for(var j=0;j<2;j++){
+    var e2=el("text",{id:"qE"+j,x:"200",y:String(524+j*30),"font-size":"15.5",fill:"#e8dcc0",opacity:"0"});
+    g.appendChild(e2);
+  }
+})();
+
+
+/* ============ 测验过渡卡 ============ */
+(function(){
+  var g=el("g",{id:"gQIntro",opacity:"0"});
+  g.appendChild(el("rect",{x:"300",y:"214",width:"680",height:"216",rx:"18",fill:"rgba(16,23,51,0.94)",stroke:"#4fc3f7","stroke-opacity":"0.55","stroke-width":"1.3"}));
+  g.appendChild(tx(640,280,21,GOLD,"课后巩固：3 道小题","middle","900"));
+  g.appendChild(tx(640,326,17,"#dbe7ff","先自己想，再看答案解析","middle"));
+  g.appendChild(tx(640,364,15.5,"#8fa1cf","答错不要紧，重点是记住判断依据","middle"));
+  $("stage").appendChild(g);
+})();
+
+/* ============ 额外动效元素 ============ */
+(function(){
+  var g=$("gNet");
+  var vw=el("g",{id:"vlanWord",opacity:"0"});
+  vw.appendChild(tx(640,262,24,GOLD,"Virtual LAN","middle","900"));
+  vw.appendChild(tx(640,292,13,"#8fa1cf","Virtual = 虚拟　LAN = 局域网","middle"));
+  g.appendChild(vw);
+
+  var cut=el("g",{id:"cutLine",opacity:"0"});
+  cut.appendChild(el("line",{id:"cutSeg",x1:"470",y1:"240",x2:"470",y2:"240",stroke:GOLD,"stroke-width":"3.2","stroke-linecap":"round"}));
+  cut.appendChild(el("circle",{id:"cutHead",cx:"470",cy:"240",r:"8",fill:GOLD}));
+  cut.appendChild(el("line",{id:"cutUp",x1:"470",y1:"120",x2:"470",y2:"240",stroke:GOLD,"stroke-width":"0.8",opacity:"0.5","stroke-dasharray":"4 6"}));
+  g.appendChild(cut);
+
+  var cb=el("g",{id:"createBadge",opacity:"0"});
+  cb.appendChild(el("rect",{id:"cbBadgeRect",x:"470",y:"324",width:"340",height:"34",rx:"17",fill:"rgba(79,195,247,0.10)",stroke:BLUE,"stroke-width":"1.2"}));
+  var cbt=el("text",{id:"cbBadgeTxt",x:"640",y:"347","text-anchor":"middle","font-size":"14",fill:BLUE,"font-weight":"700"});
+  cbt.textContent="VLAN 10 创建成功 ✓";cb.appendChild(cbt);
+  g.appendChild(cb);
+
+  var tag=el("g",{id:"pktTag",opacity:"0"});
+  tag.appendChild(el("rect",{x:"-36",y:"-10",width:"72",height:"20",rx:"6",fill:BLUE,opacity:"0.95"}));
+  var tgt=el("text",{x:"0",y:"4.5","text-anchor":"middle","font-size":"12.5","font-weight":"700",fill:"#04121f"});
+  tgt.textContent="VLAN 10";tag.appendChild(tgt);
+  $("layerPkts").appendChild(tag);
+
+  var fwd=el("g",{id:"fwdPk",opacity:"0"});
+  fwd.appendChild(el("rect",{x:"-52",y:"-11",width:"104",height:"22",rx:"11",fill:"#c084fc",stroke:"rgba(255,255,255,0.4)","stroke-width":"1"}));
+  var ft=el("text",{id:"fwdTxt",x:"0",y:"4","text-anchor":"middle","font-size":"11.5","font-weight":"700",fill:"#2b0f3f"});
+  ft.textContent="PC-1 → PC-4";fwd.appendChild(ft);
+  $("layerPkts").appendChild(fwd);
+
+  var rg=$("gRuler");
+  rg.appendChild(el("rect",{id:"rgScan",x:"268",y:"228",width:"5",height:"34",rx:"2",fill:"#bff0ff",opacity:"0"}));
+})();
+
+/* ============ 全局字号放大（手机上更清晰） ============ */
+document.querySelectorAll('#stage text').forEach(function(t){
+  var fs=parseFloat(t.getAttribute('font-size')||'16');
+  t.setAttribute('font-size',(fs*1.18).toFixed(1));
+});
+
+/* ============ 字幕 ============ */
+var SUBS=[
+  [0,260,"同学们好，这节课我们把 VLAN 从头讲透：为什么要划、怎么建、怎么用、怎么验证。"],
+  [260,460,"先想一个问题：一台交换机，不划 VLAN，它下面所有端口会是什么关系？"],
+  [460,640,"答案很简单——默认全都属于同一个广播域，谁也别想躲开谁。"],
+  [640,830,"PC-1 发一个广播帧，目的 MAC 是全 F，交换机查不到出口，只能向其余每个端口复制一份。"],
+  [830,1000,"四台还好，四十台、四百台呢？副本成倍增长，占带宽、耗 CPU，这就是广播风暴的隐患。"],
+  [1000,1210,"VLAN，全称 Virtual LAN，中文叫虚拟局域网，注意关键在虚拟两个字。"],
+  [1210,1430,"它不是让你再买一台交换机，而是在一台交换机内部，逻辑上切出几个互不相干的小局域网。"],
+  [1430,1600,"每个 VLAN 都有自己的编号、自己的成员，也有自己的广播域。"],
+  [1600,1700,"就像用隔断，把一个大房间分成几间。"],
+  [1700,1900,"隔断是虚拟的，但隔离是真的：VLAN 10 一个域，VLAN 20 一个域。"],
+  [1900,2110,"广播帧只在自己所属的 VLAN 里转发，绝不会跨到另一个 VLAN 里去。"],
+  [2110,2300,"这就叫广播域隔离——一个 VLAN，就是一个广播域，边界清清楚楚。"],
+  [2300,2500,"VLAN 靠编号区分，范围是 1 到 4094；这个上限，来自帧头里 12 位的 VLAN ID 字段。"],
+  [2500,2700,"其中 VLAN 1 是默认 VLAN，交换机出厂时，所有端口都在 VLAN 1 里面。"],
+  [2700,2900,"2 到 4094 可以自己规划，按整十编号更好记：10 教学、20 办公、30 财务。"],
+  [2900,3070,"第一步：在交换机上把 VLAN 建出来；不进配置模式、不输 VLAN 编号，它不会自己出现。"],
+  [3070,3250,"进入全局配置，输入 vlan 10，回车，就进到了 VLAN 10 的配置视图。"],
+  [3250,3430,"再给它起个名字 teaching，名字是给人看的，方便以后识别，不影响转发。"],
+  [3430,3600,"同样再建 vlan 20，名字 office；到这一步，两个 VLAN 才真正存在交换机里。"],
+  [3600,3780,"但要注意：刚建好的 VLAN 里，一个端口都没有，它还只是个空壳。"],
+  [3780,3960,"第二步：把接口加进 VLAN，这才是真正把端口划过去。"],
+  [3960,4140,"进入接口 1，先设 port link-type access，再 port default vlan 10。"],
+  [4140,4310,"接口 3 同样进 VLAN 10；接口 2 和接口 4 加入 VLAN 20。"],
+  [4310,4400,"access 口：从这儿进来的帧，一律打上本 VLAN 的标签。"],
+  [4400,4570,"配完一定要验证，命令是 display vlan，别凭感觉觉得配好了。"],
+  [4570,4730,"输出里能看到每个 VLAN 的编号、名字，以及它包含了哪些端口。"],
+  [4730,4900,"如果 Ports 那一栏是空的，说明端口根本没加进去——这是新手最常见的坑。"],
+  [4900,5070,"现在 PC-1 发一个广播帧，我们盯住屏幕，看它会被复制到哪几个端口。"],
+  [5070,5250,"交换机只复制给 VLAN 10 的端口，也就是接口 3，别的口一个都不发。"],
+  [5250,5410,"帧到了 PC-3；而 PC-2 和 PC-4 完全不知道有这回事，广播域就这么隔开了。"],
+  [5410,5500,"同一个 VLAN 内，二层是直接互通的。"],
+  [5500,5680,"那 PC-1 想访问 PC-4 呢？它们不在同一个 VLAN，二层根本走不通。"],
+  [5680,5890,"帧送到交换机，一查表发现出口属于 VLAN 20，跨域不允许，直接被丢弃。"],
+  [5890,6100,"不同 VLAN 默认隔离——这是设计出来的行为，不是故障，别急着去查网线。"],
+  [6100,6290,"那不同 VLAN 之间要通信，怎么办？二层做不到，只能往上走一层。"],
+  [6290,6490,"要靠三层设备：路由器，或者三层交换机，用 VLANIF 接口做一次转发。"],
+  [6490,6700,"记住：VLAN 隔离在二层、互通靠三层；VLANIF，就是每个 VLAN 的网关 IP。"],
+  [6700,6890,"实际工程里，一台交换机常常这样用：一台设备，服务好几个部门。"],
+  [6890,7070,"办公室 VLAN 10，学生机房 VLAN 20，财务室 VLAN 30，各走各的通道。"],
+  [7070,7300,"一台设备分出三种权限，广播互不可见，安全又清晰；以后加部门，加个 VLAN 就行，不用再拉网线。"],
+  [7300,7510,"小结一下：VLAN 是逻辑划分，一个 VLAN 就是一个广播域，跟物理位置无关。"],
+  [7510,7700,"操作就三步：先建 VLAN，再把端口加进去，最后用 display vlan 验证，顺序不要乱。"],
+  [7700,7800,"广播不出域，跨域默认隔离——八个字记住就够。"],
+  [7800,7990,"原理就讲到这儿。我们做三道小题巩固一下，先自己想一想，再看答案。"],
+  [7990,8150,"第一题：一台交换机没有划分 VLAN，它有几个广播域？"],
+  [8150,8320,"A 一个；B 两个；C 每个端口一个；D 取决于端口数量。"],
+  [8320,8450,"先自己想一想，答案马上揭晓。"],
+  [8450,8620,"正确答案是 A。所有端口默认都在 VLAN 1，所以整台交换机只有一个广播域。"],
+  [8620,8810,"划分 VLAN 之后才会出现多个域；C 和 D，是把广播域和冲突域搞混了。"],
+  [8810,8890,"记住：广播域是逻辑概念，靠 VLAN 来隔离。"],
+  [8890,9060,"第二题：要把接口 1 划入 VLAN 10，正确的配置顺序是？"],
+  [9060,9220,"A 直接 port default vlan 10；B 先 port link-type access，再 port default vlan 10。"],
+  [9220,9370,"C 先指定默认 VLAN 再改类型；D 在全局模式直接改端口 VLAN。"],
+  [9370,9540,"答案是 B。必须先把接口类型设成 access，才能指定默认 VLAN。"],
+  [9540,9700,"顺序反了会报错；类型不改，端口根本认不了这个 VLAN。"],
+  [9700,9790,"口诀：先定类型，再定 VLAN。"],
+  [9790,9960,"第三题：PC-1 在 VLAN 10，PC-4 在 VLAN 20，互相 ping 不通，最可能的原因是？"],
+  [9960,10120,"A 网线断了；B 交换机没上电；C 两个 VLAN 之间没有三层转发；D IP 地址冲突。"],
+  [10120,10270,"答案是 C。二层默认隔离，跨 VLAN 必须经过路由器或三层交换机的 VLANIF 接口。"],
+  [10270,10460,"如果连三层网关都还没配，ping 不通是正常现象，不是故障。"],
+  [10460,10600,"所以排障第一步：先确认这两台机器，是不是同一个 VLAN。"],
+  [10600,10690,"三题都拿下，VLAN 的基本功就稳了。"],
+  [10690,10840,"最后总结：VLAN 把一台交换机切成多个广播域，广播只在域内走。"],
+  [10840,10990,"下一节讲 trunk 和 VLAN 间路由，记得回来。"]
+];
+
+/* ==================================================================
+   朗读时长模型（按「剪映 新闻男声」1.01 ~ 1.05 倍速校准）
+   思路：以「字」为单位估算每句朗读真实耗时，字幕边界=动画节拍边界，
+   再做 真实帧 → 设计帧 的分段线性映射，使动画跟着念稿走、不抢拍也不拖拍。
+   ================================================================== */
+var RATE=5.35, PAD=0.12;              /* 5.35 音节/秒 ≈ 新闻男声 1.03 倍速 */
+var PUNCT={"，":0.20,"、":0.12,"。":0.38,"？":0.38,"！":0.38,"：":0.16,"；":0.25,"—":0.12};
+function speechSec(t){
+  var cjk=(t.match(/[\u4e00-\u9fff]/g)||[]).length;
+  var lat=(t.match(/[A-Za-z0-9][A-Za-z0-9\.\-]*/g)||[]).length;
+  var pa=0;
+  for(var i=0;i<t.length;i++){if(PUNCT[t[i]])pa+=PUNCT[t[i]];}
+  return (cjk+lat*1.5)/RATE + pa + PAD;
+}
+var SUBN=[], RSEG=[], TOTAL=0;
+(function(){
+  var t=0, GAP=0.12;
+  for(var i=0;i<SUBS.length;i++){
+    var d=speechSec(SUBS[i][2]);
+    var f0=Math.round(t*FPS), f1=Math.round((t+d)*FPS);
+    SUBN.push([f0,f1,SUBS[i][2]]);
+    RSEG.push([f0,f1,SUBS[i][0],SUBS[i][1]]);
+    t+=d;
+    if(i+1<SUBS.length){
+      var nx=Math.round((t+GAP)*FPS);
+      if(nx>f1)RSEG.push([f1,nx,SUBS[i][1],SUBS[i+1][0]]);   /* 句间小停顿：动画继续走 */
+      t+=GAP;
+    }
+  }
+  TOTAL=Math.round(t*FPS);
+})();
+function mD(r){                        /* 真实帧 → 设计帧 */
+  if(r<=0)return 0;
+  if(r>=TOTAL)return SUBS[SUBS.length-1][1];
+  var lo=0,hi=RSEG.length-1;
+  while(lo<hi){var mid=(lo+hi)>>1; if(r<RSEG[mid][1])hi=mid; else lo=mid+1;}
+  var g=RSEG[lo], span=(g[1]-g[0])||1;
+  return g[2]+(g[3]-g[2])*((r-g[0])/span);
+}
+
+var HEADTXT=[
+[130,1000,"① 不划 VLAN：一个交换机就是一个广播域"],
+[1000,1700,"② 什么是 VLAN：一台交换机，逻辑上切开"],
+[1700,2300,"③ 广播域隔离：一个 VLAN 一个广播域"],
+[2300,2900,"④ VLAN 编号：1 — 4094"],
+[2900,3600,"⑤ 创建 VLAN：vlan 10 / vlan 20"],
+[3600,4400,"⑥ 接口加入 VLAN：access 口"],
+[4400,4900,"⑦ 验证：display vlan"],
+[4900,6100,"⑧ 同 VLAN 互通，跨 VLAN 隔离"],
+[6100,6700,"⑨ 跨 VLAN 通信：需要三层设备"],
+[6700,7300,"⑩ 实际用法：一台交换机，三个部门"],
+[7300,7800,"⑪ 小结：VLAN 的价值"],
+[7800,10690,"随堂测验 · 3 题"],
+[10690,11040,"本节完 · 下一节：trunk 与 VLAN 间路由"]
+];
+
+var QUIZ=[
+ {t0:7990,stem:"一台交换机没有划分 VLAN，它有几个广播域？",
+  opts:["A  1 个","B  2 个","C  每个端口一个","D  取决于端口数量"],
+  ans:0,exp:["所有端口默认都在 VLAN 1 里，所以整台交换机只有一个广播域。",
+            "划分 VLAN 之后才会出现多个域；C、D 是把广播域和冲突域搞混了。"]},
+ {t0:8890,stem:"要把接口 1 划入 VLAN 10，正确的配置顺序是？",
+  opts:["A  直接 port default vlan 10","B  先 port link-type access，再 port default vlan 10",
+        "C  先 port default vlan 10，再改端口类型","D  在全局模式直接改端口 VLAN"],
+  ans:1,exp:["必须先设接口类型为 access，才能指定默认 VLAN。",
+            "顺序反了会报错；类型不改，端口不认这个 VLAN。口诀：先定类型，再定 VLAN。"]},
+ {t0:9790,stem:"PC-1 在 VLAN 10，PC-4 在 VLAN 20，互相 ping 不通，最可能的原因？",
+  opts:["A  网线断了","B  交换机没上电","C  两个 VLAN 之间没有三层转发","D  IP 地址冲突"],
+  ans:2,exp:["二层默认隔离，跨 VLAN 必须经过路由器或三层交换机的 VLANIF 接口。",
+            "没有配三层网关时 ping 不通是正常现象；排障第一步先确认是不是同一个 VLAN。"]}
+];
+
+/* ============ 报文 ============ */
+var pkA=mkPacket(108,22,"#c084fc","#2b0f3f",11);
+var pkB=mkPacket(108,22,"#c084fc","#2b0f3f",11);
+var pkC=mkPacket(108,22,"#c084fc","#2b0f3f",11);
+var pkD=mkPacket(108,22,"#c084fc","#2b0f3f",11);
+var pkE=mkPacket(108,22,"#c084fc","#2b0f3f",11);
+var pkX=mkPacket(112,22,"#c084fc","#2b0f3f",11);
+
+var lastSub=-1,lastHead=-1,qIdxCur=-1;
+
+function paintPCBorder(i,color,w){var e=$("pcrect"+(i+1));if(e){e.setAttribute("stroke",color);e.setAttribute("stroke-width",(w||1.4).toFixed(2));}}
+
+function render(rf){
+  if(rf>TOTAL)rf=TOTAL;
+  var f=mD(rf);
+  /* 开场 */
+  so("gTitle",Math.max(win(f,0,238,36),win(f,10690,11040,45)));
+  so("gHead",win(f,215,10690,36));
+  var hT="",hi=-1;
+  for(var h=0;h<HEADTXT.length;h++){if(f>=HEADTXT[h][0]&&f<HEADTXT[h][1]){hT=HEADTXT[h][2];hi=h;break;}}
+  if(hi!==lastHead&&hT){$("headTxt").textContent=hT;lastHead=hi;}
+
+  /* 主拓扑显隐 */
+  var n1=clamp01((f-215)/40)*(1-clamp01((f-2260)/45));
+  var n2=clamp01((f-2905)/45)*(1-clamp01((f-7770)/45));
+  so("gNet",Math.max(n1,n2));
+
+  /* 编号尺 */
+  var ru=win(f,2300,2900,45);
+  so("gRuler",ru);
+  so("rg1",clamp01((f-2320)/30));so("rg2",clamp01((f-2390)/35));
+  so("rgTip",clamp01((f-2500)/35));so("rgCm",clamp01((f-2660)/35));
+
+  /* 三层设备 */
+  var rt=win(f,6100,6700,40);
+  so("gRouter",rt);
+  so("rtLbl",clamp01((f-6130)/30));
+  so("rtPill",clamp01((f-6250)/35));
+
+  /* 三部门场景 */
+  var use=win(f,6700,7300,40);
+  so("gUse",use);
+  so("use1",clamp01((f-6715)/28));so("use2",clamp01((f-6795)/28));so("use3",clamp01((f-6875)/28));
+
+  /* 入场 + 基础配色 */
+  so("swBox",clamp01((f-150)/45));
+  for(var i=0;i<4;i++){
+    var t=clamp01((f-(200+i*26))/45);
+    var g=$("pcg"+(i+1));
+    g.setAttribute("opacity",t.toFixed(3));
+    g.setAttribute("transform","translate(0,"+((1-ease(t))*14).toFixed(1)+")");
+    var isB=(i===0||i===2);
+    var col=GREY;
+    if(f>=1360&&!isB)col=ORANGE;
+    else if(f>=1300&&isB)col=BLUE;
+    paintPCBorder(i,col,1.4);
+    var lk=$("link"+(i+1));
+    lk.setAttribute("opacity",clamp01((f-260)/50));
+    lk.setAttribute("stroke",col);
+  }
+
+  /* VLAN 舱位 */
+  var va=clamp01((f-1200)/55), vb=clamp01((f-1270)/55);
+  so("vlanA",va);so("vlanB",vb);
+  $("vlanA").setAttribute("transform","translate(0,"+((1-ease(va))*-14).toFixed(1)+")");
+  $("vlanB").setAttribute("transform","translate(0,"+((1-ease(vb))*14).toFixed(1)+")");
+  $("swCap").textContent=(f>=1200)?"两个 VLAN = 两个广播域":"一个物理交换机";
+
+  /* PC 标签 */
+  for(var c2=0;c2<4;c2++){
+    var st=((c2===0||c2===2)?1400:1450);
+    so("pcchip"+(c2+1),clamp01((f-st)/35));
+    var isBlue=(c2===0||c2===2);
+    var tt=$("pcchip"+(c2+1)).querySelector("text");
+    var want=isBlue?"VLAN 10":"VLAN 20";
+    if(tt.textContent!==want)tt.textContent=want;
+    tt.setAttribute("fill",isBlue?BLUE:ORANGE);
+    $("pcchipbg"+(c2+1)).setAttribute("stroke",isBlue?BLUE:ORANGE);
+    $("pcchipbg"+(c2+1)).setAttribute("fill",isBlue?"rgba(79,195,247,0.12)":"rgba(255,167,38,0.12)");
+  }
+
+  /* 广播域虚线框 */
+  var domOn=Math.max(win(f,1700,2300,45),win(f,4900,6100,45));
+  so("dom1",domOn*0.85);so("dom2",domOn*0.85);
+
+  /* 底部面板 */
+  so("panProb",win(f,380,1000,35));
+  $("meterFill").setAttribute("width",(704*clamp01((f-500)/460)*0.94).toFixed(1));
+  so("panCmp",win(f,1460,2300,35));
+  so("gVlan",Math.max(win(f,2920,3780,35),win(f,4420,4900,35)));
+  so("gCli",win(f,2945,3775,30));
+  so("gCli2",win(f,3790,4400,30));
+  so("gDisp",win(f,4430,4900,30));
+  so("gPort",win(f,3790,4400,30));
+  so("panRes",win(f,4900,6100,35));
+  so("panRule",win(f,6100,6700,35));
+  so("gSum",win(f,7300,7800,40));
+
+  so("vrow1",clamp01((f-3330)/35));so("vrow2",clamp01((f-3650)/35));
+  so("cliL0",clamp01((f-3140)/25));so("cliL1",clamp01((f-3300)/25));
+  so("cliL2",clamp01((f-3460)/25));so("cliL3",clamp01((f-3600)/25));
+  so("c2L0",clamp01((f-3800)/25));so("c2L1",clamp01((f-3960)/25));
+  so("c2L2",clamp01((f-4130)/25));so("c2L3",clamp01((f-4290)/25));
+  so("dp0",clamp01((f-4560)/25));so("dp1",clamp01((f-4660)/25));
+  so("dp2",clamp01((f-4750)/25));so("dpWarn",clamp01((f-4810)/28));
+
+  /* 端口表 */
+  for(var p=0;p<4;p++){
+    var tp=clamp01((f-(3720+p*22))/30);
+    var rg=$("prow"+(p+1));
+    rg.setAttribute("opacity",tp.toFixed(3));
+    rg.setAttribute("transform","translate(0,"+((1-ease(tp))*10).toFixed(1)+")");
+  }
+  var m1on=f>=4060,m2on=f>=4260;
+  setRow(1,f>=4130,"VLAN 10",BLUE);setRow(3,f>=4130,"VLAN 10",BLUE);
+  setRow(2,f>=4290,"VLAN 20",ORANGE);setRow(4,f>=4290,"VLAN 20",ORANGE);
+  var a1=$("vm1"),b1=$("vm2");
+  if(m1on){a1.textContent="1, 3";a1.setAttribute("fill",BLUE);}else{a1.textContent="—";a1.setAttribute("fill","#6b7ba8");}
+  if(m2on){b1.textContent="2, 4";b1.setAttribute("fill",ORANGE);}else{b1.textContent="—";b1.setAttribute("fill","#6b7ba8");}
+
+  /* 端口方块（每帧先复位，避免跳帧残留） */
+  for(var pz=1;pz<=4;pz++){
+    var pg=$("port"+pz);
+    pg.querySelector("rect").setAttribute("stroke","#5b6ea8");
+    pg.querySelector("rect").setAttribute("fill","rgba(255,255,255,0.04)");
+    pg.querySelector("text").setAttribute("fill","#9fb3e8");
+  }
+  [[1,4130,BLUE],[3,4130,BLUE],[2,4290,ORANGE],[4,4290,ORANGE]].forEach(function(cfg){
+    if(f<cfg[1])return;
+    var g3=$("port"+cfg[0]);
+    g3.querySelector("rect").setAttribute("stroke",cfg[2]);
+    g3.querySelector("rect").setAttribute("fill",(cfg[2]===BLUE)?"rgba(79,195,247,0.16)":"rgba(255,167,38,0.16)");
+    g3.querySelector("text").setAttribute("fill",cfg[2]);
+  });
+
+  /* 报文全部先隐藏 */
+  [pkA,pkB,pkC,pkD,pkE,pkX].forEach(function(pk){pk.op(0);});
+  so("pktTag",0);so("fwdPk",0);
+
+  /* 0a) VLAN 词义浮现 */
+  so("vlanWord",clamp01((f-1005)/35)*(1-clamp01((f-1160)/30)));
+
+  /* 0) 逻辑切割动效 */
+  if(f>=1120&&f<1240){
+    var ct=ease(clamp01((f-1120)/112));
+    var cx0=(470+340*ct).toFixed(1);
+    so("cutLine",clamp01((f-1120)/12)*(1-clamp01((f-1212)/26)));
+    $("cutSeg").setAttribute("x2",cx0);
+    $("cutHead").setAttribute("cx",cx0);
+    $("cutUp").setAttribute("x1",cx0);
+    $("cutUp").setAttribute("x2",cx0);
+  }else{so("cutLine",0);}
+
+  /* 0b) 创建成功徽章 + 舱位脉冲 */
+  var cbA=(f>=3160&&f<3325), cbB=(f>=3470&&f<3640);
+  if(cbA||cbB){
+    so("createBadge",Math.max(clamp01((f-3160)/20)*(1-clamp01((f-3295)/30)),clamp01((f-3470)/20)*(1-clamp01((f-3610)/30))));
+    var isA=cbA;
+    var bt=$("cbBadgeTxt"),br=$("cbBadgeRect");
+    var wt=isA?"VLAN 10 创建成功 ✓":"VLAN 20 创建成功 ✓";
+    if(bt.textContent!==wt)bt.textContent=wt;
+    bt.setAttribute("fill",isA?BLUE:ORANGE);
+    br.setAttribute("stroke",isA?BLUE:ORANGE);
+    br.setAttribute("fill",isA?"rgba(79,195,247,0.10)":"rgba(255,167,38,0.10)");
+  }else{so("createBadge",0);}
+  var pulA=flashAt(f,3130,150)*1.4, pulB=flashAt(f,3450,150)*1.4;
+  $("vaRect").setAttribute("stroke-width",(1.3+pulA).toFixed(2));
+  $("vbRect").setAttribute("stroke-width",(1.3+pulB).toFixed(2));
+
+  /* 0c) 编号尺扫描 */
+  if(f>=2385&&f<2610){
+    var rk=ease(clamp01((f-2385)/205));
+    $("rgScan").setAttribute("x",(268+836*rk).toFixed(1));
+    so("rgScan",0.85*(1-clamp01((f-2555)/55)));
+  }else{so("rgScan",0);}
+
+  /* 0d) 进端口的帧被打上 VLAN 标签 */
+  if(f>=4318&&f<4412){
+    var tk=ease(clamp01((f-4318)/86));
+    var px2=340+222*tk;
+    pkE.set(px2,190);
+    pkE.op(clamp01((f-4318)/10));
+    pkE.paint("#c084fc","#2b0f3f");pkE.label("数据帧");
+    if(px2>470){
+      so("pktTag",clamp01((px2-470)/14));
+      $("pktTag").setAttribute("transform","translate("+px2.toFixed(1)+",166)");
+    }
+  }
+
+  /* 0e) 三层转发：帧穿桥变色 */
+  if(f>=6295&&f<6515){
+    var ft1=clamp01((f-6295)/205);
+    var fx,fy,fw;
+    if(ft1<0.55){var k1=ease(ft1/0.55);fx=752+40*k1;fy=198+38*k1;fw=false;}
+    else{var k2=ease((ft1-0.55)/0.45);fx=792+2*k2;fy=236+62*k2;fw=true;}
+    so("fwdPk",clamp01((f-6295)/12)*(1-clamp01((f-6460)/45)));
+    $("fwdPk").setAttribute("transform","translate("+fx.toFixed(1)+","+fy.toFixed(1)+")");
+    $("fwdPk").children[0].setAttribute("fill",fw?"#ffa726":"#c084fc");
+    var ftx=$("fwdTxt");
+    var fwt=fw?"转发 → VLAN 20":"PC-1 → PC-4";
+    if(ftx.textContent!==fwt)ftx.textContent=fwt;
+    ftx.setAttribute("fill",fw?"#3a1c00":"#2b0f3f");
+  }
+
+  /* ① 广播风暴（不划 VLAN） */
+  if(f>=620&&f<725){
+    var a1=ease(clamp01((f-620)/82));
+    var pa=pcToSw[0].at(a1);
+    pkA.set(pa[0],pa[1],1-0.10*a1);
+    pkA.op(clamp01((f-620)/12)*(1-clamp01((a1-0.85)/0.15)));
+    pkA.paint("#c084fc","#2b0f3f");pkA.label("广播帧");
+  }else if(f>=725&&f<900){
+    var a2=ease(clamp01((f-725)/125));
+    [[1,pkB],[2,pkC],[3,pkD]].forEach(function(m){
+      var pk=m[1];var pp=swShort[m[0]].at(a2);
+      pk.set(pp[0],pp[1],1-0.44*clamp01((a2-0.58)/0.42));
+      pk.op(clamp01((f-725)/12)*(1-clamp01((a2-0.74)/0.26)));
+      pk.paint("#c084fc","#2b0f3f");pk.label("广播帧");
+    });
+  }
+
+  /* ③ 隔离：只到 PC-3 */
+  if(f>=1880&&f<1992){
+    var c1=ease(clamp01((f-1880)/78));
+    var pc1=pcToSw[0].at(c1);
+    pkA.set(pc1[0],pc1[1]);
+    pkA.op(clamp01((f-1880)/12)*(1-clamp01((c1-0.86)/0.14)));
+    pkA.paint("#c084fc","#2b0f3f");pkA.label("广播帧");
+  }else if(f>=1992&&f<2082){
+    var c2b=ease(clamp01((f-1992)/82));
+    var p3=p3Path.at(c2b);
+    pkC.set(p3[0],p3[1],1-0.30*c2b);
+    pkC.op(clamp01((f-1992)/12)*(1-clamp01((c2b-0.88)/0.12)));
+    pkC.paint("#c084fc","#2b0f3f");pkC.label("广播帧");
+  }
+
+  /* ⑧ 同 VLAN：只到 PC-3 */
+  if(f>=4900&&f<5008){
+    var d1=ease(clamp01((f-4900)/80));
+    var pd1=pcToSw[0].at(d1);
+    pkA.set(pd1[0],pd1[1]);
+    pkA.op(clamp01((f-4900)/12)*(1-clamp01((d1-0.86)/0.14)));
+    pkA.paint("#c084fc","#2b0f3f");pkA.label("广播帧");
+  }else if(f>=5060&&f<5240){
+    var d2=ease(clamp01((f-5060)/150));
+    var pd2=p3Path.at(d2);
+    pkC.set(pd2[0],pd2[1],1-0.28*d2);
+    pkC.op(clamp01((f-5060)/12)*(1-clamp01((d2-0.92)/0.08)));
+    pkC.paint("#c084fc","#2b0f3f");pkC.label("广播帧");
+  }
+
+  /* ⑨ 跨 VLAN：被拦 */
+  if(f>=5510&&f<5825){
+    var e1=ease(clamp01((f-5510)/130));
+    var pe=pkXPath.at(Math.min(e1,0.94));
+    pkX.set(pe[0],pe[1]);
+    pkX.op(clamp01((f-5510)/12)*(1-clamp01((f-5805)/20)));
+    pkX.label("找 PC-4");
+  }
+
+  var xo=(f>=5665&&f<5900)?(0.5+0.5*flashAt(f,5665,90)):0;
+  so("xBlock",xo);
+  $("xBlock").setAttribute("transform","translate(736,238) scale("+(0.85+xo*0.3).toFixed(2)+")");
+
+  /* 到达：卡片描边闪绿 */
+  var reach=[0,0,0,0];
+  reach[2]=Math.max(flashAt(f,2082,80),flashAt(f,5210,80));
+  var allR=flashAt(f,900,70);
+  if(allR>0){reach[0]=allR;reach[1]=allR;reach[3]=allR;}
+  for(var r2=0;r2<4;r2++){
+    var rv=reach[r2];
+    if(rv>0){
+      var rr=$("pcrect"+(r2+1));
+      rr.setAttribute("stroke",GREEN);
+      rr.setAttribute("stroke-width",(1.4+2.6*rv).toFixed(2));
+    }
+  }
+
+  /* 交换机高亮 */
+  var halo=Math.max(flashAt(f,725,70)*0.5,flashAt(f,1992,60)*0.7,flashAt(f,5100,70)*0.8,flashAt(f,5700,80)*0.85);
+  so("swHalo",halo);
+  $("swHalo").setAttribute("stroke",(f>5600&&f<5900)?"#ff5b6e":"#a78bfa");
+
+  /* 收不到提示 */
+  so("noteNo",win(f,2090,2300,40));
+
+  /* 小结卡片 */
+  [1,2,3].forEach(function(n,i){
+    var st=clamp01((f-(7330+i*45))/40);
+    var q=$("sumc"+n);
+    q.setAttribute("opacity",st.toFixed(3));
+    q.setAttribute("transform","translate(0,"+((1-ease(st))*14).toFixed(1)+")");
+  });
+  so("sumTail",clamp01((f-7700)/40));
+
+  /* ============ 随堂测验 ============ */
+  so("gQIntro",win(f,7800,7990,30));
+  var qz=win(f,7990,10690,45);
+  so("gQuiz",qz);
+  var qi=-1;
+  for(var k=0;k<QUIZ.length;k++){if(f>=QUIZ[k].t0&&f<QUIZ[k].t0+900){qi=k;break;}}
+  if(qi>=0){
+    var Q=QUIZ[qi],base=Q.t0;
+    if(qi!==qIdxCur){
+      $("qStep").textContent=(qi+1)+" / 3";
+      $("qStem").textContent=Q.stem;
+      for(var o=0;o<4;o++){$("qot"+(o+1)).textContent=Q.opts[o];}
+      $("qAns").textContent="正确答案："+["A","B","C","D"][Q.ans];
+      $("qE0").textContent=Q.exp[0];
+      $("qE1").textContent=Q.exp[1];
+      qIdxCur=qi;
+    }
+    for(var o2=0;o2<4;o2++){
+      so("qo"+(o2+1),clamp01((f-(base+105+o2*62))/24));
+      var isAns=(o2===Q.ans);
+      var revealed=f>=base+460;
+      var bg=$("qobg"+(o2+1)),tt2=$("qot"+(o2+1));
+      if(revealed&&isAns){
+        bg.setAttribute("stroke",GREEN);bg.setAttribute("fill","rgba(55,214,122,0.10)");
+        tt2.setAttribute("fill","#9fe8bb");
+        so("qok"+(o2+1),clamp01((f-(base+460))/20));
+      }else if(revealed){
+        bg.setAttribute("stroke","#243160");bg.setAttribute("fill","rgba(255,255,255,0.02)");
+        tt2.setAttribute("fill","#7d8bb5");
+        so("qok"+(o2+1),0);
+      }else{
+        bg.setAttribute("stroke","#2f3d72");bg.setAttribute("fill","rgba(255,255,255,0.03)");
+        tt2.setAttribute("fill","#cfdbf5");
+        so("qok"+(o2+1),0);
+      }
+    }
+    var hOn=clamp01((f-(base+80))/22)*(1-clamp01((f-(base+440))/25));
+    var hEl=$("qHint");
+    hEl.setAttribute("opacity",(hOn*(0.55+0.35*Math.abs(Math.sin(f/26)))).toFixed(3));
+    so("qAns",clamp01((f-(base+455))/25));
+    so("qExpBox",clamp01((f-(base+515))/26));
+    so("qE0",clamp01((f-(base+520))/26));
+    so("qE1",clamp01((f-(base+600))/26));
+  }else{
+    for(var o3=1;o3<=4;o3++){so("qo"+o3,0);so("qok"+o3,0);}
+    so("qAns",0);so("qExpBox",0);so("qE0",0);so("qE1",0);so("qHint",0);
+  }
+
+  /* 字幕 */
+  var idx=-1,stxt="",abs0=0;
+  for(var ss=0;ss<SUBN.length;ss++){
+    if(rf>=SUBN[ss][0]&&rf<SUBN[ss][1]){idx=ss;stxt=SUBN[ss][2];abs0=SUBN[ss][0];break;}
+  }
+  var subEl=$("subText");
+  if(idx!==lastSub){
+    subEl.textContent=stxt;lastSub=idx;
+    /* 长句自动缩到不超框 */
+    var SB=24.8, _w=subEl.getBBox().width;
+    subEl.setAttribute("font-size",(_w>1120?(SB*1120/_w):SB).toFixed(1));
+  }
+  subEl.setAttribute("opacity",(0.6+0.4*clamp01((rf-abs0)/8)).toFixed(3));
+
+  $("progressFill").style.width=(Math.min(1,rf/TOTAL)*100)+"%";
+  $("timeLabel").textContent=fmt(rf/FPS)+" / "+fmt(TOTAL/FPS);
+}
+
+function setRow(n,on,label,color){
+  var t=$("pv"+n);if(!t)return;
+  var v=on?label:"未分配";
+  if(t.textContent!==v)t.textContent=v;
+  t.setAttribute("fill",on?color:"#6b7ba8");
+  var bg=$("prowbg"+n);
+  if(bg){
+    bg.setAttribute("stroke",on?color:"#243160");
+    bg.setAttribute("fill",on?((color===BLUE)?"rgba(79,195,247,0.08)":"rgba(255,167,38,0.08)"):"rgba(255,255,255,0.02)");
+  }
+}
+function fmt(s){var m=Math.floor(s/60),ss=Math.floor(s%60);return (m<10?"0":"")+m+":"+(ss<10?"0":"")+ss;}
+
+/* ============ 播放控制 ============ */
+var playing=false,startTime=0,pausedFrames=0,frame=0;
+var btn=$("playBtn");
+function play(){startTime=performance.now()-pausedFrames*1000/FPS;playing=true;btn.textContent="⏸";}
+function pause(){pausedFrames=frame;playing=false;btn.textContent="▶";}
+btn.onclick=function(){return playing?pause():play();};
+$("progress").addEventListener("click",function(ev){
+  var r=ev.target.getBoundingClientRect();
+  var ratio=clamp01((ev.clientX-r.left)/r.width);
+  frame=Math.round(ratio*TOTAL);pausedFrames=frame;
+  if(playing)startTime=performance.now()-frame*1000/FPS;
+});
+document.addEventListener("keydown",function(e){if(e.code==="Space"){e.preventDefault();btn.onclick();}});
+function tick(){
+  if(playing){
+    frame=Math.floor((performance.now()-startTime)/1000*FPS);
+    if(frame>=TOTAL){frame=TOTAL;pause();}
+  }
+  render(frame);
+  requestAnimationFrame(tick);
+}
+render(0);
+requestAnimationFrame(tick);
+window.__seek=function(fr){frame=fr;pausedFrames=fr;render(fr);};
+window.__dbg={total:function(){return TOTAL;},subs:function(){return SUBN;},map:function(r){return mD(r);},frame:function(){return frame;}};
+})();
+</script>
+
+</body>
+</html>

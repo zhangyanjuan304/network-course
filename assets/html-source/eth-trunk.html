@@ -1,0 +1,1153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>链路聚合 Eth-Trunk｜原理 + 随堂测验（完整版）</title>
+<style>
+html,body{margin:0;padding:0;background:#05071a;height:100%;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;}
+#stage-wrap{position:relative;width:100%;max-width:1280px;margin:0 auto;aspect-ratio:16/9;}
+svg{display:block;width:100%;height:auto;background:#0a0e27;}
+svg,svg *{-webkit-user-select:none;user-select:none;}
+text{font-family:inherit;}
+#controls{display:flex;align-items:center;gap:12px;max-width:1280px;margin:10px auto 0;padding:10px 14px;background:#0a0e27;border:1px solid #1e2750;border-radius:14px;}
+#controls button{width:38px;height:38px;border-radius:10px;border:1px solid #2d3a70;background:#161f45;color:#eaf2ff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
+#controls button:hover{background:#22305f;}
+#controls button.on{background:#4fc3f7;color:#0a0e27;border-color:#4fc3f7;}
+#progress{flex:1;height:8px;-webkit-appearance:none;appearance:none;background:#1e2750;border-radius:4px;cursor:pointer;}
+#progress::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#4fc3f7;cursor:pointer;}
+#progress::-moz-range-thumb{width:16px;height:16px;border:none;border-radius:50%;background:#4fc3f7;cursor:pointer;}
+#timeLabel{color:#d3dff8;font-size:14px;min-width:96px;text-align:right;font-variant-numeric:tabular-nums;}
+@keyframes linkFlow{to{stroke-dashoffset:-28;}}
+.link-flow{stroke-dasharray:"10 8";animation:linkFlow 1.15s linear infinite;}
+.node-pulse{animation:nodePulse 1.6s ease-in-out infinite;}
+@keyframes nodePulse{0%,100%{opacity:1;}50%{opacity:0.45;}}
+@keyframes idleBob{0%,100%{transform:translateY(0);}50%{transform:translateY(-3px);}}
+.idle-bob{animation:idleBob 3.4s ease-in-out infinite;}
+@keyframes drift{0%,100%{transform:translateY(0);}50%{transform:translateY(-14px);}}
+.particle{animation:drift 7s ease-in-out infinite;}
+</style>
+</head>
+<body>
+<div id="stage-wrap">
+<svg id="stage" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="glowBlue" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></filter>
+    <filter id="glowGold" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></filter>
+    <filter id="glowGreen" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></filter>
+    <filter id="glowRed" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></filter>
+    <linearGradient id="cardFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#161f45"/><stop offset="100%" stop-color="#101733"/></linearGradient>
+    <linearGradient id="subMask" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05071a" stop-opacity="0"/><stop offset="22%" stop-color="#05071a" stop-opacity="1"/><stop offset="100%" stop-color="#05071a" stop-opacity="1"/></linearGradient>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M64 0H0V64" fill="none" stroke="#111a3a" stroke-width="1"/></pattern>
+    <radialGradient id="bgBlue"><stop offset="0" stop-color="#4fc3f7" stop-opacity="0.16"/><stop offset="100%" stop-color="#4fc3f7" stop-opacity="0"/></radialGradient>
+    <radialGradient id="bgPurple"><stop offset="0" stop-color="#7c5cff" stop-opacity="0.15"/><stop offset="100%" stop-color="#7c5cff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="bgGold"><stop offset="0" stop-color="#ffd54f" stop-opacity="0.07"/><stop offset="100%" stop-color="#ffd54f" stop-opacity="0"/></radialGradient>
+    <symbol id="spark" viewBox="-10 -10 20 20">
+      <path d="M0 -9 L2.2 -2.2 L9 0 L2.2 2.2 L0 9 L-2.2 2.2 L-9 0 L-2.2 -2.2 Z"/>
+    </symbol>
+    <symbol id="gear" viewBox="-12 -12 24 24">
+      <circle r="5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+      <g stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <line x1="0" y1="-10" x2="0" y2="-7"/><line x1="0" y1="7" x2="0" y2="10"/>
+        <line x1="-10" y1="0" x2="-7" y2="0"/><line x1="7" y1="0" x2="10" y2="0"/>
+        <line x1="-7" y1="-7" x2="-5" y2="-5"/><line x1="7" y1="7" x2="5" y2="5"/>
+        <line x1="7" y1="-7" x2="5" y2="-5"/><line x1="-7" y1="7" x2="-5" y2="5"/>
+      </g>
+    </symbol>
+  </defs>
+
+  <rect x="0" y="0" width="1280" height="720" fill="#0a0e27"/>
+  <rect x="0" y="0" width="1280" height="720" fill="url(#grid)" opacity="0.5"/>
+  <circle cx="640" cy="300" r="360" fill="rgba(79,195,247,0.025)"/>
+  <circle cx="300" cy="240" r="250" fill="url(#bgBlue)"/>
+  <circle cx="980" cy="360" r="270" fill="url(#bgPurple)"/>
+  <circle cx="640" cy="560" r="300" fill="url(#bgGold)"/>
+  <g id="bgParticles" opacity="0.5">
+    <circle class="particle" cx="180" cy="180" r="3" fill="#4fc3f7" fill-opacity="0.35"/>
+    <circle class="particle" cx="360" cy="520" r="2.4" fill="#a78bfa" fill-opacity="0.3" style="animation-delay:-2s"/>
+    <circle class="particle" cx="520" cy="140" r="2.6" fill="#ffd54f" fill-opacity="0.28" style="animation-delay:-4s"/>
+    <circle class="particle" cx="760" cy="500" r="3.2" fill="#4fc3f7" fill-opacity="0.28" style="animation-delay:-1s"/>
+    <circle class="particle" cx="980" cy="180" r="2.6" fill="#a78bfa" fill-opacity="0.32" style="animation-delay:-3s"/>
+    <circle class="particle" cx="1120" cy="480" r="3" fill="#ffd54f" fill-opacity="0.26" style="animation-delay:-5s"/>
+    <circle class="particle" cx="260" cy="360" r="2.2" fill="#37d67a" fill-opacity="0.25" style="animation-delay:-2.6s"/>
+    <circle class="particle" cx="880" cy="360" r="2.2" fill="#37d67a" fill-opacity="0.25" style="animation-delay:-4.4s"/>
+    <use href="#spark" x="120" y="300" width="16" height="16" fill="#4fc3f7" fill-opacity="0.3" class="node-pulse"/>
+    <use href="#spark" x="1150" y="300" width="18" height="18" fill="#a78bfa" fill-opacity="0.3" class="node-pulse" style="animation-delay:-1.2s"/>
+    <use href="#spark" x="600" y="100" width="14" height="14" fill="#ffd54f" fill-opacity="0.28" class="node-pulse" style="animation-delay:-0.6s"/>
+    <use href="#spark" x="1040" y="560" width="15" height="15" fill="#37d67a" fill-opacity="0.28" class="node-pulse" style="animation-delay:-1.8s"/>
+    <use href="#spark" x="220" y="580" width="14" height="14" fill="#4fc3f7" fill-opacity="0.26" class="node-pulse" style="animation-delay:-2.4s"/>
+    <use href="#spark" x="470" y="220" width="13" height="13" fill="#a78bfa" fill-opacity="0.26" class="node-pulse" style="animation-delay:-3.4s"/>
+    <use href="#spark" x="720" y="120" width="12" height="12" fill="#4fc3f7" fill-opacity="0.26" class="node-pulse" style="animation-delay:-0.9s"/>
+    <use href="#spark" x="930" y="560" width="13" height="13" fill="#ffd54f" fill-opacity="0.26" class="node-pulse" style="animation-delay:-2.9s"/>
+    <circle class="particle" cx="640" cy="200" r="2.4" fill="#a78bfa" fill-opacity="0.25" style="animation-delay:-3.6s"/>
+    <circle class="particle" cx="1080" cy="300" r="2.8" fill="#4fc3f7" fill-opacity="0.24" style="animation-delay:-1.5s"/>
+    <circle class="particle" cx="420" cy="620" r="2.6" fill="#ffd54f" fill-opacity="0.22" style="animation-delay:-4.8s"/>
+  </g>
+
+  <!-- 片头 -->
+  <g id="gTitle" opacity="0">
+    <text x="640" y="278" text-anchor="middle" font-size="50" font-weight="900" fill="#eaf2ff">链路聚合 Eth-Trunk</text>
+    <text x="640" y="338" text-anchor="middle" font-size="22" font-weight="500" fill="#bcd6f5">多条成员链路捆绑成一条逻辑链路，带宽叠加、互为备份</text>
+    <g id="titleChips" opacity="0">
+      <rect x="330" y="392" width="190" height="38" rx="19" fill="rgba(79,195,247,0.12)" stroke="#4fc3f7" stroke-width="1.3"/>
+      <text x="425" y="417" text-anchor="middle" font-size="17" fill="#bcd6f5">成员链路捆绑</text>
+      <rect x="540" y="392" width="190" height="38" rx="19" fill="rgba(124,92,255,0.12)" stroke="#a78bfa" stroke-width="1.3"/>
+      <text x="635" y="417" text-anchor="middle" font-size="17" fill="#c9b8ff">哈希分担流量</text>
+      <rect x="750" y="392" width="190" height="38" rx="19" fill="rgba(255,213,79,0.12)" stroke="#ffd54f" stroke-width="1.3"/>
+      <text x="845" y="417" text-anchor="middle" font-size="17" fill="#ffe07a">断链自动切换</text>
+    </g>
+  </g>
+
+  <!-- 各原理段 -->
+  <g id="gS1" opacity="0"></g>
+  <g id="gS2" opacity="0"></g>
+  <g id="gS3" opacity="0"></g>
+  <g id="gS4" opacity="0"></g>
+  <g id="gS5" opacity="0"></g>
+  <g id="gS6" opacity="0"></g>
+  <g id="gS7" opacity="0"></g>
+
+  <!-- 过渡桥 -->
+  <g id="gBridge" opacity="0">
+    <text x="640" y="330" text-anchor="middle" font-size="34" font-weight="700" fill="#eaf2ff">原理讲完，进入随堂测验</text>
+    <text x="640" y="382" text-anchor="middle" font-size="20" fill="#bcd6f5">三题把核心点落一遍</text>
+  </g>
+
+  <!-- 测验 -->
+  <g id="gQuiz" opacity="0"></g>
+
+  <!-- 结束页 -->
+  <g id="gEnd" opacity="0">
+    <rect x="240" y="210" width="800" height="250" rx="22" fill="url(#cardFill)" stroke="#37d67a" stroke-width="1.6"/>
+    <text x="640" y="292" text-anchor="middle" font-size="30" font-weight="700" fill="#eaf2ff">链路聚合：一条逻辑 Eth-Trunk</text>
+    <text x="640" y="352" text-anchor="middle" font-size="19" fill="#d3e0fa">多条物理链路捆绑，带宽叠加、按哈希分担流量</text>
+    <text x="640" y="398" text-anchor="middle" font-size="19" fill="#d3e0fa">成员链路互为备份，一条断线，业务不中断</text>
+  </g>
+
+  <!-- 进度标签 -->
+  <g id="gSegTag" opacity="0">
+    <rect x="1008" y="22" width="250" height="34" rx="17" fill="rgba(10,14,39,0.72)" stroke="#2d3a70" stroke-width="1.2"/>
+    <text id="segTagTxt" x="1233" y="45" text-anchor="end" font-size="16" font-weight="600" fill="#d3e0fa">原理 1/7</text>
+  </g>
+
+  <!-- 字幕条 -->
+  <g id="subBar" opacity="1">
+    <rect x="0" y="638" width="1280" height="82" fill="url(#subMask)"/>
+    <line x1="64" y1="639" x2="1216" y2="639" stroke="#1e2750" stroke-width="1"/>
+    <text id="subText" x="640" y="693" text-anchor="middle" font-size="26" font-weight="500" fill="#eaf2ff"></text>
+  </g>
+
+  <g id="pktLayer"></g>
+</svg>
+</div>
+
+<div id="controls">
+  <button id="btnStart" title="回到开头">⏮</button>
+  <button id="btnPrev" title="上一帧">◀</button>
+  <button id="btnPlay" title="播放 / 暂停">▶</button>
+  <button id="btnNext" title="下一帧">▶|</button>
+  <button id="btnLoop" title="循环开关">🔁</button>
+  <input id="progress" type="range" min="0" max="1" value="0">
+  <span id="timeLabel">00:00 / 00:00</span>
+</div>
+
+<script>
+(function(){
+"use strict";
+var NS="http://www.w3.org/2000/svg";
+var FPS=30;
+/* 帧轴：片头 / S1 痛点 / S2 捆绑 / S3 带宽 / S4 哈希 / S5 冗余 / S6 模式 / S7 要求与小结 / 过渡桥 / 三题 */
+var TITLE=174, S1=180, S2=1028, S3=2300, S4=3300, S5=4300, S6=5350, S7=6400, BR=7150, QOFF=7322, TOTAL=10060;
+var QSEGS=[[7322,8174],[8180,9034],[9040,9894]], QN=3;
+var $=function(id){return document.getElementById(id);};
+function clamp01(v){return v<0?0:(v>1?1:v);}
+function ease(t){t=clamp01(t);return t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}
+function lerp(a,b,t){return a+(b-a)*t;}
+function win(f,a,b,d){d=d||40;if(f<a||f>=b)return 0;var inR=ease(clamp01((f-a)/d));var outR=1-ease(clamp01((f-(b-d))/d));return Math.min(inR,outR);}
+function so(id,v){var e=$(id);if(e)e.setAttribute("opacity",Math.max(0,Math.min(1,v)).toFixed(3));}
+function el(tag,attrs){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);return e;}
+function tx(x,y,size,fill,content,anchor,weight){var t=el("text",{x:x,y:y,"font-size":size,fill:fill});if(anchor)t.setAttribute("text-anchor",anchor);if(weight)t.setAttribute("font-weight",weight);t.textContent=content;return t;}
+function appear(g,L,start,dy){var t=clamp01((L-start)/40);g.setAttribute("opacity",t.toFixed(3));g.setAttribute("transform","translate(0,"+((1-ease(t))*(dy||12)).toFixed(1)+")");}
+
+/* 字幕：[起, 止, 文案] */
+
+var SUBS=[
+  [0,180,"这节课我们讲链路聚合：把多条网线，捆绑成一条更粗的逻辑链路。"],
+  [180,350,"先看两个常见问题：两台交换机之间，通常只接一根网线。"],
+  [350,518,"一根链路的带宽是固定的，流量一大，就容易拥堵成为瓶颈。"],
+  [518,688,"更麻烦的是单点故障：这根线一旦断了，两台交换机就彻底不通。"],
+  [688,858,"业务流量会全部中断，要等链路恢复才能继续通信。"],
+  [858,1028,"难道只能再拉一条线，平时闲着、断了才顶上吗？"],
+  [1028,1198,"其实不用，多条链路可以放在一起同时工作，这就是链路聚合。"],
+  [1198,1300,"聚合之后，它们在设备上呈现为一条逻辑链路，名叫 Eth-Trunk。"],
+  [1300,1476,"左边 SW1 和右边 SW2，之间接了三条物理链路。"],
+  [1476,1646,"配置聚合后，三条线被绑定进同一个 Eth-Trunk 组。"],
+  [1646,1816,"对设备和上层业务来说，看到的只是一条逻辑链路。"],
+  [1816,1986,"这条逻辑链路就叫 Eth-Trunk，成员是下面三根网线。"],
+  [1986,2146,"逻辑链路在两端交换机上同时存在，两端都按同样方式捆绑。"],
+  [2146,2300,"这样一来，三条成员链路就成了一个整体，一起转发流量。"],
+  [2300,2470,"先说最直观的好处：带宽可以叠加。"],
+  [2470,2640,"每条成员链路是 1G 带宽，三条合起来，理论带宽接近 3G。"],
+  [2640,2810,"不同的数据流，分别走不同的成员链路，并行往外发。"],
+  [2810,2980,"链路不再挤在一根线上，单条拥堵的情况明显缓解。"],
+  [2980,3150,"注意：带宽是并行分担出来的，不是一条线就能跑 3G。"],
+  [3150,3300,"每条流还是走自己那条成员链路，整体总量上去了。"],
+  [3300,3470,"那数据包怎么知道该走哪条成员链路？"],
+  [3470,3640,"设备做一次哈希计算：依据源 MAC、目的 MAC、源 IP、目的 IP、端口。"],
+  [3640,3810,"哈希结果相同的流，走同一条成员链路；不同的流分到不同链路。"],
+  [3810,3980,"比如 PC-A 到 PC-C 这股流，被分到第一条链路。"],
+  [3980,4150,"PC-B 到 PC-D 这股流，哈希结果不同，分到第二条链路。"],
+  [4150,4300,"哈希越均匀，成员链路的负载就越平衡。"],
+  [4300,4470,"第二个好处是冗余备份：成员链路之间互为备用。"],
+  [4470,4640,"假设中间这条成员链路突然断掉，端口红灯亮起。"],
+  [4640,4810,"原本走这条链路的流量，会被自动重新分担到其余成员链路。"],
+  [4810,4980,"业务不会中断，只是可用带宽变成剩下两条之和。"],
+  [4980,5150,"对比一下没有聚合的情况：单链路一断，两边直接失联。"],
+  [5150,5350,"聚合组保证至少还有一条成员在线，通信就能继续。"],
+  [5350,5520,"链路聚合有两种常见工作模式。"],
+  [5520,5690,"第一种是手工负载分担模式：不需要协商，所有成员链路都直接转发。"],
+  [5690,5860,"配置简单，成员状态靠管理员手动保证一致。"],
+  [5860,6030,"第二种是 LACP 动态聚合：两端通过 LACP 协议互相协商。"],
+  [6030,6200,"协商选出活跃成员链路承担流量，其余成员作为备份待命。"],
+  [6200,6400,"活跃成员出问题时，备份成员按协商结果补上位置。"],
+  [6400,6560,"想加入同一个聚合组，成员链路要保持一致。"],
+  [6560,6720,"速率、双工模式、VLAN 归属等参数尽量相同，避免负载不均。"],
+  [6720,6880,"总结一下：聚合把多条物理链路合成一条逻辑 Eth-Trunk。"],
+  [6880,7040,"它带来带宽叠加、负载分担和成员之间的冗余备份。"],
+  [7040,7150,"这就是链路聚合提升可靠性与带宽的基本原理。"],
+  [7150,7286,"原理讲到这儿，接下来用三道题把要点落一落。"],
+  [7286,7322,"每题先听清选项，再一起揭晓答案。"],
+  [7322,7364,"第一题。"],
+  [7364,7470,"Eth-Trunk 是把多条物理链路做了什么处理？"],
+  [7470,7580,"A，各自独立运行，互不相干。"],
+  [7580,7690,"B，捆绑成一条逻辑链路，统一转发。"],
+  [7690,7800,"C，把一条链路拆成多条子链路。"],
+  [7800,7860,"正确答案是 B。"],
+  [7860,8030,"聚合后多条成员链路组成同一个 Eth-Trunk，对上层就是一条逻辑链路。"],
+  [8030,8180,"成员之间分担流量，而不是各自独立转发。"],
+  [8180,8222,"第二题。"],
+  [8222,8328,"聚合组里的数据包，靠什么选择成员链路？"],
+  [8328,8438,"A，按网线长度随机挑一条。"],
+  [8438,8548,"B，依据地址与端口做哈希，把流分到对应链路。"],
+  [8548,8658,"C，固定所有流量只走第一条链路。"],
+  [8658,8718,"正确答案是 B。"],
+  [8718,8884,"设备根据源目 MAC、IP、端口等做哈希，同一股流走同一条成员链路。"],
+  [8884,9040,"哈希结果决定出口，负载在成员链路之间分担。"],
+  [9040,9082,"第三题。"],
+  [9082,9188,"聚合组中某条成员链路断开，会发生什么？"],
+  [9188,9298,"A，整条逻辑链路立即中断。"],
+  [9298,9408,"B，流量自动分担到其余成员链路，业务不中断。"],
+  [9408,9518,"C，必须人工把网线换到新端口才能恢复。"],
+  [9518,9578,"正确答案是 B。"],
+  [9578,9744,"冗余备份是聚合的核心作用之一，剩余成员继续承接流量。"],
+  [9744,9900,"带宽按剩余成员下降，但通信不会中断。"],
+  [9900,10054,"三道题到这里：记住聚合 = 逻辑捆绑 + 负载分担 + 冗余备份。"],
+];
+
+
+/* 颜色 */
+var P_BLUE=["rgba(79,195,247,0.14)","#4fc3f7","#eaf2ff"];
+var P_GREEN=["rgba(55,214,122,0.15)","#37d67a","#d9ffe9"];
+var P_RED=["rgba(255,91,110,0.18)","#ff5b6e","#ffd9de"];
+var P_GOLD=["rgba(255,213,79,0.14)","#ffd54f","#fff3cf"];
+var P_PUR=["rgba(167,139,250,0.16)","#a78bfa","#eee7ff"];
+var P_GRAY=["rgba(150,165,200,0.10)","#cfdcf6","#e6edfd"];
+
+function mkPacket(w,h,fs){
+  var g=el("g",{opacity:"0"});
+  $("pktLayer").appendChild(g);
+  var halo=el("rect",{x:-w/2-7,y:-h/2-7,width:w+14,height:h+14,rx:12,fill:"#4fc3f7","fill-opacity":"0.16"});
+  var rect=el("rect",{x:-w/2,y:-h/2,width:w,height:h,rx:9,fill:"rgba(79,195,247,0.12)",stroke:"#4fc3f7","stroke-width":"1.6"});
+  var hl=el("rect",{x:-w/2+5,y:-h/2+5,width:w-10,height:7,rx:3.5,fill:"rgba(255,255,255,0.14)"});
+  var chev=el("path",{d:"M"+(-w/2+9)+" -5 L"+(-w/2+16)+" 0 L"+(-w/2+9)+" 5 Z",fill:"#4fc3f7"});
+  var txt=el("text",{x:5,y:6,"font-size":String(fs||15),"text-anchor":"middle",fill:"#eaf2ff"});
+  g.appendChild(halo);g.appendChild(hl);g.appendChild(rect);g.appendChild(chev);g.appendChild(txt);
+  return {g:g,rect:rect,txt:txt,hl:hl,halo:halo,chev:chev,
+    set:function(x,y){g.setAttribute("transform","translate("+x.toFixed(1)+","+y.toFixed(1)+")");},
+    op:function(v){g.setAttribute("opacity",Math.max(0,Math.min(1,v)).toFixed(3));},
+    paint:function(f,s,tc){rect.setAttribute("fill",f);rect.setAttribute("stroke",s);txt.setAttribute("fill",tc);halo.setAttribute("fill",s);chev.setAttribute("fill",s);},
+    label:function(s){if(txt.textContent!==s)txt.textContent=s;}};
+}
+function mkFlowDot(pathStr,color,dur){
+  var g=el("g",{opacity:"0"});
+  var specs=[{r:4.6,o:0.95,dl:0},{r:2.9,o:0.5,dl:0.16},{r:1.7,o:0.22,dl:0.32}];
+  specs.forEach(function(s){
+    var c=el("circle",{r:s.r,fill:color,"fill-opacity":s.o});
+    var am=document.createElementNS(NS,"animateMotion");
+    am.setAttribute("dur",dur||"2.4s");am.setAttribute("repeatCount","indefinite");
+    am.setAttribute("path",pathStr);if(s.dl)am.setAttribute("begin",s.dl+"s");
+    c.appendChild(am);g.appendChild(c);
+  });
+  return g;
+}
+function mkPath(pts){
+  var segs=[],total=0;
+  for(var i=1;i<pts.length;i++){var a=pts[i-1],b=pts[i];var L=Math.hypot(b[0]-a[0],b[1]-a[1]);segs.push({a:a,b:b,len:L,acc:total});total+=L;}
+  return {len:total,at:function(t){var d=clamp01(t)*total;for(var i=0;i<segs.length;i++){var s=segs[i];if(d<=s.acc+s.len||i===segs.length-1){var r=s.len?((d-s.acc)/s.len):0;r=clamp01(r);return [lerp(s.a[0],s.b[0],r),lerp(s.a[1],s.b[1],r)];}}var last=segs[segs.length-1];return [last.b[0],last.b[1]];}};
+}
+/* 卡通小装饰：星芒 / 齿轮，带呼吸闪烁 */
+function sparkle(parent,x,y,color,size,delay){
+  var g=el("g",{transform:"translate("+x+","+y+")"});
+  var u=el("use",{href:"#spark",width:size,height:size,x:-size/2,y:-size/2,fill:color,"class":"node-pulse"});
+  u.style.animationDelay=(delay||0)+"s";
+  g.appendChild(u);parent.appendChild(g);return g;
+}
+function gearIcon(parent,x,y,color,size,delay){
+  var g=el("g",{transform:"translate("+x+","+y+")"});
+  var u=el("use",{href:"#gear",width:size,height:size,x:-size/2,y:-size/2,color:color,"class":"node-pulse"});
+  u.style.animationDelay=(delay||0)+"s";
+  g.appendChild(u);parent.appendChild(g);return g;
+}
+/* 卡通插图元件：每种一个小物件，整体轻微浮动 */
+function cartoon(parent,kind,x,y,color,size){
+  size=size||60;
+  var g=el("g",{transform:"translate("+x+","+y+")"});
+  var inner=el("g",{class:"idle-bob"});
+  var c=color;
+  if(kind==="beacon"){
+    inner.appendChild(el("rect",{x:-16,y:11,width:32,height:8,rx:4,fill:"rgba(255,91,110,0.14)",stroke:c,"stroke-width":"1.6"}));
+    inner.appendChild(el("path",{d:"M-13,11 A13,13 0 0 1 13,11 Z",fill:c,"fill-opacity":"0.22",stroke:c,"stroke-width":"1.6"}));
+    var bulb=el("circle",{cx:0,cy:5,r:4.2,fill:c,"class":"node-pulse"});inner.appendChild(bulb);
+    inner.appendChild(el("line",{x1:-17,y1:-2,x2:-13,y2:2,stroke:c,"stroke-width":"1.6","stroke-linecap":"round","class":"node-pulse"}));
+    inner.appendChild(el("line",{x1:17,y1:-2,x2:13,y2:2,stroke:c,"stroke-width":"1.6","stroke-linecap":"round","class":"node-pulse"}));
+  }else if(kind==="van"){
+    inner.appendChild(el("rect",{x:-22,y:-10,width:34,height:16,rx:4,fill:c,"fill-opacity":"0.16",stroke:c,"stroke-width":"1.6"}));
+    inner.appendChild(el("path",{d:"M12,-4 L22,2 L22,8 L12,8 Z",fill:c,"fill-opacity":"0.3",stroke:c,"stroke-width":"1.6"}));
+    inner.appendChild(el("rect",{x:14,y:-2,width:6,height:4,rx:1,fill:"rgba(255,255,255,0.22)"}));
+    inner.appendChild(el("circle",{cx:-12,cy:8,r:4.2,fill:"#0a0e27",stroke:c,"stroke-width":"1.6"}));
+    inner.appendChild(el("circle",{cx:14,cy:8,r:4.2,fill:"#0a0e27",stroke:c,"stroke-width":"1.6"}));
+  }else if(kind==="shield"){
+    inner.appendChild(el("path",{d:"M0,-19 C10,-15 16,-15 18,-13 L18,0 C18,12 10,18 0,22 C-10,18 -18,12 -18,0 L-18,-13 C-16,-15 -10,-15 0,-19 Z",fill:c,"fill-opacity":"0.22",stroke:c,"stroke-width":"2.1"}));
+    inner.appendChild(el("path",{d:"M-8,1 L-2,8 L9,-6",fill:"none",stroke:c,"stroke-width":"2.6","stroke-linecap":"round","stroke-linejoin":"round"}));
+  }else if(kind==="umbrella"){
+    inner.appendChild(el("path",{d:"M-21,3 A21,21 0 0 1 21,3 Z",fill:c,"fill-opacity":"0.24",stroke:c,"stroke-width":"1.9"}));
+    inner.appendChild(el("line",{x1:-7,y1:3,x2:-7,y2:-8,stroke:c,"stroke-width":"1.2","stroke-opacity":"0.6"}));
+    inner.appendChild(el("line",{x1:0,y1:3,x2:0,y2:-12,stroke:c,"stroke-width":"1.2","stroke-opacity":"0.6"}));
+    inner.appendChild(el("line",{x1:7,y1:3,x2:7,y2:-8,stroke:c,"stroke-width":"1.2","stroke-opacity":"0.6"}));
+    inner.appendChild(el("line",{x1:0,y1:3,x2:0,y2:15,stroke:c,"stroke-width":"1.8","stroke-linecap":"round"}));
+    inner.appendChild(el("path",{d:"M0,15 A4,4 0 0 1 -4,19",fill:"none",stroke:c,"stroke-width":"1.8","stroke-linecap":"round"}));
+  }else if(kind==="funnel"){
+    inner.appendChild(el("path",{d:"M-21,-15 L21,-15 L4,2 L4,15 L-4,15 L-4,2 Z",fill:c,"fill-opacity":"0.13",stroke:c,"stroke-width":"1.7"}));
+    var m1=el("circle",{cx:-9,cy:-7,r:3.4,fill:"#4fc3f7","class":"node-pulse"});inner.appendChild(m1);
+    var m2=el("circle",{cx:2,cy:-7,r:3.4,fill:"#a78bfa","class":"node-pulse","style":"animation-delay:-0.5s"});inner.appendChild(m2);
+    var m3=el("circle",{cx:11,cy:-7,r:3.4,fill:"#ffd54f","class":"node-pulse","style":"animation-delay:-1s"});inner.appendChild(m3);
+  }else if(kind==="tank"){
+    inner.appendChild(el("rect",{x:-18,y:-18,width:36,height:36,rx:7,fill:c,"fill-opacity":"0.1",stroke:c,"stroke-width":"1.7"}));
+    inner.appendChild(el("rect",{x:-14,y:-6,width:28,height:20,rx:4,fill:c,"fill-opacity":"0.28"}));
+    inner.appendChild(el("line",{x1:-10,y1:-22,x2:-10,y2:-18,stroke:c,"stroke-width":"1.6","stroke-linecap":"round"}));
+    inner.appendChild(el("line",{x1:10,y1:-22,x2:10,y2:-18,stroke:c,"stroke-width":"1.6","stroke-linecap":"round"}));
+  }else if(kind==="wrench"){
+    inner.appendChild(el("path",{d:"M-14,-14 L10,10 M-14,-14 a6,6 0 1 1 12,0",fill:"none",stroke:c,"stroke-width":"3.4","stroke-linecap":"round"}));
+    inner.appendChild(el("circle",{cx:10,cy:10,r:5,fill:"none",stroke:c,"stroke-width":"3"}));
+  }else if(kind==="cable"){
+    for(var ci=0;ci<3;ci++){
+      inner.appendChild(el("rect",{x:-20,y:-12+ci*9,width:40,height:7,rx:3.5,fill:LAN_COL[ci],"fill-opacity":"0.3",stroke:LAN_COL[ci],"stroke-width":"1.4"}));
+    }
+    inner.appendChild(el("rect",{x:-5,y:-14,width:10,height:30,rx:3,fill:"rgba(255,255,255,0.1)","stroke":"#cfdcf6","stroke-width":"1.2"}));
+  }
+  g.appendChild(inner);parent.appendChild(g);return g;
+}
+
+/* 设备小元件 */
+function pcCard(parent,x,y,name,ip,tag,vColor,vFill){
+  var g=el("g",{opacity:"0"});
+  var inner=el("g",{class:"idle-bob"});
+  /* 显示器屏幕 */
+  inner.appendChild(el("rect",{x:x+14,y:y,width:122,height:56,rx:10,fill:"url(#cardFill)",stroke:vColor,"stroke-width":"1.8"}));
+  inner.appendChild(el("rect",{x:x+21,y:y+7,width:108,height:13,rx:6.5,fill:"rgba(255,255,255,0.07)"}));
+  var led=el("circle",{cx:x+127,cy:y+10,r:3,fill:vColor,"class":"node-pulse"});
+  inner.appendChild(led);
+  inner.appendChild(tx(x+75,y+27,17,"#eaf2ff",name,"middle","700"));
+  inner.appendChild(tx(x+75,y+46,12.5,"#cfdcf6",ip,"middle"));
+  /* 支架与底座 */
+  inner.appendChild(el("rect",{x:x+71,y:y+56,width:8,height:8,fill:vColor,"fill-opacity":"0.7"}));
+  inner.appendChild(el("rect",{x:x+47,y:y+64,width:56,height:7,rx:3.5,fill:vColor,"fill-opacity":"0.5"}));
+  var chip=el("rect",{x:x+42,y:y+78,width:66,height:15,rx:7.5,fill:vFill,stroke:vColor,"stroke-width":"1.1"});
+  inner.appendChild(chip);inner.appendChild(tx(x+75,y+89,12.5,vColor,tag,"middle","600"));
+  g.appendChild(inner);
+  parent.appendChild(g);
+  return {g:g};
+}
+function swBox(parent,x,y,w,h,title,sub,color,showPorts){
+  var g=el("g",{opacity:"0"});
+  var inner=el("g",{class:"idle-bob"});
+  inner.appendChild(el("rect",{x:x,y:y,width:w,height:h,rx:18,fill:"url(#cardFill)",stroke:color,"stroke-width":"1.6","stroke-opacity":"0.9"}));
+  inner.appendChild(el("rect",{x:x+12,y:y+10,width:w-24,height:4,rx:2,fill:color,"fill-opacity":"0.5"}));
+  inner.appendChild(tx(x+w/2,y+38,20,"#eaf2ff",title,"middle","700"));
+  if(sub)inner.appendChild(tx(x+w/2,y+62,15,"#cfdcf6",sub,"middle"));
+  if(showPorts!==false){
+    var n=Math.max(3,Math.floor(w/44)), pw=18, gap=15;
+    var total=n*pw+(n-1)*gap, px=x+(w-total)/2, py=y+h-22;
+    for(var i=0;i<n;i++){
+      var pxx=px+i*(pw+gap);
+      inner.appendChild(el("rect",{x:pxx,y:py,width:pw,height:12,rx:3,fill:"rgba(255,255,255,0.06)",stroke:color,"stroke-width":"1","stroke-opacity":"0.6"}));
+      var led=el("circle",{cx:pxx+pw/2,cy:py+6,r:2.6,fill:color,"fill-opacity":"0.9"});
+      led.setAttribute("class","node-pulse");led.style.animationDelay=(i*0.18)+"s";
+      inner.appendChild(led);
+    }
+  }
+  g.appendChild(inner);
+  parent.appendChild(g);
+  return g;
+}
+
+/* ============ S1 痛点：单链路瓶颈 + 单点故障 ============ */
+var gS1=$("gS1");
+var s1Sw1=swBox(gS1,160,252,180,116,"SW1","接入交换机","#4fc3f7");
+var s1Sw2=swBox(gS1,940,252,180,116,"SW2","接入交换机","#4fc3f7");
+var s1PcA=pcCard(gS1,56,150,"PC-A","192.168.1.10","终端","#4fc3f7","rgba(79,195,247,0.14)");
+var s1PcC=pcCard(gS1,1064,150,"PC-C","192.168.1.30","终端","#4fc3f7","rgba(79,195,247,0.14)");
+/* 卡通插图：右侧告警灯塔 + 左侧排队的小货车 */
+cartoon(gS1,"beacon",1030,206,"#ff5b6e",54);
+cartoon(gS1,"van",262,214,"#4fc3f7",56);
+cartoon(gS1,"van",342,214,"#4fc3f7",56);
+var s1Link=el("line",{x1:340,y1:310,x2:940,y2:310,stroke:"#4fc3f7","stroke-width":"2.6","class":"link-flow"});
+gS1.appendChild(s1Link);
+var s1Dot=mkFlowDot("M340 310 L940 310","#4fc3f7","2.2s");
+gS1.appendChild(s1Dot);
+var s1LinkTag=tx(640,296,15,"#bcd6f5","单根网线","middle","600");s1LinkTag.setAttribute("opacity","0");
+gS1.appendChild(s1LinkTag);
+/* 拥堵：三个包挤在一根线上 */
+var s1Pkt1=mkPacket(58,26,12);
+var s1Pkt2=mkPacket(58,26,12);
+var s1Pkt3=mkPacket(58,26,12);
+var s1Cong=el("g",{opacity:"0"});
+s1Cong.appendChild(el("rect",{x:250,y:452,width:780,height:64,rx:16,fill:"rgba(255,213,79,0.07)",stroke:"rgba(255,213,79,0.35)","stroke-opacity":"0.16","stroke-width":"1"}));
+s1Cong.appendChild(tx(640,482,19,"#fff3cf","单根链路带宽固定，流量大就拥堵成为瓶颈","middle","600"));
+s1Cong.appendChild(tx(640,508,16,"#d3e0fa","所有流量挤这一根，排队等待","middle"));
+gS1.appendChild(s1Cong);
+/* 断线：红线 + 红叉 */
+var s1Break=el("g",{opacity:"0"});
+s1Break.appendChild(el("line",{x1:600,y1:310,x2:640,y2:310,stroke:"#ff5b6e","stroke-width":"3.2"}));
+s1Break.appendChild(el("line",{x1:680,y1:310,x2:720,y2:310,stroke:"#ff5b6e","stroke-width":"3.2"}));
+s1Break.appendChild(el("line",{x1:622,y1:294,x2:650,y2:322,stroke:"#ff5b6e","stroke-width":"4.4","stroke-linecap":"round"}));
+s1Break.appendChild(el("line",{x1:650,y1:294,x2:622,y2:322,stroke:"#ff5b6e","stroke-width":"4.4","stroke-linecap":"round"}));
+/* 红色告警三角 */
+s1Break.appendChild(el("polygon",{points:"636,228 614,268 658,268",fill:"rgba(255,91,110,0.16)",stroke:"#ff5b6e","stroke-width":"1.8","stroke-linejoin":"round"}));
+s1Break.appendChild(tx(636,262,18,"#ffd9de","!","middle","900"));
+sparkle(s1Break,600,240,"#ff5b6e",14,0.3);
+sparkle(s1Break,672,246,"#ff5b6e",12,0.9);
+gS1.appendChild(s1Break);
+var s1Note=el("g",{opacity:"0"});
+s1Note.appendChild(el("rect",{x:250,y:452,width:780,height:64,rx:16,fill:"rgba(255,91,110,0.07)",stroke:"rgba(255,91,110,0.4)","stroke-opacity":"0.16","stroke-width":"1"}));
+s1Note.appendChild(tx(640,482,19,"#ffd9de","单点故障：这根线一断，两台交换机彻底不通","middle","600"));
+s1Note.appendChild(tx(640,508,16,"#d3e0fa","业务全部中断，要等链路恢复才能继续通信","middle"));
+gS1.appendChild(s1Note);
+var s1Path=mkPath([[340,310],[940,310]]);
+
+function drawS1(L){
+  so("gS1",1);
+  appear(s1Sw1,L,0,14);appear(s1Sw2,L,0,14);
+  appear(s1PcA.g,L,0,12);appear(s1PcC.g,L,0,12);
+  var broken=L>=338;
+  s1Link.setAttribute("opacity",clamp01((L-30)/30).toFixed(3));
+  s1Dot.setAttribute("opacity",(broken?0:clamp01((L-30)/30)).toFixed(3));
+  s1LinkTag.setAttribute("opacity",win(L,90,338,30).toFixed(3));
+  s1Link.setAttribute("stroke",broken?"#ff5b6e":"#4fc3f7");
+  s1Link.setAttribute("stroke-dasharray",broken?"10 8":"");
+  s1Cong.setAttribute("opacity",win(L,170,338,36).toFixed(3));
+  s1Note.setAttribute("opacity",win(L,338,834,36).toFixed(3));
+  s1Break.setAttribute("opacity",clamp01((L-338)/30).toFixed(3));
+  /* 拥堵段：三个包依次排队往前走；断线后包停在断点左侧，不压红叉 */
+  var congest=clamp01((L-150)/360);
+  var pkts=[s1Pkt1,s1Pkt2,s1Pkt3];
+  for(var i=0;i<3;i++){
+    var off=i*0.16;
+    if(L<150){pkts[i].op(0);continue;}
+    if(broken){
+      pkts[i].set(410+i*70,310);
+      pkts[i].paint(P_RED[0],P_RED[1],P_RED[2]);pkts[i].label("包");
+    }else{
+      var t=((congest-off+1)%1);
+      var pt=s1Path.at(t);
+      pkts[i].set(pt[0],310);
+      pkts[i].paint(P_BLUE[0],P_BLUE[1],P_BLUE[2]);pkts[i].label("包");
+    }
+    pkts[i].op(0.92);
+  }
+}
+
+/* ============ S2 三条物理链路捆绑成 Eth-Trunk ============ */
+var gS2=$("gS2");
+var s2Sw1=swBox(gS2,160,252,180,116,"SW1","接入交换机","#4fc3f7");
+var s2Sw2=swBox(gS2,940,252,180,116,"SW2","接入交换机","#4fc3f7");
+var s2PcA=pcCard(gS2,56,150,"PC-A","192.168.1.10","终端","#4fc3f7","rgba(79,195,247,0.14)");
+var s2PcC=pcCard(gS2,1064,150,"PC-C","192.168.1.30","终端","#4fc3f7","rgba(79,195,247,0.14)");
+var LAN_Y=[266,310,354];
+var LAN_COL=["#4fc3f7","#a78bfa","#ffd54f"];
+var s2Lines=[], s2Dots=[], s2MemberTags=[];
+for(var li=0;li<3;li++){
+  var ln=el("line",{x1:340,y1:LAN_Y[li],x2:560,y2:LAN_Y[li],stroke:LAN_COL[li],"stroke-width":"2.4","class":"link-flow"});
+  var lnR=el("line",{x1:720,y1:LAN_Y[li],x2:940,y2:LAN_Y[li],stroke:LAN_COL[li],"stroke-width":"2.4","stroke-opacity":"0.85","class":"link-flow"});
+  gS2.appendChild(ln);gS2.appendChild(lnR);
+  s2Lines.push({l:ln,r:lnR});
+  var dt=mkFlowDot("M340 "+LAN_Y[li]+" L560 "+LAN_Y[li],LAN_COL[li],"2.1s");
+  gS2.appendChild(dt);s2Dots.push(dt);
+  var tag=tx(372,LAN_Y[li]-10,13,LAN_COL[li],"成员 ①②③".replace("①②③",["①","②","③"][li]));
+  gS2.appendChild(tag);tag.setAttribute("opacity","0");s2MemberTags.push(tag);
+}
+/* 每条成员链路循环跑一个数据包 */
+var s2Pkt=[mkPacket(58,26,12),mkPacket(58,26,12),mkPacket(58,26,12)];
+var s2Path=[mkPath([[340,LAN_Y[0]],[940,LAN_Y[0]]]),mkPath([[340,LAN_Y[1]],[940,LAN_Y[1]]]),mkPath([[340,LAN_Y[2]],[940,LAN_Y[2]]])];
+/* 片头两侧插图：捆扎线缆 + 防护盾牌 */
+cartoon($("gTitle"),"cable",236,278,"#4fc3f7",66);
+cartoon($("gTitle"),"shield",1044,278,"#37d67a",66);
+/* 聚合组带：逻辑链路 */
+var s2Band=el("g",{opacity:"0"});
+s2Band.appendChild(el("rect",{x:560,y:276,width:160,height:68,rx:18,fill:"rgba(255,213,79,0.10)",stroke:"#ffd54f","stroke-width":"2"}));
+s2Band.appendChild(tx(640,308,19,"#ffe07a","Eth-Trunk 1","middle","700"));
+s2Band.appendChild(tx(640,332,13.5,"#fff3cf","逻辑链路","middle"));
+/* 三条成员汇入一条的小箭头 + 星芒 */
+for(var mi=0;mi<3;mi++){
+  s2Band.appendChild(el("polygon",{points:"512,"+(LAN_Y[mi]-7)+" 530,"+LAN_Y[mi]+" 512,"+(LAN_Y[mi]+7),fill:LAN_COL[mi],"fill-opacity":"0.9"}));
+}
+sparkle(s2Band,600,260,"#ffd54f",13,0.2);
+sparkle(s2Band,684,358,"#ffd54f",12,0.7);
+gS2.appendChild(s2Band);
+/* 卡通插图：两端汇入的捆扎线缆 */
+cartoon(gS2,"cable",470,310,"#ffd54f",62);
+cartoon(gS2,"cable",810,310,"#ffd54f",62);
+var s2Note=el("g",{opacity:"0"});
+s2Note.appendChild(el("rect",{x:250,y:452,width:780,height:64,rx:16,fill:"rgba(79,195,247,0.07)",stroke:"rgba(79,195,247,0.35)","stroke-opacity":"0.16","stroke-width":"1"}));
+s2Note.appendChild(tx(640,482,19,"#bcd6f5","三条成员链路绑定进同一个 Eth-Trunk 组","middle","600"));
+s2Note.appendChild(tx(640,508,16,"#d3e0fa","对设备和上层业务，看到的只是一条逻辑链路","middle"));
+gS2.appendChild(s2Note);
+
+function drawS2(L){
+  so("gS2",1);
+  appear(s2Sw1,L,0,14);appear(s2Sw2,L,0,14);
+  appear(s2PcA.g,L,0,12);appear(s2PcC.g,L,0,12);
+  var bandOn=clamp01((L-176)/50);
+  for(var li=0;li<3;li++){
+    var op=clamp01((L-20-li*12)/30);
+    s2Lines[li].l.setAttribute("opacity",op.toFixed(3));
+    s2Lines[li].r.setAttribute("opacity",(op*bandOn).toFixed(3));
+    s2Dots[li].setAttribute("opacity",op.toFixed(3));
+    s2MemberTags[li].setAttribute("opacity",clamp01((L-90-li*20)/30).toFixed(3));
+  }
+  s2Band.setAttribute("opacity",bandOn.toFixed(3));
+  s2Band.setAttribute("transform","translate(0,"+((1-ease(bandOn))*16).toFixed(1)+")");
+  s2Note.setAttribute("opacity",win(L,448,984,36).toFixed(3));
+  /* 三条成员链路各自循环转发 */
+  for(var k2=0;k2<3;k2++){
+    if(L<200){s2Pkt[k2].op(0);continue;}
+    var t2=((L-200+k2*120)%420)/420, tt2=t2<0.5?t2*2:2-t2*2;
+    var p2=s2Path[k2].at(tt2);
+    s2Pkt[k2].set(p2[0],p2[1]);
+    s2Pkt[k2].paint(P_BLUE[0],LAN_COL[k2],P_BLUE[2]);
+    s2Pkt[k2].label(["①","②","③"][k2]);
+    s2Pkt[k2].op(0.92);
+  }
+}
+
+/* ============ S3 带宽叠加 ============ */
+var gS3=$("gS3");
+var s3Sw1=swBox(gS3,160,252,180,116,"SW1","接入交换机","#4fc3f7");
+var s3Sw2=swBox(gS3,940,252,180,116,"SW2","接入交换机","#4fc3f7");
+var s3PcA=pcCard(gS3,56,150,"PC-A","192.168.1.10","终端","#4fc3f7","rgba(79,195,247,0.14)");
+var s3PcC=pcCard(gS3,1064,150,"PC-C","192.168.1.30","终端","#4fc3f7","rgba(79,195,247,0.14)");
+var s3Band=el("g",{opacity:"0"});
+s3Band.appendChild(el("rect",{x:560,y:276,width:160,height:68,rx:18,fill:"rgba(255,213,79,0.10)",stroke:"#ffd54f","stroke-width":"2"}));
+s3Band.appendChild(tx(640,308,19,"#ffe07a","Eth-Trunk 1","middle","700"));
+s3Band.appendChild(tx(640,332,13.5,"#fff3cf","三条成员链路","middle"));
+gS3.appendChild(s3Band);
+var s3Lines=[],s3Dots=[];
+for(var li3=0;li3<3;li3++){
+  var l3=el("line",{x1:340,y1:LAN_Y[li3],x2:940,y2:LAN_Y[li3],stroke:LAN_COL[li3],"stroke-width":"2.2","stroke-opacity":"0.55","class":"link-flow"});
+  gS3.appendChild(l3);s3Lines.push(l3);
+  var d3=mkFlowDot("M340 "+LAN_Y[li3]+" L940 "+LAN_Y[li3],LAN_COL[li3],"2s");
+  gS3.appendChild(d3);s3Dots.push(d3);
+}
+var s3Pkt=[mkPacket(60,26,12),mkPacket(60,26,12),mkPacket(60,26,12)];
+var s3Pkt2=[mkPacket(52,24,11),mkPacket(52,24,11),mkPacket(52,24,11)];
+var s3Path=[mkPath([[340,LAN_Y[0]],[940,LAN_Y[0]]]),mkPath([[340,LAN_Y[1]],[940,LAN_Y[1]]]),mkPath([[340,LAN_Y[2]],[940,LAN_Y[2]]])];
+var s3Gauge=el("g",{opacity:"0"});
+s3Gauge.appendChild(el("rect",{x:360,y:110,width:560,height:66,rx:16,fill:"rgba(55,214,122,0.08)",stroke:"rgba(55,214,122,0.4)","stroke-opacity":"0.16","stroke-width":"1"}));
+s3Gauge.appendChild(tx(640,134,19,"#d9ffe9","1G × 3 条 ≈ 3G 理论带宽","middle","700"));
+var s3BarFills=[];
+for(var bi=0;bi<3;bi++){
+  var bx=430+bi*140;
+  s3Gauge.appendChild(el("rect",{x:bx,y:150,width:132,height:12,rx:6,fill:"rgba(255,255,255,0.06)"}));
+  var fl=el("rect",{x:bx,y:150,width:0,height:12,rx:6,fill:LAN_COL[bi]});
+  s3Gauge.appendChild(fl);s3BarFills.push(fl);
+}
+/* 上升趋势小箭头 + 星芒 */
+s3Gauge.appendChild(el("polyline",{points:"872,158 890,140 902,148",fill:"none",stroke:"#37d67a","stroke-width":"2.4","stroke-linecap":"round","stroke-linejoin":"round"}));
+s3Gauge.appendChild(el("polygon",{points:"902,136 905,150 893,146",fill:"#37d67a"}));
+sparkle(s3Gauge,384,126,"#37d67a",12,0.4);
+sparkle(s3Gauge,900,162,"#37d67a",11,1.0);
+gS3.appendChild(s3Gauge);
+/* 卡通插图：蓄水桶，三条成员链路一起往里灌水 */
+cartoon(gS3,"tank",396,142,"#37d67a",52);
+var s3Note=el("g",{opacity:"0"});
+s3Note.appendChild(el("rect",{x:250,y:452,width:780,height:64,rx:16,fill:"rgba(124,92,255,0.08)",stroke:"rgba(167,139,250,0.35)","stroke-opacity":"0.16","stroke-width":"1"}));
+s3Note.appendChild(tx(640,482,19,"#c9b8ff","带宽是并行分担出来的，不是一条线就能跑 3G","middle","600"));
+s3Note.appendChild(tx(640,508,16,"#d3e0fa","每一股流仍走自己那条成员链路","middle"));
+gS3.appendChild(s3Note);
+
+function drawS3(L){
+  so("gS3",1);
+  appear(s3Sw1,L,0,14);appear(s3Sw2,L,0,14);
+  appear(s3PcA.g,L,0,12);appear(s3PcC.g,L,0,12);
+  s3Band.setAttribute("opacity",clamp01(L/30).toFixed(3));
+  for(var li=0;li<3;li++){
+    s3Lines[li].setAttribute("opacity",clamp01((L-20)/30).toFixed(3));
+    s3Dots[li].setAttribute("opacity",clamp01((L-20)/30).toFixed(3));
+  }
+  s3Gauge.setAttribute("opacity",win(L,170,674,36).toFixed(3));
+  var bp=clamp01((L-200)/180);
+  for(var bi=0;bi<3;bi++){
+    s3BarFills[bi].setAttribute("width",(132*clamp01(bp*3-bi)).toFixed(1));
+  }
+  s3Note.setAttribute("opacity",win(L,680,994,36).toFixed(3));
+  /* 三股流并行流动，每条车道两个包裹 */
+  for(var k=0;k<3;k++){
+    if(L<340){s3Pkt[k].op(0);s3Pkt2[k].op(0);continue;}
+    var cy=((L-340+k*110)%420)/420, tt=cy<0.5?cy*2:2-cy*2;
+    var pt=s3Path[k].at(tt);
+    s3Pkt[k].set(pt[0],pt[1]);
+    s3Pkt[k].paint(P_BLUE[0],LAN_COL[k],P_BLUE[2]);
+    s3Pkt[k].label("流"+["①","②","③"][k]);
+    s3Pkt[k].op(0.92);
+    var cy2=((L-550+k*110)%420)/420, tt2=cy2<0.5?cy2*2:2-cy2*2;
+    var pt2=s3Path[k].at(tt2);
+    s3Pkt2[k].set(pt2[0],pt2[1]);
+    s3Pkt2[k].paint(P_BLUE[0],LAN_COL[k],P_BLUE[2]);
+    s3Pkt2[k].label("");
+    s3Pkt2[k].op(0.7);
+  }
+}
+
+/* ============ S4 哈希分担 ============ */
+var gS4=$("gS4");
+var s4PcA=pcCard(gS4,56,150,"PC-A","192.168.1.10","终端","#4fc3f7","rgba(79,195,247,0.14)");
+var s4PcB=pcCard(gS4,56,400,"PC-B","192.168.1.11","终端","#a78bfa","rgba(167,139,250,0.16)");
+var s4PcC=pcCard(gS4,1064,150,"PC-C","192.168.1.30","终端","#4fc3f7","rgba(79,195,247,0.14)");
+var s4PcD=pcCard(gS4,1064,400,"PC-D","192.168.1.31","终端","#a78bfa","rgba(167,139,250,0.16)");
+/* 哈希盒 */
+var s4Hash=el("g",{opacity:"0"});
+s4Hash.appendChild(el("rect",{x:560,y:250,width:160,height:120,rx:18,fill:"rgba(255,213,79,0.10)",stroke:"#ffd54f","stroke-width":"1.8"}));
+s4Hash.appendChild(tx(640,292,19,"#ffe07a","哈希计算","middle","700"));
+s4Hash.appendChild(tx(640,320,13.5,"#fff3cf","按流选成员链路","middle"));
+s4Hash.appendChild(tx(640,344,13.5,"#fff3cf","同一股流走同一条","middle"));
+gearIcon(s4Hash,580,268,"#ffd54f",22,0.2);
+sparkle(s4Hash,700,266,"#ffd54f",12,0.6);
+/* 卡通插图：彩色分流漏斗，按流把包分到不同成员链路 */
+cartoon(gS4,"funnel",640,212,"#ffd54f",50);
+sparkle(s4Hash,700,352,"#ffd54f",11,1.1);
+gS4.appendChild(s4Hash);
+/* 输入特征芯片（随讲随亮，逐条飞入哈希盒） */
+var s4Feats=el("g",{opacity:"0"});
+var featTxt=["源 MAC","目的 MAC","源 IP","目的 IP","端口号"];
+var s4Chips=[];
+featTxt.forEach(function(ft,i){
+  var fy=150+i*22;
+  var cg=el("g",{opacity:"0"});
+  var chip=el("rect",{x:250,y:fy-13,width:124,height:20,rx:10,fill:"rgba(79,195,247,0.12)",stroke:"#4fc3f7","stroke-width":"1"});
+  cg.appendChild(chip);cg.appendChild(tx(312,fy+2,13,"#bcd6f5",ft,"middle","600"));
+  s4Feats.appendChild(cg);s4Chips.push(cg);
+});
+gS4.appendChild(s4Feats);
+/* 芯片 → 哈希盒 的虚线箭头 */
+var s4Feed=el("g",{opacity:"0"});
+s4Feed.appendChild(el("line",{x1:374,y1:194,x2:556,y2:300,stroke:"#ffd54f","stroke-width":"1.6","stroke-dasharray":"6 5","stroke-opacity":"0.7"}));
+s4Feed.appendChild(el("polygon",{points:"556,300 544,295 548,307",fill:"#ffd54f","fill-opacity":"0.8"}));
+gS4.appendChild(s4Feed);
+/* 四条接入连线：每条流只走一条干净折线，左侧进哈希盒，右侧分流到对端 PC */
+var s4Conn=el("g",{opacity:"0"});
+s4Conn.appendChild(el("polyline",{points:"188,200 220,258 560,286",fill:"none",stroke:"#4fc3f7","stroke-width":"1.8","stroke-opacity":"0.55","stroke-linejoin":"round"}));
+s4Conn.appendChild(el("line",{x1:188,y1:450,x2:560,y2:334,stroke:"#a78bfa","stroke-width":"1.8","stroke-opacity":"0.55"}));
+s4Conn.appendChild(el("polyline",{points:"720,276 900,226 1064,200",fill:"none",stroke:"#4fc3f7","stroke-width":"2.2","stroke-opacity":"0.7","stroke-linejoin":"round"}));
+s4Conn.appendChild(el("polyline",{points:"720,344 900,394 1064,450",fill:"none",stroke:"#a78bfa","stroke-width":"2.2","stroke-opacity":"0.7","stroke-linejoin":"round"}));
+gS4.appendChild(s4Conn);
+gS4.insertBefore(s4Conn, s4Feats);
+/* 流动点沿同一条分流折线运动，不再单独铺一条横线 */
+var s4Dot1=mkFlowDot("M720 276 L900 226 L1064 200","#4fc3f7","2s");
+var s4Dot2=mkFlowDot("M720 344 L900 394 L1064 450","#a78bfa","2s");
+gS4.appendChild(s4Dot1);gS4.appendChild(s4Dot2);
+var s4PktA=mkPacket(64,26,12);
+var s4PktB=mkPacket(64,26,12);
+var s4PktA2=mkPacket(50,24,11);
+var s4PktB2=mkPacket(50,24,11);
+var s4PathA=mkPath([[170,200],[220,258],[560,286],[720,276],[900,226],[1064,200]]);
+var s4PathB=mkPath([[170,450],[560,334],[720,344],[900,394],[1064,450]]);
+var s4Note=el("g",{opacity:"0"});
+s4Note.appendChild(el("rect",{x:250,y:520,width:780,height:54,rx:16,fill:"rgba(79,195,247,0.07)",stroke:"rgba(79,195,247,0.35)","stroke-opacity":"0.16","stroke-width":"1"}));
+s4Note.appendChild(tx(640,554,18,"#bcd6f5","哈希越均匀，成员链路的负载就越平衡","middle","600"));
+gS4.appendChild(s4Note);
+
+function drawS4(L){
+  so("gS4",1);
+  appear(s4PcA.g,L,0,12);appear(s4PcB.g,L,0,12);appear(s4PcC.g,L,0,12);appear(s4PcD.g,L,0,12);
+  s4Hash.setAttribute("opacity",clamp01((L-170)/40).toFixed(3));
+  s4Feats.setAttribute("opacity",clamp01((L-170)/24).toFixed(3));
+  s4Feed.setAttribute("opacity",clamp01((L-200)/24).toFixed(3));
+  s4Conn.setAttribute("opacity",clamp01((L-170)/40).toFixed(3));
+  /* 五个特征字段随念随亮，逐条进入哈希盒 */
+  for(var ci=0;ci<s4Chips.length;ci++){
+    var cp=clamp01((L-(170+ci*34))/24);
+    s4Chips[ci].setAttribute("opacity",cp.toFixed(3));
+    var cr=s4Chips[ci].querySelector("rect");
+    if(cr) cr.setAttribute("fill",cp>0.9?"rgba(255,213,79,0.18)":"rgba(79,195,247,0.12)");
+  }
+  /* 哈希盒处理时轻微跳动一下，表示正在计算 */
+  var buzz=clamp01((L-340)/40)*(1-clamp01((L-470)/40));
+  s4Hash.setAttribute("transform","translate(0,"+((1-ease(buzz))*-6).toFixed(1)+")");
+  s4Dot1.setAttribute("opacity",clamp01((L-510)/30).toFixed(3));
+  s4Dot2.setAttribute("opacity",clamp01((L-680)/30).toFixed(3));
+  s4Note.setAttribute("opacity",win(L,850,994,36).toFixed(3));
+  var a=clamp01((L-510)/170);
+  if(L<510||L>=680){s4PktA.op(0);s4PktA2.op(0);}else{var pa=s4PathA.at(a);s4PktA.set(pa[0],pa[1]);s4PktA.paint(P_BLUE[0],"#4fc3f7",P_BLUE[2]);s4PktA.label("A→C");s4PktA.op(1);
+    var a2=clamp01(a-0.38);if(a2>0.05){var pa2=s4PathA.at(a2);s4PktA2.set(pa2[0],pa2[1]);s4PktA2.paint(P_BLUE[0],"#4fc3f7",P_BLUE[2]);s4PktA2.label("");s4PktA2.op(0.65);}else{s4PktA2.op(0);}}
+  var b=clamp01((L-680)/170);
+  if(L<680||L>=850){s4PktB.op(0);s4PktB2.op(0);}else{var pb=s4PathB.at(b);s4PktB.set(pb[0],pb[1]);s4PktB.paint(P_PUR[0],P_PUR[1],P_PUR[2]);s4PktB.label("B→D");s4PktB.op(1);
+    var b2=clamp01(b-0.38);if(b2>0.05){var pb2=s4PathB.at(b2);s4PktB2.set(pb2[0],pb2[1]);s4PktB2.paint(P_PUR[0],P_PUR[1],P_PUR[2]);s4PktB2.label("");s4PktB2.op(0.65);}else{s4PktB2.op(0);}}
+}
+
+/* ============ S5 冗余备份 ============ */
+var gS5=$("gS5");
+var s5Sw1=swBox(gS5,160,252,180,116,"SW1","接入交换机","#4fc3f7");
+var s5Sw2=swBox(gS5,940,252,180,116,"SW2","接入交换机","#4fc3f7");
+var s5PcA=pcCard(gS5,56,150,"PC-A","192.168.1.10","终端","#4fc3f7","rgba(79,195,247,0.14)");
+var s5PcC=pcCard(gS5,1064,150,"PC-C","192.168.1.30","终端","#4fc3f7","rgba(79,195,247,0.14)");
+var s5Lines=[],s5Dots=[];
+for(var li5=0;li5<3;li5++){
+  var l5=el("line",{x1:340,y1:LAN_Y[li5],x2:940,y2:LAN_Y[li5],stroke:LAN_COL[li5],"stroke-width":"2.4","class":"link-flow"});
+  gS5.appendChild(l5);s5Lines.push(l5);
+  var d5=mkFlowDot("M340 "+LAN_Y[li5]+" L940 "+LAN_Y[li5],LAN_COL[li5],"2s");
+  gS5.appendChild(d5);s5Dots.push(d5);
+}
+/* 中间成员断线 */
+var s5Break=el("g",{opacity:"0"});
+s5Break.appendChild(el("line",{x1:600,y1:310,x2:638,y2:310,stroke:"#ff5b6e","stroke-width":"3.2"}));
+s5Break.appendChild(el("line",{x1:682,y1:310,x2:720,y2:310,stroke:"#ff5b6e","stroke-width":"3.2"}));
+s5Break.appendChild(el("line",{x1:620,y1:294,x2:648,y2:322,stroke:"#ff5b6e","stroke-width":"4.4","stroke-linecap":"round"}));
+s5Break.appendChild(el("line",{x1:648,y1:294,x2:620,y2:322,stroke:"#ff5b6e","stroke-width":"4.4","stroke-linecap":"round"}));
+gS5.appendChild(s5Break);
+/* 断点绕行：原中间链路的流量弯到上下两条幸存链路 */
+var s5Reroute=el("g",{opacity:"0"});
+s5Reroute.appendChild(el("path",{d:"M640,310 C690,300 700,276 734,266",fill:"none",stroke:"#37d67a","stroke-width":"2.2","stroke-dasharray":"7 6","stroke-opacity":"0.85","stroke-linecap":"round"}));
+s5Reroute.appendChild(el("path",{d:"M640,310 C690,320 700,344 734,354",fill:"none",stroke:"#37d67a","stroke-width":"2.2","stroke-dasharray":"7 6","stroke-opacity":"0.85","stroke-linecap":"round"}));
+s5Reroute.appendChild(el("polygon",{points:"734,266 722,261 726,273",fill:"#37d67a"}));
+s5Reroute.appendChild(el("polygon",{points:"734,354 726,347 722,359",fill:"#37d67a"}));
+gS5.appendChild(s5Reroute);
+/* 重路由包：从第二条分到第一、第三条 */
+var s5Pkt=[mkPacket(58,26,12),mkPacket(58,26,12),mkPacket(58,26,12)];
+var s5Pkt2=[mkPacket(52,24,11),mkPacket(52,24,11)];
+var s5PathR1=mkPath([[340,LAN_Y[0]],[560,LAN_Y[0]],[720,LAN_Y[0]],[940,LAN_Y[0]]]);
+var s5PathR3=mkPath([[340,LAN_Y[2]],[560,LAN_Y[2]],[720,LAN_Y[2]],[940,LAN_Y[2]]]);
+var s5Note=el("g",{opacity:"0"});
+s5Note.appendChild(el("rect",{x:250,y:446,width:780,height:62,rx:16,fill:"rgba(55,214,122,0.07)",stroke:"rgba(55,214,122,0.4)","stroke-opacity":"0.16","stroke-width":"1"}));
+s5Note.appendChild(tx(640,476,19,"#d9ffe9","原本走第二条的流量，自动分担到其余成员链路","middle","600"));
+s5Note.appendChild(tx(640,502,16,"#d3e0fa","业务不中断，可用带宽变成剩下两条之和","middle"));
+sparkle(s5Note,280,470,"#37d67a",13,0.3);
+sparkle(s5Note,800,496,"#37d67a",12,0.9);
+/* 卡通插图：防护盾牌 + 备用雨伞，象征冗余备份 */
+cartoon(s5Note,"shield",296,477,"#37d67a",54);
+cartoon(s5Note,"umbrella",984,477,"#37d67a",56);
+gS5.appendChild(s5Note);
+/* 底部对照条 */
+var s5Cmp=el("g",{opacity:"0"});
+s5Cmp.appendChild(el("rect",{x:250,y:520,width:372,height:54,rx:14,fill:"rgba(255,91,110,0.07)",stroke:"rgba(255,91,110,0.35)","stroke-opacity":"0.16","stroke-width":"1"}));
+s5Cmp.appendChild(tx(436,553,16.5,"#ffd9de","未聚合：单链路一断，两边失联","middle","600"));
+s5Cmp.appendChild(el("rect",{x:658,y:520,width:372,height:54,rx:14,fill:"rgba(55,214,122,0.07)",stroke:"rgba(55,214,122,0.35)","stroke-opacity":"0.16","stroke-width":"1"}));
+s5Cmp.appendChild(tx(844,553,16.5,"#d9ffe9","已聚合：余链路继续转发，通信继续","middle","600"));
+gS5.appendChild(s5Cmp);
+
+function drawS5(L){
+  so("gS5",1);
+  appear(s5Sw1,L,0,14);appear(s5Sw2,L,0,14);
+  appear(s5PcA.g,L,0,12);appear(s5PcC.g,L,0,12);
+  var broken=L>=170;
+  for(var li=0;li<3;li++){
+    var off=broken&&li===1;
+    s5Lines[li].setAttribute("stroke",off?"#ff5b6e":LAN_COL[li]);
+    s5Lines[li].setAttribute("stroke-opacity",off?"0.55":"1");
+    s5Lines[li].setAttribute("opacity",clamp01((L-20)/30).toFixed(3));
+    s5Dots[li].setAttribute("opacity",(off?0:clamp01((L-20)/30)).toFixed(3));
+  }
+  s5Break.setAttribute("opacity",clamp01((L-170)/30).toFixed(3));
+  s5Reroute.setAttribute("opacity",win(L,240,900,36).toFixed(3));
+  s5Note.setAttribute("opacity",win(L,340,900,36).toFixed(3));
+  s5Cmp.setAttribute("opacity",win(L,680,1014,36).toFixed(3));
+  /* 断线前：三股流各走各的；断线后：原第二条流量并入第一、第三条 */
+  if(L<170){
+    for(var k=0;k<3;k++){
+      if(L<150){s5Pkt[k].op(0);continue;}
+      var cy=((L-150+k*110)%420)/420,tt=cy<0.5?cy*2:2-cy*2;
+      var pp=mkPath([[340,LAN_Y[k]],[940,LAN_Y[k]]]).at(tt);
+      s5Pkt[k].set(pp[0],pp[1]);s5Pkt[k].paint(P_BLUE[0],LAN_COL[k],P_BLUE[2]);s5Pkt[k].label("流");s5Pkt[k].op(0.9);
+    }
+  }else{
+    s5Pkt[1].op(0);s5Pkt2[0].op(0);s5Pkt2[1].op(0);
+    for(var k2=0;k2<2;k2++){
+      var path=k2===0?s5PathR1:s5PathR3;
+      var cy2=((L-170+k2*130)%400)/400,tt2=cy2<0.5?cy2*2:2-cy2*2;
+      var pp2=path.at(tt2);
+      s5Pkt[k2===0?0:2].set(pp2[0],pp2[1]);
+      s5Pkt[k2===0?0:2].paint(P_GREEN[0],P_GREEN[1],P_GREEN[2]);
+      s5Pkt[k2===0?0:2].label("流");
+      s5Pkt[k2===0?0:2].op(0.9);
+      var cy3=((L-340+k2*130)%400)/400,tt3=cy3<0.5?cy3*2:2-cy3*2;
+      var pp3=path.at(tt3);
+      s5Pkt2[k2].set(pp3[0],pp3[1]);
+      s5Pkt2[k2].paint(P_GREEN[0],P_GREEN[1],P_GREEN[2]);
+      s5Pkt2[k2].label("");
+      s5Pkt2[k2].op(0.7);
+    }
+  }
+}
+
+/* ============ S6 两种工作模式 ============ */
+var gS6=$("gS6");
+/* 迷你交换机小元件 */
+function miniSw(g,x,y,color){
+  g.appendChild(el("rect",{x:x,y:y,width:86,height:64,rx:12,fill:"rgba(255,255,255,0.03)",stroke:color,"stroke-width":"1.4"}));
+  g.appendChild(tx(x+43,y+38,15,"#eaf2ff","SW","middle","700"));
+  for(var i=0;i<3;i++){var led=el("circle",{cx:x+18+i*25,cy:y+52,r:2.4,fill:color,"fill-opacity":"0.85"});led.setAttribute("class","node-pulse");g.appendChild(led);}
+}
+/* 左：手工负载分担——三条成员链路全部活跃转发 */
+var s6L=el("g",{opacity:"0"});
+s6L.appendChild(el("rect",{x:120,y:140,width:460,height:330,rx:20,fill:"url(#cardFill)",stroke:"#4fc3f7","stroke-width":"1.6"}));
+s6L.appendChild(tx(350,182,22,"#eaf2ff","手工负载分担","middle","700"));
+s6L.appendChild(tx(350,210,15,"#bcd6f5","不需协商，成员链路都直接转发","middle"));
+/* 卡通插图：扳手表示手工配置 */
+cartoon(s6L,"wrench",170,178,"#4fc3f7",44);
+miniSw(s6L,150,250,"#4fc3f7");miniSw(s6L,444,250,"#4fc3f7");
+var s6LLines=[],s6LDots=[];
+var s6LCols=["#4fc3f7","#a78bfa","#ffd54f"];
+[260,277,294].forEach(function(ly,i){
+  var ln=el("line",{x1:236,y1:ly,x2:444,y2:ly,stroke:s6LCols[i],"stroke-width":"2.6","class":"link-flow"});
+  s6L.appendChild(ln);s6LLines.push(ln);
+  var dt=mkFlowDot("M236 "+ly+" L444 "+ly,s6LCols[i],"1.8s");
+  s6L.appendChild(dt);s6LDots.push(dt);
+});
+s6L.appendChild(tx(350,410,15,"#cfdcf6","三条成员同时在线转发","middle"));
+gS6.appendChild(s6L);
+/* 右：LACP 动态聚合——两条活跃，一条备份待命 */
+var s6R=el("g",{opacity:"0"});
+s6R.appendChild(el("rect",{x:700,y:140,width:460,height:330,rx:20,fill:"url(#cardFill)",stroke:"#ffd54f","stroke-width":"1.6"}));
+s6R.appendChild(tx(930,182,22,"#eaf2ff","LACP 动态聚合","middle","700"));
+s6R.appendChild(tx(930,210,15,"#ffe07a","两端协商，选活跃成员 + 备份待命","middle"));
+/* 卡通插图：双向协商箭头 */
+(function(){
+  var g=el("g",{class:"idle-bob"});
+  g.appendChild(el("line",{x1:746,y1:178,x2:806,y2:178,stroke:"#ffd54f","stroke-width":"2.4","stroke-linecap":"round"}));
+  g.appendChild(el("polygon",{points:"746,178 758,172 758,184",fill:"#ffd54f"}));
+  g.appendChild(el("line",{x1:806,y1:192,x2:746,y2:192,stroke:"#ffd54f","stroke-width":"2.4","stroke-linecap":"round"}));
+  g.appendChild(el("polygon",{points:"806,192 794,186 794,198",fill:"#ffd54f"}));
+  s6R.appendChild(g);
+})();
+miniSw(s6R,730,250,"#ffd54f");miniSw(s6R,1024,250,"#ffd54f");
+var s6RLines=[],s6RDots=[];
+[260,277].forEach(function(ly,i){
+  var ln=el("line",{x1:816,y1:ly,x2:1024,y2:ly,stroke:"#37d67a","stroke-width":"2.6","class":"link-flow"});
+  s6R.appendChild(ln);s6RLines.push(ln);
+  var dt=mkFlowDot("M816 "+ly+" L1024 "+ly,"#37d67a","1.8s");
+  s6R.appendChild(dt);s6RDots.push(dt);
+});
+/* 第三条：备份待命（虚线 + 徽章） */
+var s6Standby=el("line",{x1:816,y1:294,x2:1024,y2:294,stroke:"#7f8fc4","stroke-width":"2.6","stroke-dasharray":"8 6","stroke-opacity":"0.75"});
+s6R.appendChild(s6Standby);
+s6R.appendChild(el("rect",{x:878,y:280,width:68,height:28,rx:14,fill:"rgba(127,143,196,0.18)",stroke:"#7f8fc4","stroke-width":"1.1"}));
+s6R.appendChild(tx(912,299,14,"#cfdcf6","备份待命","middle","600"));
+s6R.appendChild(tx(930,410,15,"#cfdcf6","活跃成员出问题，备份成员补上","middle"));
+gS6.appendChild(s6R);
+/* LACP 协商报文：金色包在两台交换机之间来回 */
+var s6Lacp=el("g",{opacity:"0"});
+s6Lacp.appendChild(el("rect",{x:470,y:496,width:340,height:40,rx:14,fill:"rgba(255,213,79,0.10)",stroke:"#ffd54f","stroke-width":"1.3"}));
+var s6LacpDot=mkFlowDot("M500 516 L780 516","#ffd54f","1.6s");
+s6Lacp.appendChild(s6LacpDot);
+s6Lacp.appendChild(tx(640,522,16,"#ffe07a","LACP 报文：两端互相协商成员角色","middle","600"));
+gS6.appendChild(s6Lacp);
+
+function drawS6(L){
+  so("gS6",1);
+  s6L.setAttribute("opacity",clamp01((L-170)/40).toFixed(3));
+  s6L.setAttribute("transform","translate(0,"+((1-ease(clamp01((L-170)/40)))*14).toFixed(1)+")");
+  s6R.setAttribute("opacity",clamp01((L-510)/40).toFixed(3));
+  s6R.setAttribute("transform","translate(0,"+((1-ease(clamp01((L-510)/40)))*14).toFixed(1)+")");
+  s6Lacp.setAttribute("opacity",win(L,680,1014,36).toFixed(3));
+}
+
+/* ============ S7 成员要求 + 小结 ============ */
+var gS7=$("gS7");
+var s7Req=el("g",{opacity:"0"});
+s7Req.appendChild(tx(640,168,19,"#eaf2ff","加入同一聚合组，成员链路要保持一致","middle","700"));
+var reqChips=["速率一致","双工一致","VLAN 归属一致"];
+reqChips.forEach(function(rc,i){
+  var rx=380+i*170;
+  s7Req.appendChild(el("rect",{x:rx,y:200,width:150,height:38,rx:19,fill:"rgba(79,195,247,0.12)",stroke:"#4fc3f7","stroke-width":"1.3"}));
+  s7Req.appendChild(tx(rx+75,225,16.5,"#bcd6f5",rc,"middle","600"));
+});
+gS7.appendChild(s7Req);
+var s7Cards=el("g",{opacity:"0"});
+var sumCards=[
+  {t:"带宽叠加",c:"#37d67a",cap:"三条链路并行，总量上去",g:"band"},
+  {t:"负载分担",c:"#4fc3f7",cap:"哈希分流到不同成员链路",g:"split"},
+  {t:"冗余备份",c:"#ffd54f",cap:"成员互备，断线业务不断",g:"shield"}
+];
+sumCards.forEach(function(cd,i){
+  var cx=250+i*340, cy=350;
+  var card=el("g",{opacity:"0"});
+  var inner=el("g",{class:"idle-bob"});
+  card.appendChild(inner);
+  inner.appendChild(el("circle",{cx:cx,cy:cy,r:56,fill:"rgba(255,255,255,0.03)",stroke:cd.c,"stroke-width":"1.8"}));
+  if(cd.g==="band"){
+    [-22,0,22].forEach(function(dx){
+      inner.appendChild(el("line",{x1:cx+dx,y1:cy+16,x2:cx+dx,y2:cy-6,stroke:cd.c,"stroke-width":"2.6","stroke-linecap":"round"}));
+      inner.appendChild(el("polygon",{points:cx+dx+","+(cy-14)+" "+(cx+dx-6)+","+(cy-4)+" "+(cx+dx+6)+","+(cy-4),fill:cd.c}));
+    });
+  }else if(cd.g==="split"){
+    inner.appendChild(el("line",{x1:cx-26,y1:cy,x2:cx,y2:cy,stroke:cd.c,"stroke-width":"2.6","stroke-linecap":"round"}));
+    [[-18,cy-18],[0,cy],[18,cy+18]].forEach(function(b){
+      inner.appendChild(el("line",{x1:cx,y1:cy,x2:cx+b[0],y2:b[1],stroke:cd.c,"stroke-width":"2.4","stroke-linecap":"round"}));
+      inner.appendChild(el("circle",{cx:cx+b[0],cy:b[1],r:3.4,fill:cd.c}));
+    });
+  }else{
+    inner.appendChild(el("path",{d:"M"+cx+" "+(cy-20)+" L"+(cx+16)+" "+(cy-12)+" L"+(cx+16)+" "+(cy+4)+" Q"+(cx+16)+" "+(cy+16)+" "+cx+" "+(cy+22)+" Q"+(cx-16)+" "+(cy+16)+" "+(cx-16)+" "+(cy+4)+" Z",fill:"none",stroke:cd.c,"stroke-width":"2.4","stroke-linejoin":"round"}));
+    inner.appendChild(el("polyline",{points:(cx-7)+","+(cy+2)+" "+(cx-1)+","+(cy+9)+" "+(cx+8)+","+(cy-3),fill:"none",stroke:cd.c,"stroke-width":"2.6","stroke-linecap":"round","stroke-linejoin":"round"}));
+  }
+  inner.appendChild(tx(cx,444,20,cd.c,cd.t,"middle","700"));
+  inner.appendChild(tx(cx,472,15,"#d3e0fa",cd.cap,"middle"));
+  s7Cards.appendChild(card);card.__card=card;
+});
+gS7.appendChild(s7Cards);
+var s7Tail=el("g",{opacity:"0"});
+s7Tail.appendChild(tx(640,520,19,"#eaf2ff","这就是链路聚合提升带宽与可靠性的基本原理","middle","700"));
+gS7.appendChild(s7Tail);
+
+function drawS7(L){
+  so("gS7",1);
+  s7Req.setAttribute("opacity",clamp01(L/30).toFixed(3));
+  s7Cards.setAttribute("opacity",1);
+  var cards=s7Cards.children;
+  for(var i=0;i<cards.length;i++){
+    appear(cards[i],L,120+i*70,14);
+  }
+  s7Tail.setAttribute("opacity",win(L,470,744,36).toFixed(3));
+}
+
+/* ============ 测验卡组 ============ */
+var QDATA=[
+  {stem:"Eth-Trunk 是把多条物理链路做了什么处理？",
+   opts:["各自独立运行，互不相干","捆绑成一条逻辑链路，统一转发","把一条链路拆成多条子链路"],
+   ans:1, tl:{stem:42,opt:[148,258,368],reveal:478,exp1:538,exp2:708},
+   exp:["聚合后多条成员链路组成同一个 Eth-Trunk，对上层就是一条逻辑链路。","成员之间分担流量，而不是各自独立转发。"]},
+  {stem:"聚合组里的数据包，靠什么选择成员链路？",
+   opts:["按网线长度随机挑一条","依据地址与端口做哈希，把流分到对应链路","固定所有流量只走第一条链路"],
+   ans:1, tl:{stem:42,opt:[148,258,368],reveal:478,exp1:538,exp2:704},
+   exp:["设备根据源目 MAC、IP、端口等做哈希，同一股流走同一条成员链路。","哈希结果决定出口，负载在成员链路之间分担。"]},
+  {stem:"聚合组中某条成员链路断开，会发生什么？",
+   opts:["整条逻辑链路立即中断","流量自动分担到其余成员链路，业务不中断","必须人工把网线换到新端口才能恢复"],
+   ans:1, tl:{stem:42,opt:[148,258,368],reveal:478,exp1:538,exp2:704},
+   exp:["冗余备份是聚合的核心作用之一，剩余成员继续承接流量。","带宽按剩余成员下降，但通信不会中断。"]}
+];
+var QR_ROWY=[250,318,386], QR_LETTER=["A","B","C"];
+var qCards=[];
+QDATA.forEach(function(qd,qi){
+  var g=el("g",{opacity:"0"});
+  g.appendChild(el("rect",{x:120,y:96,width:1040,height:520,rx:18,fill:"url(#cardFill)",stroke:"#4fc3f7","stroke-width":"1.6"}));
+  g.appendChild(tx(150,135,17.5,"#d3e0fa","第 "+(qi+1)+" 题 / 共 3 题"));
+  var stem=el("g",{opacity:"0"});
+  stem.appendChild(tx(640,200,26,"#eaf2ff",qd.stem,"middle","700"));
+  stem.appendChild(el("line",{x1:568,y1:219,x2:712,y2:219,stroke:"#4fc3f7","stroke-opacity":"0.55","stroke-width":"2.4"}));
+  g.appendChild(stem);
+  var rows=[];
+  qd.opts.forEach(function(ct,j){
+    var rg=el("g",{opacity:"0"});
+    var bgRect=el("rect",{x:170,y:QR_ROWY[j],width:940,height:52,rx:12,fill:"rgba(255,255,255,0.03)",stroke:"#2d3a70","stroke-width":"1.2"});
+    var cir=el("circle",{cx:208,cy:QR_ROWY[j]+26,r:15,fill:"rgba(79,195,247,0.08)",stroke:"#4fc3f7","stroke-width":"1.2"});
+    var ltr=tx(208,QR_ROWY[j]+32,17.5,"#4fc3f7",QR_LETTER[j],"middle","700");
+    var body=tx(240,QR_ROWY[j]+33,21,"#e6edfd",ct);
+    var ck=tx(1080,QR_ROWY[j]+35,22,"#37d67a","✔","middle","700");ck.setAttribute("opacity","0");
+    rg.appendChild(bgRect);rg.appendChild(cir);rg.appendChild(ltr);rg.appendChild(body);rg.appendChild(ck);
+    g.appendChild(rg);
+    rows.push({g:rg,rect:bgRect,cir:cir,ltr:ltr,body:body,ck:ck});
+  });
+  var bar=el("rect",{x:162,y:QR_ROWY[0],width:5,height:52,rx:2.5,fill:"#ffd54f",opacity:"0"});
+  g.appendChild(bar);
+  var chipG=el("g",{opacity:"0"});
+  chipG.appendChild(el("rect",{x:930,y:456,width:150,height:34,rx:17,fill:"rgba(55,214,122,0.14)",stroke:"#37d67a","stroke-width":"1.4"}));
+  chipG.appendChild(tx(1005,479,17.5,"#37d67a","正确答案 "+QR_LETTER[qd.ans],"middle","700"));
+  g.appendChild(chipG);
+  var expG=el("g",{opacity:"0"});
+  expG.appendChild(el("rect",{x:170,y:456,width:940,height:128,rx:14,fill:"rgba(55,214,122,0.05)",stroke:"#37d67a","stroke-opacity":"0.4","stroke-width":"1.2"}));
+  var e1=tx(196,512,19,"#e2eaff",qd.exp[0]);
+  var e2=tx(196,548,19,"#e2eaff",qd.exp[1]);
+  e1.setAttribute("opacity","0");e2.setAttribute("opacity","0");
+  expG.appendChild(e1);expG.appendChild(e2);
+  g.appendChild(expG);
+  $("gQuiz").appendChild(g);
+  qCards.push({g:g,stem:stem,rows:rows,bar:bar,chip:chipG,exp:expG,e1:e1,e2:e2});
+});
+
+function drawQuiz(f){
+  var qi=-1,q0=0;
+  for(var k=0;k<QN;k++){ if(f>=QSEGS[k][0]&&f<QSEGS[k][1]){qi=k;q0=QSEGS[k][0];break;} }
+  var endOp=0;
+  if(qi<0){ endOp=clamp01((f-QSEGS[QN-1][1])/50); so("gQuiz",0); }
+  else{ so("gQuiz",1); }
+  qCards.forEach(function(c,idx){
+    if(idx!==qi){c.g.setAttribute("opacity","0");return;}
+    var local=f-q0, tl=QDATA[idx].tl, ansIdx=QDATA[idx].ans;
+    var revealed=local>=tl.reveal;
+    c.g.setAttribute("opacity",clamp01(local/40).toFixed(3));
+    c.g.setAttribute("transform","translate(0,"+((1-ease(clamp01(local/45)))*24).toFixed(1)+")");
+    var sOp=clamp01((local-tl.stem)/70);
+    c.stem.setAttribute("opacity",sOp.toFixed(3));
+    c.stem.setAttribute("transform","translate(0,"+((1-ease(sOp))*14).toFixed(1)+")");
+    c.rows.forEach(function(r,j){
+      var t=clamp01((local-tl.opt[j])/55);
+      var active=(local>=tl.opt[j])&&(local<(j<2?tl.opt[j+1]:10000));
+      var baseOp=1.0;
+      if(revealed) baseOp=(j===ansIdx?1:0.5);
+      r.g.setAttribute("opacity",(t*baseOp).toFixed(3));
+      r.g.setAttribute("transform","translate("+((1-ease(t))*-26).toFixed(1)+",0)");
+      if(!revealed){
+        /* 揭晓前：三个选项完全中立，答案项不得有任何高亮或变色 */
+        if(active){r.rect.setAttribute("fill","rgba(255,213,79,0.07)");r.rect.setAttribute("stroke","#ffd54f");r.rect.setAttribute("stroke-width","1.4");}
+        else{r.rect.setAttribute("fill","rgba(255,255,255,0.03)");r.rect.setAttribute("stroke","#2d3a70");r.rect.setAttribute("stroke-width","1.2");}
+        r.cir.setAttribute("fill","rgba(79,195,247,0.08)");r.cir.setAttribute("stroke","#4fc3f7");
+        r.ltr.setAttribute("fill","#4fc3f7");r.body.setAttribute("fill","#e6edfd");
+      }
+    });
+    var by=QR_ROWY[0];
+    if(local>=tl.opt[1]) by=QR_ROWY[1];
+    if(local>=tl.opt[2]) by=QR_ROWY[2];
+    if(revealed){by=QR_ROWY[ansIdx];}
+    c.bar.setAttribute("y",by.toFixed(1));
+    c.bar.setAttribute("opacity",clamp01((local-tl.opt[0])/40).toFixed(3));
+    c.bar.setAttribute("fill",revealed?"#37d67a":"#ffd54f");
+    c.rows.forEach(function(r,j){
+      if(revealed&&j===ansIdx){
+        r.rect.setAttribute("fill","rgba(55,214,122,0.13)");r.rect.setAttribute("stroke","#37d67a");r.rect.setAttribute("stroke-width","1.8");
+        r.cir.setAttribute("fill","rgba(55,214,122,0.85)");r.cir.setAttribute("stroke","#37d67a");r.ltr.setAttribute("fill","#04240f");r.body.setAttribute("fill","#eaf2ff");
+      }else if(revealed){
+        r.rect.setAttribute("fill","rgba(255,255,255,0.03)");r.rect.setAttribute("stroke","#2d3a70");r.rect.setAttribute("stroke-width","1.2");
+        r.cir.setAttribute("fill","rgba(79,195,247,0.08)");r.cir.setAttribute("stroke","#4fc3f7");r.ltr.setAttribute("fill","#4fc3f7");r.body.setAttribute("fill","#f0f5ff");
+      }
+    });
+    var ck=c.rows[ansIdx].ck;
+    var ckT=clamp01((local-tl.reveal)/22);
+    ck.setAttribute("opacity",ckT.toFixed(3));
+    ck.setAttribute("transform","translate(0,0) scale("+(1+(1-ease(ckT))*0.6).toFixed(2)+")");
+    ck.setAttribute("transform-origin","1080px "+(QR_ROWY[ansIdx]+35)+"px");
+    var chipT=clamp01((local-tl.reveal)/28);
+    c.chip.setAttribute("opacity",chipT.toFixed(3));
+    c.chip.setAttribute("transform","translate(0,"+((1-ease(chipT))*10).toFixed(1)+")");
+    c.exp.setAttribute("opacity",clamp01((local-tl.exp1)/50).toFixed(3));
+    c.e1.setAttribute("opacity",clamp01((local-tl.exp1)/60).toFixed(3));
+    c.e2.setAttribute("opacity",clamp01((local-tl.exp2)/60).toFixed(3));
+  });
+  so("gEnd",endOp);
+  $("gQuiz").setAttribute("opacity",(1-endOp*0.55).toFixed(3));
+}
+
+/* ============ 背景 / 字幕 / 主渲染 ============ */
+function drawBg(){ /* 背景保持静态，动效集中在原理环节 */ }
+
+function hideOld(){
+  var keep={gBg:1,gSegTag:1,subBar:1,gQuiz:1,gEnd:1,gBridge:1,gS1:1,gS2:1,gS3:1,gS4:1,gS5:1,gS6:1,gS7:1,pktLayer:1};
+  var st=$("stage");
+  for(var i=0;i<st.children.length;i++){
+    var e=st.children[i];
+    if(e.tagName.toLowerCase()!=="g")continue;
+    if(!keep[e.id]) e.setAttribute("opacity","0");
+  }
+}
+var lastSub=-1;
+function drawSub(f){
+  var txt="";
+  for(var i=0;i<SUBS.length;i++){if(f>=SUBS[i][0]&&f<SUBS[i][1]){txt=SUBS[i][2];break;}}
+  var st=$("subText");
+  if(txt!==st.textContent){st.textContent=txt;lastSub=f;st.setAttribute("transform","translate(0,8)");}
+  var op=clamp01((f-lastSub)/14);
+  st.setAttribute("opacity",op.toFixed(3));
+  st.setAttribute("transform","translate(0,"+((1-ease(op))*8).toFixed(1)+")");
+}
+
+function segTag(f){
+  var t;
+  if(f<TITLE) t="链路聚合 Eth-Trunk";
+  else if(f<S2) t="原理 1/7";
+  else if(f<S3) t="原理 2/7";
+  else if(f<S4) t="原理 3/7";
+  else if(f<S5) t="原理 4/7";
+  else if(f<S6) t="原理 5/7";
+  else if(f<S7) t="原理 6/7";
+  else if(f<QOFF) t="原理 7/7";
+  else{var qi=-1;for(var k=0;k<QN;k++){if(f>=QSEGS[k][0]&&f<QSEGS[k][1]){qi=k;break;}}t=qi>=0?("练习 "+(qi+1)+"/3"):"小结";}
+  $("segTagTxt").textContent=t;
+  so("gSegTag",f>=TITLE?1:0);
+}
+
+function clearPkts(){var pl=$("pktLayer");if(pl){for(var i=0;i<pl.children.length;i++)pl.children[i].setAttribute("opacity","0");}}
+function render(f){
+  f=Math.max(0,Math.min(TOTAL-1,f));
+  hideOld();
+  clearPkts();
+  so("gTitle",0);so("gS1",0);so("gS2",0);so("gS3",0);so("gS4",0);so("gS5",0);so("gS6",0);so("gS7",0);so("gBridge",0);so("gQuiz",0);so("gEnd",0);
+  if(f<TITLE){
+    so("gTitle",1);
+    var top=win(f,0,80,30);
+    $("gTitle").setAttribute("transform","translate(0,"+((1-ease(top))*20).toFixed(1)+")");
+    $("titleChips").setAttribute("opacity",clamp01((f-20)/40).toFixed(3));
+  }else if(f<S2){drawS1(f-S1);}
+  else if(f<S3){drawS2(f-S2);}
+  else if(f<S4){drawS3(f-S3);}
+  else if(f<S5){drawS4(f-S4);}
+  else if(f<S6){drawS5(f-S5);}
+  else if(f<S7){drawS6(f-S6);}
+  else if(f<BR){drawS7(f-S7);}
+  else if(f<QOFF){
+    so("gBridge",win(f,BR,QOFF,30));
+  }else{
+    drawQuiz(f);
+  }
+  segTag(f);
+  drawBg();
+  drawSub(f);
+}
+
+/* ============ 播放控制 ============ */
+var frame=0, playing=false, loop=true;
+var bar=$("progress"), timeLab=$("timeLabel"), btnPlay=$("btnPlay"), btnLoop=$("btnLoop");
+bar.max=TOTAL-1;
+function fmt(f){var s=Math.floor(f/FPS);var m=Math.floor(s/60);return String(m).padStart(2,"0")+":"+String(s%60).padStart(2,"0");}
+function syncUI(){
+  bar.value=frame;
+  timeLab.textContent=fmt(frame)+" / "+fmt(TOTAL-1);
+  btnPlay.textContent=playing?"⏸":"▶";
+  btnLoop.className=loop?"on":"";
+}
+function seek(fr){frame=Math.max(0,Math.min(TOTAL-1,Math.round(fr)));render(frame);syncUI();}
+var lastTs=0, acc=0;
+function tick(ts){
+  if(playing){
+    if(!lastTs) lastTs=ts;
+    acc+=(ts-lastTs)/1000;
+    lastTs=ts;
+    var step=Math.floor(acc*FPS);
+    if(step>0){
+      acc-=step/FPS;
+      frame+=step;
+      if(frame>=TOTAL){ if(loop){frame=0;acc=0;}else{frame=TOTAL-1;playing=false;} }
+      render(frame);syncUI();
+    }
+  }else{ lastTs=0; acc=0; }
+  requestAnimationFrame(tick);
+}
+btnPlay.onclick=function(){playing=!playing;syncUI();};
+$("btnPrev").onclick=function(){playing=false;seek(frame-1);};
+$("btnNext").onclick=function(){playing=false;seek(frame+1);};
+$("btnStart").onclick=function(){playing=false;seek(0);};
+btnLoop.onclick=function(){loop=!loop;syncUI();};
+bar.oninput=function(){playing=false;seek(+bar.value);};
+seek(0);
+requestAnimationFrame(tick);
+window.__ethSeek=seek;
+})();
+</script>
+</body>
+</html>

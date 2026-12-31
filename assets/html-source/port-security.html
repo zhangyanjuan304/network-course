@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>端口安全（MAC 绑定）｜原理 + 随堂测验</title>
+<style>
+html,body{margin:0;padding:0;background:#05071a;height:100%;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;}
+#stage-wrap{position:relative;width:100%;max-width:1280px;margin:0 auto;aspect-ratio:16/9;}
+svg{display:block;width:100%;height:auto;background:#0a0e27;}
+svg,svg *{-webkit-user-select:none;user-select:none;}
+text{font-family:inherit;}
+#controls{display:flex;align-items:center;gap:12px;max-width:1280px;margin:10px auto 0;padding:10px 14px;background:#0a0e27;border:1px solid #1e2750;border-radius:14px;}
+#controls button{width:38px;height:38px;border-radius:10px;border:1px solid #2d3a70;background:#161f45;color:#eaf2ff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex:0 0 auto;}
+#controls button:hover{background:#22305f;}
+#controls button.on{background:#4fc3f7;color:#0a0e27;border-color:#4fc3f7;}
+#progress{flex:1;height:8px;-webkit-appearance:none;appearance:none;background:#1e2750;border-radius:4px;cursor:pointer;}
+#progress::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#4fc3f7;cursor:pointer;}
+#progress::-moz-range-thumb{width:16px;height:16px;border:none;border-radius:50%;background:#4fc3f7;cursor:pointer;}
+#timeLabel{color:#d3dff8;font-size:14px;min-width:96px;text-align:right;font-variant-numeric:tabular-nums;}
+@keyframes linkFlow{to{stroke-dashoffset:-28;}}
+.link-flow{stroke-dasharray:10 8;animation:linkFlow 1.15s linear infinite;}
+.node-pulse{animation:nodePulse 1.6s ease-in-out infinite;}
+@keyframes nodePulse{0%,100%{opacity:1;}50%{opacity:0.42;}}
+@keyframes idleBob{0%,100%{transform:translateY(0);}50%{transform:translateY(-3px);}}
+.idle-bob{animation:idleBob 3.4s ease-in-out infinite;}
+@keyframes drift{0%,100%{transform:translateY(0);}50%{transform:translateY(-14px);}}
+.particle{animation:drift 7s ease-in-out infinite;}
+</style>
+</head>
+<body>
+<div id="stage-wrap">
+<svg id="stage" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="glowBlue" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="glowGold" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="glowGreen" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="glowRed" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="cardFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#161f45"/><stop offset="100%" stop-color="#101733"/></linearGradient>
+    <linearGradient id="subMask" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05071a" stop-opacity="0"/><stop offset="22%" stop-color="#05071a" stop-opacity="1"/><stop offset="100%" stop-color="#05071a" stop-opacity="1"/></linearGradient>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M64 0H0V64" fill="none" stroke="#111a3a" stroke-width="1"/></pattern>
+    <radialGradient id="bgBlue"><stop offset="0" stop-color="#4fc3f7" stop-opacity="0.16"/><stop offset="100%" stop-color="#4fc3f7" stop-opacity="0"/></radialGradient>
+    <radialGradient id="bgPurple"><stop offset="0" stop-color="#7c5cff" stop-opacity="0.15"/><stop offset="100%" stop-color="#7c5cff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="bgGold"><stop offset="0" stop-color="#ffd54f" stop-opacity="0.07"/><stop offset="100%" stop-color="#ffd54f" stop-opacity="0"/></radialGradient>
+    <clipPath id="doorClip"><rect x="446" y="166" width="218" height="344" rx="8"/></clipPath>
+    <radialGradient id="doorGlow"><stop offset="0" stop-color="#fff9e6" stop-opacity="0.85"/><stop offset="55%" stop-color="#ffd54f" stop-opacity="0.28"/><stop offset="100%" stop-color="#ffd54f" stop-opacity="0"/></radialGradient>
+    <symbol id="spark" viewBox="-10 -10 20 20">
+      <path d="M0 -9 L2.2 -2.2 L9 0 L2.2 2.2 L0 9 L-2.2 2.2 L-9 0 L-2.2 -2.2 Z"/>
+    </symbol>
+    <symbol id="gear" viewBox="-12 -12 24 24">
+      <circle r="5" fill="none" stroke="currentColor" stroke-width="2.2"/>
+      <g stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <line x1="0" y1="-10" x2="0" y2="-7"/><line x1="0" y1="7" x2="0" y2="10"/>
+        <line x1="-10" y1="0" x2="-7" y2="0"/><line x1="7" y1="0" x2="10" y2="0"/>
+        <line x1="-7" y1="-7" x2="-5" y2="-5"/><line x1="7" y1="7" x2="5" y2="5"/>
+        <line x1="7" y1="-7" x2="5" y2="-5"/><line x1="-7" y1="7" x2="-5" y2="5"/>
+      </g>
+    </symbol>
+  </defs>
+
+  <rect x="0" y="0" width="1280" height="720" fill="#0a0e27"/>
+  <rect x="0" y="0" width="1280" height="720" fill="url(#grid)" opacity="0.5"/>
+  <circle cx="640" cy="300" r="360" fill="rgba(79,195,247,0.025)"/>
+
+  <g id="gBg" opacity="1">
+    <circle cx="300" cy="240" r="250" fill="url(#bgBlue)"/>
+    <circle cx="980" cy="360" r="270" fill="url(#bgPurple)"/>
+    <circle cx="640" cy="560" r="300" fill="url(#bgGold)"/>
+    <g opacity="0.5">
+      <circle class="particle" cx="180" cy="180" r="3" fill="#4fc3f7" fill-opacity="0.35"/>
+      <circle class="particle" cx="360" cy="520" r="2.4" fill="#a78bfa" fill-opacity="0.3" style="animation-delay:-2s"/>
+      <circle class="particle" cx="520" cy="140" r="2.6" fill="#ffd54f" fill-opacity="0.28" style="animation-delay:-4s"/>
+      <circle class="particle" cx="760" cy="500" r="3.2" fill="#4fc3f7" fill-opacity="0.28" style="animation-delay:-1s"/>
+      <circle class="particle" cx="980" cy="180" r="2.6" fill="#a78bfa" fill-opacity="0.32" style="animation-delay:-3s"/>
+      <circle class="particle" cx="1120" cy="480" r="3" fill="#ffd54f" fill-opacity="0.26" style="animation-delay:-5s"/>
+      <use href="#spark" x="120" y="300" width="16" height="16" fill="#4fc3f7" fill-opacity="0.3" class="node-pulse"/>
+      <use href="#spark" x="1150" y="300" width="18" height="18" fill="#a78bfa" fill-opacity="0.3" class="node-pulse" style="animation-delay:-1.2s"/>
+      <use href="#spark" x="600" y="100" width="14" height="14" fill="#ffd54f" fill-opacity="0.28" class="node-pulse" style="animation-delay:-0.6s"/>
+      <use href="#spark" x="1040" y="560" width="15" height="15" fill="#37d67a" fill-opacity="0.28" class="node-pulse" style="animation-delay:-1.8s"/>
+      <use href="#spark" x="220" y="580" width="14" height="14" fill="#4fc3f7" fill-opacity="0.26" class="node-pulse" style="animation-delay:-2.4s"/>
+      <use href="#spark" x="470" y="220" width="13" height="13" fill="#a78bfa" fill-opacity="0.26" class="node-pulse" style="animation-delay:-3.4s"/>
+      <use href="#spark" x="930" y="560" width="13" height="13" fill="#ffd54f" fill-opacity="0.26" class="node-pulse" style="animation-delay:-2.9s"/>
+    </g>
+  </g>
+
+  <!-- 片头 -->
+  <g id="gTitle" opacity="0">
+    <text x="640" y="268" text-anchor="middle" font-size="52" font-weight="900" fill="#eaf2ff">端口安全（MAC 绑定）</text>
+    <text x="640" y="326" text-anchor="middle" font-size="23" font-weight="500" fill="#bcd6f5">给端口登记允许的源 MAC，超出的按违规处理</text>
+    <g id="titleChips" opacity="0">
+      <rect x="300" y="378" width="200" height="42" rx="21" fill="rgba(79,195,247,0.12)" stroke="#4fc3f7" stroke-width="1.4"/>
+      <text x="400" y="406" text-anchor="middle" font-size="18" fill="#bcd6f5">端口白名单</text>
+      <rect x="540" y="378" width="200" height="42" rx="21" fill="rgba(255,213,79,0.12)" stroke="#ffd54f" stroke-width="1.4"/>
+      <text x="640" y="406" text-anchor="middle" font-size="18" fill="#ffe07a">三种违规动作</text>
+      <rect x="780" y="378" width="200" height="42" rx="21" fill="rgba(55,214,122,0.12)" stroke="#37d67a" stroke-width="1.4"/>
+      <text x="880" y="406" text-anchor="middle" font-size="18" fill="#a8f0c8">只认接入口</text>
+    </g>
+  </g>
+
+  <g id="gS1" opacity="0"></g>
+  <g id="gS2" opacity="0"></g>
+  <g id="gS3" opacity="0"></g>
+  <g id="gS4" opacity="0"></g>
+  <g id="gS5" opacity="0"></g>
+  <g id="gS6" opacity="0"></g>
+  <g id="gS7" opacity="0"></g>
+
+  <!-- 过渡 -->
+  <g id="gBridge" opacity="0">
+    <text x="640" y="322" text-anchor="middle" font-size="36" font-weight="800" fill="#eaf2ff">原理讲完，进入随堂测验</text>
+    <text x="640" y="376" text-anchor="middle" font-size="21" fill="#bcd6f5">三道题把端口安全的要点落一遍</text>
+  </g>
+
+  <g id="gQuiz" opacity="0"></g>
+
+  <!-- 结束 -->
+  <g id="gEnd" opacity="0">
+    <rect x="230" y="200" width="820" height="268" rx="22" fill="url(#cardFill)" stroke="#37d67a" stroke-width="1.6"/>
+    <rect x="550" y="216" width="180" height="36" rx="18" fill="rgba(255,213,79,0.14)" stroke="#ffd54f" stroke-width="1.5"/>
+    <text x="640" y="240" text-anchor="middle" font-size="18" font-weight="700" fill="#ffd54f">小结部分</text>
+    <text x="640" y="292" text-anchor="middle" font-size="30" font-weight="800" fill="#eaf2ff">端口安全 = 端口白名单 + 违规动作</text>
+    <text x="640" y="348" text-anchor="middle" font-size="20" fill="#d3e0fa">只允许名单里的源 MAC 从该端口进入</text>
+    <text x="640" y="388" text-anchor="middle" font-size="20" fill="#d3e0fa">protect 丢弃 · restrict 丢弃并告警 · shutdown 关闭端口</text>
+    <text x="640" y="428" text-anchor="middle" font-size="20" fill="#d3e0fa">只配在接入端口，不要配在上行口和互联口</text>
+  </g>
+
+  <!-- 进度标签 -->
+  <g id="gSegTag" opacity="0">
+    <rect x="1008" y="22" width="250" height="34" rx="17" fill="rgba(10,14,39,0.72)" stroke="#2d3a70" stroke-width="1.2"/>
+    <text id="segTagTxt" x="1233" y="45" text-anchor="end" font-size="16" font-weight="600" fill="#d3e0fa">原理 1/7</text>
+  </g>
+
+  <!-- 字幕条 -->
+  <g id="subBar" opacity="1">
+    <rect x="0" y="638" width="1280" height="82" fill="url(#subMask)"/>
+    <line x1="64" y1="639" x2="1216" y2="639" stroke="#1e2750" stroke-width="1"/>
+    <text id="subText" x="640" y="693" text-anchor="middle" font-size="26" font-weight="500" fill="#eaf2ff"></text>
+  </g>
+
+  <g id="pktLayer"></g>
+</svg>
+</div>
+
+<div id="controls">
+  <button id="btnStart" title="回到开头">⏮</button>
+  <button id="btnPrev" title="上一帧">◀</button>
+  <button id="btnPlay" title="播放 / 暂停">▶</button>
+  <button id="btnNext" title="下一帧">▶|</button>
+  <button id="btnLoop" title="循环开关">🔁</button>
+  <input id="progress" type="range" min="0" max="1" value="0">
+  <span id="timeLabel">00:00 / 00:00</span>
+</div>
+
+<script>
+(function(){
+"use strict";
+var NS="http://www.w3.org/2000/svg";
+var FPS=30;
+var CUES={s1a:200,s1b:366,s1plug:537,s1spoof:1004,s1mac:1182,s1pass:1311,s1end:1483,s2a:1802,s2b:1920,s2lock:2085,s2reg:2269,s2mark:2422,s2ok:2582,s2bad:2718,s3a:3037,s3b:3136,s3c:3426,s3d:3721,s4a:4242,s4p:4401,s4r:4672,s4s:4968,s4err:5097,s4err2:5263,s5a:5682,s5b:5841,s5c:5989,s5d:6278,s5e:6354,s6a:6649,s6b:6718,s6c:6842,s6d:7008,s6e:7179,s6f:7303,s7a:7432,s7b:7574,s7c:7740,br:7869,q1s:7987,q1stem:8020,q1a:8108,q1b:8214,q1c:8295,q1rev:8389,q1e1:8434,q1e2:8600,q2s:8718,q2stem:8751,q2a:8905,q2b:8968,q2c:9044,q2rev:9114,q2e1:9159,q2e2:9331,q3s:9484,q3stem:9518,q3a:9678,q3b:9783,q3c:9919,q3rev:10012,q3e1:10058,q3e2:10224,end:10383};
+var TITLE=200, S1=200, S2=1802, S3=3037, S4=4242, S5=5682, S6=6649, S7=7432, BR=7869, QOFF=7987, TOTAL=10830;
+var QSEGS=[[7987,8718],[8718,9484],[9484,10518]], QN=3;
+var $=function(id){return document.getElementById(id);};
+function clamp01(v){return v<0?0:(v>1?1:v);}
+function ease(t){t=clamp01(t);return t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}
+function lerp(a,b,t){return a+(b-a)*t;}
+function win(f,a,b,d){d=d||40;if(f<a||f>=b)return 0;var inR=ease(clamp01((f-a)/d));var outR=1-ease(clamp01((f-(b-d))/d));return Math.min(inR,outR);}
+function so(id,v){var e=$(id);if(e)e.setAttribute("opacity",Math.max(0,Math.min(1,v)).toFixed(3));}
+function el(tag,attrs){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);return e;}
+function tx(x,y,size,fill,content,anchor,weight){var t=el("text",{x:x,y:y,"font-size":size,fill:fill});if(anchor)t.setAttribute("text-anchor",anchor);if(weight)t.setAttribute("font-weight",weight);t.textContent=content;return t;}
+function appear(g,L,start,dy){var t=clamp01((L-start)/40);g.setAttribute("opacity",t.toFixed(3));g.setAttribute("transform","translate(0,"+((1-ease(t))*(dy||12)).toFixed(1)+")");}
+function cue(k,s){return CUES[k]-s;}
+
+var SUBS=[
+  [200,359,"同学们好，这一节我们讲端口安全，也就是常说的 MAC 地址绑定。"],
+  [366,531,"先看一个很常见的场景：交换机上的接入端口，默认是完全敞开的。"],
+  [537,684,"只要把网线插上去，任何一台设备都能立刻进入这个内网。"],
+  [691,838,"办公室里，访客的笔记本、私接的小路由器，就这么混了进来。"],
+  [844,997,"私接的小路由器还会乱发 DHCP，把同事的地址抢走，造成冲突。"],
+  [1004,1175,"比乱接更麻烦的是冒充：有人把自己网卡的地址，改成考勤机的地址。"],
+  [1182,1305,"交换机判断一台设备在哪个口，只看源 MAC 地址。"],
+  [1311,1476,"它在表里看到一模一样的地址，就以为原来的机器还在，照常转发。"],
+  [1483,1630,"于是冒充的机器，就能顶替原设备，收走本该属于它的流量。"],
+  [1636,1795,"端口安全要解决的问题，就是让每个端口，只认该认的那台机器。"],
+  [1802,1913,"它的做法其实很朴素：给端口建一份白名单。"],
+  [1920,2079,"交换机里本来就有一张 MAC 地址表，记录哪个地址在哪个端口。"],
+  [2085,2262,"端口安全在这张表上加了一条限制：这个口只允许出现登记过的地址。"],
+  [2269,2416,"管理员把考勤机的 MAC，登记到一号口，这个口就被锁定了。"],
+  [2422,2575,"登记之后，这条表项会被标记成安全地址，跟着端口一起锁住。"],
+  [2582,2711,"考勤机的包进来，交换机比对源 MAC，一致，正常转发。"],
+  [2718,2871,"如果把考勤机换成另一台机器，源 MAC 对不上，立刻判定违规。"],
+  [2877,3030,"注意，检查的是源 MAC，也就是这个包到底由哪台机器发出来。"],
+  [3037,3130,"把 MAC 登记到端口，有三种常用做法。"],
+  [3136,3277,"第一种，静态绑定：管理员手工把地址一条一条写进配置。"],
+  [3284,3419,"它最确定、最可控，但机器一多，手工维护的工作量很大。"],
+  [3426,3561,"第二种，动态学习：端口自动记住第一台接进来的设备。"],
+  [3567,3714,"不用手工敲，可是设备重启以后，学到的地址要重新学一遍。"],
+  [3721,3892,"第三种，粘滞学习，也就是 sticky：自动学到的地址会写进配置文件。"],
+  [3898,4045,"重启、断电都不会丢，算是自动学习和手工绑定之间的折中。"],
+  [4052,4235,"三种方式可以按规模混用，小办公室动态学习就够，机房更适合静态绑定。"],
+  [4242,4395,"一旦发现违规的源 MAC，端口要怎么处理？设备给了三种动作。"],
+  [4401,4524,"第一种，protect：直接把包丢掉，不记录、也不告警。"],
+  [4531,4666,"端口照常工作，只是那台陌生机器的流量，一直进不来。"],
+  [4672,4831,"第二种，restrict：包照样丢掉，但同时记一条告警，计数器加一。"],
+  [4838,4961,"管理员在日志和计数里，能看到有人一直在尝试。"],
+  [4968,5091,"第三种，shutdown：最狠的一种，端口直接被关掉。"],
+  [5097,5256,"端口灯熄灭，链路断开，进入错误关闭状态，简称 err-disabled。"],
+  [5263,5374,"这个状态下，连正常的机器也用不了这个口。"],
+  [5380,5533,"要等管理员手工恢复，或者配置自动恢复，端口才会重新打开。"],
+  [5540,5675,"所以常见组合是：restrict 留证据，shutdown 挡死。"],
+  [5682,5835,"端口安全还有一个关键参数：这个口最多允许几个安全地址。"],
+  [5841,5982,"接一台电脑的办公口，通常设成一，也就是只认一台机器。"],
+  [5989,6118,"第二台设备一插上来，地址数超限，同样判定为违规。"],
+  [6124,6271,"这个数值设大了，等于把端口又打开了一半，限制形同虚设。"],
+  [6278,6347,"另外，安全地址默认不老化。"],
+  [6354,6513,"普通 MAC 表项，几分钟不用就会被清掉；安全地址会一直留着。"],
+  [6519,6642,"所以配完端口安全，表里的条目能长期稳定存在。"],
+  [6649,6712,"最后说三个容易踩的坑。"],
+  [6718,6835,"第一，把端口安全配在了交换机互联的上行口。"],
+  [6842,7001,"上行口一旦触发 shutdown，这台交换机下面的用户全部断网。"],
+  [7008,7173,"第二，以为 restrict 会断开端口，其实它只丢包，端口一直是通的。"],
+  [7179,7296,"第三，换了电脑或者换了网卡，却忘了更新绑定。"],
+  [7303,7426,"结果正常的员工，被自己的端口安全挡在了门外。"],
+  [7432,7567,"总结一下：端口安全就是在端口上登记允许的源 MAC。"],
+  [7574,7733,"超出登记的地址按违规处理，可以丢弃、告警，或者直接关闭端口。"],
+  [7740,7863,"它就是交换机端口上的一道门禁：认地址，不认人。"],
+  [7869,7980,"原理讲到这儿，接下来用三道题，把它落一落。"],
+  [7987,8014,"第一题。"],
+  [8020,8101,"端口安全主要解决了什么问题？"],
+  [8108,8207,"A，限制端口上允许出现的源 MAC 地址。"],
+  [8214,8289,"B，对端口传输的数据做加密。"],
+  [8295,8382,"C，把多个端口合并起来提高带宽。"],
+  [8389,8428,"正确答案是 A。"],
+  [8434,8593,"它只做一件事：检查从端口进来的源 MAC，是否在允许的名单里。"],
+  [8600,8711,"不在名单里的设备，按配置的违规动作处理。"],
+  [8718,8745,"第二题。"],
+  [8751,8898,"哪种违规动作会让端口进入错误关闭状态，必须人工恢复？"],
+  [8905,8962,"A，protect，静默丢弃。"],
+  [8968,9037,"B，restrict，丢弃并告警。"],
+  [9044,9107,"C，shutdown，关闭端口。"],
+  [9114,9153,"正确答案是 C。"],
+  [9159,9324,"shutdown 会把端口置为 err-disabled，端口灯熄灭，链路中断。"],
+  [9331,9478,"protect 和 restrict 都只丢包，端口本身仍然保持开启。"],
+  [9484,9511,"第三题。"],
+  [9518,9671,"如果把端口安全配在交换机互联的上行口，最可能发生什么？"],
+  [9678,9777,"A，只影响一台终端，其他设备不受影响。"],
+  [9783,9912,"B，上行链路被关闭，整台交换机下的用户全部断网。"],
+  [9919,10006,"C，没有任何影响，只是多一份配置。"],
+  [10012,10051,"正确答案是 B。"],
+  [10058,10217,"上行口承载的是整台交换机的流量，一旦被关闭，下面全部断网。"],
+  [10224,10377,"所以端口安全只配在接入端口，不要在互联口和上行口上配。"],
+  [10383,10518,"三道题到这里，记住：端口安全等于白名单加违规动作。"],
+  [10518,10660,"下面进入小结部分，回顾一下这一节的要点。"],
+  [10660,10828,"端口安全等于白名单加违规动作：只认登记过的源 MAC。"]
+];
+
+/* ===== 基础元件 ===== */
+function mkPacket(w,h,fs){
+  var g=el("g",{opacity:"0"});
+  $("pktLayer").appendChild(g);
+  var halo=el("rect",{x:-w/2-7,y:-h/2-7,width:w+14,height:h+14,rx:12,fill:"#4fc3f7","fill-opacity":"0.16"});
+  var rect=el("rect",{x:-w/2,y:-h/2,width:w,height:h,rx:9,fill:"rgba(79,195,247,0.14)",stroke:"#4fc3f7","stroke-width":"1.7"});
+  var hl=el("rect",{x:-w/2+5,y:-h/2+5,width:w-10,height:7,rx:3.5,fill:"rgba(255,255,255,0.16)"});
+  var chev=el("path",{d:"M"+(-w/2+9)+" -5 L"+(-w/2+16)+" 0 L"+(-w/2+9)+" 5 Z",fill:"#4fc3f7"});
+  var txt=el("text",{x:5,y:6,"font-size":String(fs||15),"text-anchor":"middle",fill:"#eaf2ff","font-weight":"600"});
+  g.appendChild(halo);g.appendChild(hl);g.appendChild(rect);g.appendChild(chev);g.appendChild(txt);
+  return {g:g,rect:rect,txt:txt,
+    set:function(x,y){g.setAttribute("transform","translate("+x.toFixed(1)+","+y.toFixed(1)+")");},
+    op:function(v){g.setAttribute("opacity",Math.max(0,Math.min(1,v)).toFixed(3));},
+    paint:function(f,s,tc){rect.setAttribute("fill",f);rect.setAttribute("stroke",s);txt.setAttribute("fill",tc);halo.setAttribute("fill",s);chev.setAttribute("fill",s);},
+    label:function(s){if(txt.textContent!==s)txt.textContent=s;}};
+}
+function mkFlowDot(pathStr,color,dur){
+  var g=el("g",{opacity:"0"});
+  var specs=[{r:4.6,o:0.95,dl:0},{r:2.9,o:0.5,dl:0.16},{r:1.7,o:0.22,dl:0.32}];
+  specs.forEach(function(s){
+    var c=el("circle",{r:s.r,fill:color,"fill-opacity":s.o});
+    var am=document.createElementNS(NS,"animateMotion");
+    am.setAttribute("dur",dur||"2.4s");am.setAttribute("repeatCount","indefinite");
+    am.setAttribute("path",pathStr);if(s.dl)am.setAttribute("begin",s.dl+"s");
+    c.appendChild(am);g.appendChild(c);
+  });
+  return g;
+}
+function mkPath(pts){
+  var segs=[],total=0;
+  for(var i=1;i<pts.length;i++){var a=pts[i-1],b=pts[i];var L=Math.hypot(b[0]-a[0],b[1]-a[1]);segs.push({a:a,b:b,len:L,acc:total});total+=L;}
+  return {len:total,at:function(t){var d=clamp01(t)*total;for(var i=0;i<segs.length;i++){var s=segs[i];if(d<=s.acc+s.len||i===segs.length-1){var r=s.len?((d-s.acc)/s.len):0;r=clamp01(r);return [lerp(s.a[0],s.b[0],r),lerp(s.a[1],s.b[1],r)];}}var last=segs[segs.length-1];return [last.b[0],last.b[1]];}};
+}
+function sparkle(parent,x,y,color,size,delay){
+  var g=el("g",{transform:"translate("+x+","+y+")"});
+  var u=el("use",{href:"#spark",width:size,height:size,x:-size/2,y:-size/2,fill:color,"class":"node-pulse"});
+  u.style.animationDelay=(delay||0)+"s";
+  g.appendChild(u);parent.appendChild(g);return g;
+}
+function gearIcon(parent,x,y,color,size,delay){
+  var g=el("g",{transform:"translate("+x+","+y+")"});
+  var u=el("use",{href:"#gear",width:size,height:size,x:-size/2,y:-size/2,color:color,"class":"node-pulse"});
+  u.style.animationDelay=(delay||0)+"s";
+  g.appendChild(u);parent.appendChild(g);return g;
+}
+function cable(parent,x1,y1,x2,y2,color){
+  var l=el("line",{x1:x1,y1:y1,x2:x2,y2:y2,stroke:color,"stroke-width":"2.8","stroke-linecap":"round",opacity:"0"});
+  parent.appendChild(l);return l;
+}
+function macTag(parent,x,y,text,color,fs){
+  fs=fs||15;
+  var w=text.length*8.7+26,h=32;
+  var g=el("g",{opacity:"0",transform:"translate("+x+","+y+")"});
+  var r=el("rect",{x:-w/2,y:-h/2,width:w,height:h,rx:16,fill:"rgba(10,14,39,0.94)",stroke:color,"stroke-width":"1.5"});
+  var t=tx(0,fs*0.36,fs,color,text,"middle","700");
+  g.appendChild(r);g.appendChild(t);parent.appendChild(g);
+  return {g:g,w:w,h:h,
+    set:function(nx,ny){g.setAttribute("transform","translate("+nx.toFixed(1)+","+ny.toFixed(1)+")");},
+    op:function(v){g.setAttribute("opacity",clamp01(v).toFixed(3));},
+    txt:function(s){if(t.textContent!==s)t.textContent=s;},
+    paint:function(c){r.setAttribute("stroke",c);t.setAttribute("fill",c);}};
+}
+function badge(parent,x,y,text,color,fs){
+  fs=fs||17;
+  var w=0;
+  for(var i=0;i<text.length;i++){var c=text.charCodeAt(i);w+=(c>255?fs*0.98:fs*0.58);}
+  w+=32;var h=fs+20;
+  var g=el("g",{opacity:"0",transform:"translate("+x+","+y+")"});
+  g.appendChild(el("rect",{x:-w/2,y:-h/2,width:w,height:h,rx:h/2,fill:color,"fill-opacity":"0.14",stroke:color,"stroke-width":"1.5"}));
+  g.appendChild(tx(0,fs*0.36,fs,color,text,"middle","600"));
+  parent.appendChild(g);
+  return {g:g,w:w,h:h,set:function(nx,ny){g.setAttribute("transform","translate("+nx.toFixed(1)+","+ny.toFixed(1)+")");},op:function(v){g.setAttribute("opacity",clamp01(v).toFixed(3));}};
+}
+function lockIcon(parent,x,y,color,size){
+  var s=size||1;
+  var g=el("g",{opacity:"0",transform:"translate("+x+","+y+")"});
+  g.appendChild(el("rect",{x:-13*s,y:-1*s,width:26*s,height:20*s,rx:5*s,fill:color,"fill-opacity":"0.22",stroke:color,"stroke-width":"2.3"}));
+  g.appendChild(el("path",{d:"M"+(-8*s)+" "+(-1*s)+" L"+(-8*s)+" "+(-9*s)+" A"+(8*s)+" "+(8*s)+" 0 0 1 "+(8*s)+" "+(-9*s)+" L"+(8*s)+" "+(-1*s),fill:"none",stroke:color,"stroke-width":"2.5","stroke-linecap":"round"}));
+  g.appendChild(el("circle",{cx:0,cy:6*s,r:2.6*s,fill:color}));
+  parent.appendChild(g);return g;
+}
+function shieldIcon(parent,x,y,color,size){
+  var s=size||1;
+  var g=el("g",{opacity:"0",transform:"translate("+x+","+y+")"});
+  g.appendChild(el("path",{d:"M0 "+(-20*s)+" C"+(11*s)+" "+(-16*s)+" "+(17*s)+" "+(-16*s)+" "+(19*s)+" "+(-13*s)+" L"+(19*s)+" 0 C"+(19*s)+" "+(13*s)+" "+(11*s)+" "+(19*s)+" 0 "+(23*s)+" C"+(-11*s)+" "+(19*s)+" "+(-19*s)+" "+(13*s)+" "+(-19*s)+" 0 L"+(-19*s)+" "+(-13*s)+" C"+(-17*s)+" "+(-16*s)+" "+(-11*s)+" "+(-16*s)+" 0 "+(-20*s)+" Z",fill:color,"fill-opacity":"0.20",stroke:color,"stroke-width":"2.4"}));
+  parent.appendChild(g);return g;
+}
+function ring(cx,cy,r,color,w){
+  var C=2*Math.PI*r;
+  var bg=el("circle",{cx:cx,cy:cy,r:r,fill:"none",stroke:"#22305f","stroke-width":w||7});
+  var fg=el("circle",{cx:cx,cy:cy,r:r,fill:"none",stroke:color,"stroke-width":w||7,"stroke-linecap":"round",transform:"rotate(-90 "+cx+" "+cy+")","stroke-dasharray":"0 "+C.toFixed(1)});
+  return {bg:bg,fg:fg,C:C,set:function(fr){var v=clamp01(fr);fg.setAttribute("stroke-dasharray",(v*C).toFixed(1)+" "+C.toFixed(1));}};
+}
+function switchBox(parent,cx,cy,w,h,title,sub,color,n){
+  n=n||8;
+  var g=el("g",{opacity:"0"});
+  g.appendChild(el("rect",{x:cx-w/2,y:cy-h/2,width:w,height:h,rx:20,fill:"url(#cardFill)",stroke:color,"stroke-width":"1.9","stroke-opacity":"0.95"}));
+  g.appendChild(el("rect",{x:cx-w/2+16,y:cy-h/2+13,width:w-32,height:5,rx:2.5,fill:color,"fill-opacity":"0.6"}));
+  g.appendChild(tx(cx,cy-h/2+43,22,"#eaf2ff",title,"middle","700"));
+  if(sub)g.appendChild(tx(cx,cy-h/2+68,16,"#cfdcf6",sub,"middle","500"));
+  var pw=52,gap=18,total=n*pw+(n-1)*gap,sx=cx-total/2,py=cy+h/2-54;
+  var ports=[];
+  for(var i=0;i<n;i++){
+    var px=sx+i*(pw+gap);
+    var rect=el("rect",{x:px,y:py,width:pw,height:30,rx:6,fill:"rgba(255,255,255,0.05)",stroke:"#2d3a70","stroke-width":"1.2"});
+    var num=tx(px+pw/2,py+20,13,"#93a6d6",String(i+1),"middle","600");
+    var led=el("circle",{cx:px+pw/2,cy:py-6,r:3.6,fill:"#2d3a70"});
+    g.appendChild(rect);g.appendChild(num);g.appendChild(led);
+    ports.push({rect:rect,num:num,led:led,cx:px+pw/2,cy:py+15});
+  }
+  parent.appendChild(g);
+  return {g:g,ports:ports,cx:cx,cy:cy,w:w,h:h,py:py+15,px:function(i){return ports[i].cx;}};
+}
+function setPort(sw,i,kind){
+  var m={
+    idle:["rgba(255,255,255,0.05)","#2d3a70","#2d3a70","#93a6d6"],
+    ok:["rgba(79,195,247,0.14)","#4fc3f7","#37d67a","#dff1ff"],
+    lock:["rgba(255,213,79,0.16)","#ffd54f","#ffd54f","#fff3cf"],
+    deny:["rgba(255,91,110,0.18)","#ff5b6e","#ff5b6e","#ffd9de"],
+    down:["rgba(110,122,158,0.10)","#48547f","#2d3a70","#6d7ba6"]
+  }[kind];
+  var p=sw.ports[i];
+  p.rect.setAttribute("fill",m[0]);p.rect.setAttribute("stroke",m[1]);
+  p.led.setAttribute("fill",m[2]);p.num.setAttribute("fill",m[3]);
+}
+function pcCard(parent,x,y,name,ip,color){
+  var g=el("g",{opacity:"0"});
+  var inner=el("g",{class:"idle-bob"});
+  inner.appendChild(el("rect",{x:x,y:y,width:160,height:80,rx:12,fill:"url(#cardFill)",stroke:color,"stroke-width":"1.9"}));
+  inner.appendChild(el("rect",{x:x+9,y:y+8,width:142,height:16,rx:8,fill:"rgba(255,255,255,0.07)"}));
+  var led=el("circle",{cx:x+147,cy:y+16,r:3.2,fill:color,"class":"node-pulse"});inner.appendChild(led);
+  inner.appendChild(tx(x+80,y+42,20,"#eaf2ff",name,"middle","700"));
+  inner.appendChild(tx(x+80,y+64,15,"#cfdcf6",ip,"middle","500"));
+  inner.appendChild(el("rect",{x:x+72,y:y+80,width:16,height:9,fill:color,"fill-opacity":"0.75"}));
+  inner.appendChild(el("rect",{x:x+49,y:y+89,width:62,height:7,rx:3.5,fill:color,"fill-opacity":"0.5"}));
+  g.appendChild(inner);parent.appendChild(g);return {g:g,cx:x+80,by:y+96};
+}
+function serverBox(parent,x,y,w,h,title,color){
+  var g=el("g",{opacity:"0"}),inner=el("g",{class:"idle-bob"});
+  inner.appendChild(el("rect",{x:x,y:y,width:w,height:h,rx:12,fill:"url(#cardFill)",stroke:color,"stroke-width":"1.9"}));
+  for(var i=0;i<3;i++){
+    inner.appendChild(el("rect",{x:x+14,y:y+14+i*21,width:w-28,height:13,rx:5,fill:color,"fill-opacity":"0.10",stroke:color,"stroke-width":"1","stroke-opacity":"0.45"}));
+    var led=el("circle",{cx:x+w-24,cy:y+20.5+i*21,r:2.8,fill:color,"class":"node-pulse"});led.style.animationDelay=(i*0.3)+"s";inner.appendChild(led);
+  }
+  inner.appendChild(tx(x+w/2,y+h-14,17,"#eaf2ff",title,"middle","700"));
+  g.appendChild(inner);parent.appendChild(g);return {g:g,cx:x+w/2,ty:y};
+}
+function laptop(parent,x,y,label,color){
+  var g=el("g",{opacity:"0"}),inner=el("g",{class:"idle-bob"});
+  inner.appendChild(el("path",{d:"M"+x+" "+(y+8)+" L"+(x+134)+" "+y+" L"+(x+134)+" "+(y+70)+" L"+x+" "+(y+80)+" Z",fill:"url(#cardFill)",stroke:color,"stroke-width":"1.9"}));
+  inner.appendChild(tx(x+69,y+44,17,"#eaf2ff",label,"middle","700"));
+  inner.appendChild(el("path",{d:"M"+(x-14)+" "+(y+82)+" L"+(x+146)+" "+(y+72)+" L"+(x+152)+" "+(y+82)+" L"+(x-8)+" "+(y+92)+" Z",fill:color,"fill-opacity":"0.28",stroke:color,"stroke-width":"1.5"}));
+  g.appendChild(inner);parent.appendChild(g);return {g:g,cx:x+66,by:y+92};
+}
+
+/* ================= S1 痛点：端口敞开 + MAC 冒充 ================= */
+var gS1=$("gS1");
+var s1Sw=switchBox(gS1,640,310,600,150,"接入交换机 SW1","8 个接入端口 · 默认全部放行","#4fc3f7");
+var s1Pc=pcCard(gS1,60,100,"考勤机","192.168.1.20","#4fc3f7");
+var s1Srv=serverBox(gS1,600,86,150,120,"财务服务器","#a78bfa");
+var s1CabA=cable(gS1,140,196,395,346,"#4fc3f7");
+var s1DotA=mkFlowDot("M140 196 L395 346","#4fc3f7","2.8s");gS1.appendChild(s1DotA);
+var s1TagA=macTag(gS1,140,72,"00-1A-2B-3C-4D-5E","#4fc3f7",15);
+var s1Intr=laptop(gS1,960,452,"陌生笔记本","#ff5b6e");
+var s1CabI=cable(gS1,952,505,815,361,"#ff5b6e");
+var s1DotI=mkFlowDot("M952 505 L815 361","#ff5b6e","2.6s");gS1.appendChild(s1DotI);
+var s1TagI=macTag(gS1,1026,410,"B8-27-3C-11-22-33","#ffb3bd",15);
+var s1Router=el("g",{opacity:"0"});
+s1Router.appendChild(el("rect",{x:470,y:420,width:110,height:64,rx:12,fill:"url(#cardFill)",stroke:"#ff9f43","stroke-width":"1.7"}));
+s1Router.appendChild(el("line",{x1:492,y1:420,x2:486,y2:400,stroke:"#ff9f43","stroke-width":"2.2","stroke-linecap":"round"}));
+s1Router.appendChild(el("line",{x1:558,y1:420,x2:564,y2:400,stroke:"#ff9f43","stroke-width":"2.2","stroke-linecap":"round"}));
+s1Router.appendChild(tx(525,450,16,"#ffc98a","私接小路由","middle","700"));
+for(var r1=0;r1<4;r1++){var rl=el("circle",{cx:494+r1*20,cy:470,r:2.6,fill:"#ff9f43","class":"node-pulse"});rl.style.animationDelay=(r1*0.2)+"s";s1Router.appendChild(rl);}
+gS1.appendChild(s1Router);
+var s1RouterCab=cable(gS1,525,420,535,361,"#ff9f43");
+var s1RouterTag=badge(gS1,525,516,"DHCP 冲突","#ff9f43",16);
+var s1BadgeIn=badge(gS1,1026,582,"已接入 ✓","#37d67a",17);
+var s1BadgeSame=badge(gS1,455,120,"MAC 相同","#ff5b6e",17);
+var s1BadgePass=badge(gS1,830,150,"顶替成功","#ff5b6e",17);
+var s1BadgeEnd=badge(gS1,640,560,"只认该认的那台机器","#ffd54f",18);
+var s1Path=mkPath([[952,505],[815,361]]);
+var s1PathB=mkPath([[815,250],[815,218],[730,208],[675,206]]);
+var s1Pkt=[mkPacket(54,24,12),mkPacket(54,24,12)];
+
+function drawS1(f){
+  so("gS1",1);
+  var L=f-S1;
+  appear(s1Sw.g,L,0,18);appear(s1Pc.g,L,4,14);appear(s1Srv.g,L,8,14);
+  s1CabA.setAttribute("opacity",clamp01((L-10)/26).toFixed(3));
+  s1DotA.setAttribute("opacity",clamp01((L-20)/24).toFixed(3));
+  s1TagA.op(clamp01((L-16)/26));
+  var tp=cue("s1plug",S1);
+  var tr=clamp01((L-tp+4)/42);
+  s1Router.setAttribute("opacity",tr.toFixed(3));
+  s1Router.setAttribute("transform","translate(0,"+((1-ease(tr))*22).toFixed(1)+")");
+  s1RouterCab.setAttribute("opacity",tr.toFixed(3));
+  s1RouterTag.op(win(L,tp+40,cue("s1spoof",S1)+30,24));
+  setPort(s1Sw,4,tr>0.7?"ok":"idle");
+  var ti=clamp01((L-tp)/48);
+  s1Intr.g.setAttribute("opacity",(ti>0?1:0).toFixed(3));
+  s1Intr.g.setAttribute("transform","translate("+((1-ease(ti))*230).toFixed(1)+",0)");
+  s1CabI.setAttribute("opacity",clamp01((L-tp-16)/26).toFixed(3));
+  s1DotI.setAttribute("opacity",clamp01((L-tp-26)/26).toFixed(3));
+  setPort(s1Sw,6,(L>tp+16)?"ok":"idle");
+  s1BadgeIn.op(win(L,tp+22,cue("s1spoof",S1)+26,24));
+  var sp=cue("s1spoof",S1), sc=L>=sp+34;
+  s1TagI.txt(sc?"00-1A-2B-3C-4D-5E":"B8-27-3C-11-22-33");
+  s1TagI.paint(sc?"#ff5b6e":"#ffb3bd");
+  s1TagI.op(clamp01((L-sp+4)/26));
+  s1TagA.paint(sc?"#ffd54f":"#4fc3f7");
+  setPort(s1Sw,6,sc?"deny":((L>tp+16)?"ok":"idle"));
+  s1BadgeSame.op(win(L,sp+44,cue("s1pass",S1)+24,26));
+  var pa=cue("s1pass",S1);
+  s1BadgePass.op(win(L,pa+30,cue("s1end",S1)+20,26));
+  var go=L>pa+10;
+  if(!go){s1Pkt[0].op(0);s1Pkt[1].op(0);}
+  else{
+    var per=280, t=((L-pa-10)%per)/per;
+    if(t<0.5){
+      var tt=t/0.5, pp=s1Path.at(ease(tt));
+      s1Pkt[0].set(pp[0],pp[1]);
+      s1Pkt[0].paint("rgba(255,91,110,0.16)","#ff5b6e","#ffd9de");
+      s1Pkt[0].label("帧");s1Pkt[0].op(tt>0.9?0:0.94);
+      s1Pkt[1].op(0);
+    }else{
+      var t2=(t-0.5)/0.5, qq=s1PathB.at(ease(t2));
+      s1Pkt[1].set(qq[0],qq[1]);
+      s1Pkt[1].paint("rgba(255,91,110,0.16)","#ff5b6e","#ffd9de");
+      s1Pkt[1].label("帧");s1Pkt[1].op(0.94);s1Pkt[0].op(0);
+    }
+  }
+  var ed=cue("s1end",S1);
+  s1BadgeEnd.op(win(L,ed+10,(S2-S1-6),26));
+  var lockOn=L>ed+12;
+  setPort(s1Sw,6,lockOn?"lock":(sc?"deny":"ok"));
+  s1Sw.g.setAttribute("stroke-opacity","0.95");
+}
+
+/* ================= S2 端口白名单与安全 MAC 表 ================= */
+var gS2=$("gS2");
+var s2Sw=switchBox(gS2,640,250,600,150,"接入交换机 SW1","端口安全已在该端口启用","#4fc3f7");
+var s2Pc=pcCard(gS2,60,58,"考勤机","192.168.1.20","#4fc3f7");
+var s2CabA=cable(gS2,140,154,395,286,"#4fc3f7");
+var s2DotA=mkFlowDot("M140 154 L395 286","#4fc3f7","2.6s");gS2.appendChild(s2DotA);
+var s2Intr=laptop(gS2,56,452,"另一台机器","#ff5b6e");
+var s2CabI=cable(gS2,126,452,395,301,"#ff5b6e");
+var s2Tag=macTag(gS2,300,92,"00-1A-2B-3C-4D-5E","#4fc3f7",15);
+var s2Tag2=macTag(gS2,300,92,"B8-27-3C-11-22-33","#ff5b6e",15);
+
+var s2Table=el("g",{opacity:"0"});
+s2Table.appendChild(el("rect",{x:698,y:396,width:534,height:208,rx:16,fill:"url(#cardFill)",stroke:"#4fc3f7","stroke-width":"1.5","stroke-opacity":"0.55"}));
+s2Table.appendChild(tx(716,428,19,"#a9dcff","安全 MAC 地址表","start","700"));
+s2Table.appendChild(el("line",{x1:716,y1:440,x2:1214,y2:440,stroke:"#2d3a70","stroke-width":"1"}));
+s2Table.appendChild(tx(724,466,15,"#9fb3e8","端口","start","600"));
+s2Table.appendChild(tx(836,466,15,"#9fb3e8","允许的源 MAC","start","600"));
+s2Table.appendChild(tx(1150,466,15,"#9fb3e8","类型","middle","600"));
+var s2Row1bg=el("rect",{x:712,y:476,width:506,height:44,rx:10,fill:"rgba(79,195,247,0.06)",stroke:"#2d3a70","stroke-width":"1.1"});
+s2Table.appendChild(s2Row1bg);
+s2Table.appendChild(tx(724,504,16,"#dff1ff","G0/0/1","start","700"));
+s2Table.appendChild(tx(836,504,16,"#dff1ff","00-1A-2B-3C-4D-5E","start","700"));
+var s2Type1=tx(1140,504,16,"#93a6d6","待登记","middle","600");
+s2Table.appendChild(s2Type1);
+var s2Lock1=lockIcon(s2Table,1196,496,"#ffd54f",0.62);
+var s2Row2bg=el("rect",{x:712,y:528,width:506,height:44,rx:10,fill:"rgba(255,255,255,0.03)",stroke:"#2d3a70","stroke-width":"1.1","stroke-opacity":"0.7"});
+s2Table.appendChild(s2Row2bg);
+var s2Row2p=tx(724,556,16,"#93a6d6","G0/0/1","start","700");
+var s2Row2m=tx(836,556,16,"#93a6d6","—","start","700");
+var s2Type2=tx(1140,556,16,"#6d7ba6","空","middle","600");
+s2Table.appendChild(s2Row2p);s2Table.appendChild(s2Row2m);s2Table.appendChild(s2Type2);
+gS2.appendChild(s2Table);
+
+var s2BadgeLock=badge(gS2,640,152,"端口已锁定","#ffd54f",17);
+var s2BadgeOK=badge(gS2,395,392,"源 MAC 一致 ✓","#37d67a",17);
+var s2BadgeNo=badge(gS2,556,368,"源 MAC 不在表里 ✗","#ff5b6e",17);
+var s2Path=mkPath([[140,154],[395,286]]);
+var s2PathB=mkPath([[126,452],[395,301]]);
+var s2Pkt=mkPacket(56,24,12);
+
+function drawS2(f){
+  so("gS2",1);
+  var L=f-S2;
+  appear(s2Sw.g,L,0,18);appear(s2Pc.g,L,4,14);
+  s2CabA.setAttribute("opacity",clamp01((L-8)/24).toFixed(3));
+  s2DotA.setAttribute("opacity",clamp01((L-16)/24).toFixed(3));
+  s2Tag.op(clamp01((L-10)/26));
+  s2Table.setAttribute("opacity",clamp01((L-cue("s2b",S2)+10)/26).toFixed(3));
+  /* 行 1 出现 */
+  var r1=clamp01((L-cue("s2b",S2)+6)/30);
+  s2Row1bg.setAttribute("opacity",r1.toFixed(3));
+  /* 登记：标签飞入 */
+  var rg=cue("s2reg",S2);
+  var fly=clamp01((L-rg)/52);
+  if(L<rg){s2Tag.set(300,92);}
+  else{
+    var fx=lerp(300,860,fly), fy=lerp(92,504,fly);
+    s2Tag.set(fx,fy);
+    s2Tag.op(1-fly*0.92);
+  }
+  /* 锁定 */
+  var lk=cue("s2mark",S2);
+  var lockOn=L>=lk+6;
+  s2Type1.textContent=lockOn?"安全":"待登记";
+  s2Type1.setAttribute("fill",lockOn?"#ffd54f":"#93a6d6");
+  s2Lock1.setAttribute("opacity",clamp01((L-lk)/20).toFixed(3));
+  s2Row1bg.setAttribute("fill",lockOn?"rgba(255,213,79,0.10)":"rgba(79,195,247,0.06)");
+  s2Row1bg.setAttribute("stroke",lockOn?"#ffd54f":"#2d3a70");
+  s2BadgeLock.op(L>=lk+14?clamp01((L-lk-14)/24):0);
+  setPort(s2Sw,0,lockOn?"lock":"ok");
+  /* 正常包 */
+  var ok=cue("s2ok",S2);
+  if(L>=ok){
+    var t=((L-ok)%110)/110;
+    var p=s2Path.at(clamp01(t/0.55));
+    s2Pkt.set(p[0],p[1]);s2Pkt.paint("rgba(55,214,122,0.16)","#37d67a","#d9ffe9");
+    s2Pkt.label("帧");s2Pkt.op(t<0.92?0.95:0);
+  }else{s2Pkt.op(0);}
+  s2BadgeOK.op(win(L,ok+12,cue("s2bad",S2)+8,24));
+  /* 陌生机 */
+  var bad=cue("s2bad",S2);
+  var ti=clamp01((L-bad+12)/46);
+  s2Intr.g.setAttribute("opacity",(ti>0?1:0).toFixed(3));
+  s2Intr.g.setAttribute("transform","translate("+((1-ease(ti))*-70).toFixed(1)+",0)");
+  s2CabI.setAttribute("opacity",clamp01((L-bad+2)/26).toFixed(3));
+  s2Tag2.set(300,414);
+  s2Tag2.op(win(L,bad+4,(S3-S2-4),22));
+  s2CabA.setAttribute("opacity",(1-clamp01((L-bad+4)/28)).toFixed(3));
+  s2DotA.setAttribute("opacity",(1-clamp01((L-bad+4)/28)).toFixed(3));
+  s2BadgeNo.op(win(L,bad+26,(S3-S2-6),24));
+  if(L>=bad+8){setPort(s2Sw,0,"deny");}
+  if(L>=bad+16&&L<(S3-S2-6)){
+    var bp=clamp01((L-bad-16)/26);
+    s2Pkt.set(lerp(250,352,ease(bp)),286);
+    s2Pkt.paint("rgba(255,91,110,0.16)","#ff5b6e","#ffd9de");
+    s2Pkt.label("帧");s2Pkt.op(0.95*(1-clamp01((bp-0.72)/0.28)));
+  }
+  /* 表里非法行 */
+  var showBad=L>=bad+20;
+  s2Row2m.textContent=showBad?"B8-27-3C-11-22-33":"—";
+  s2Row2m.setAttribute("fill",showBad?"#ff9aa8":"#93a6d6");
+  s2Type2.textContent=showBad?"未登记":"空";
+  s2Type2.setAttribute("fill",showBad?"#ff5b6e":"#6d7ba6");
+  s2Row2bg.setAttribute("fill",showBad?"rgba(255,91,110,0.10)":"rgba(255,255,255,0.03)");
+  s2Row2bg.setAttribute("stroke",showBad?"#ff5b6e":"#2d3a70");
+}
+
+/* ================= S3 三种登记方式 ================= */
+var gS3=$("gS3");
+var S3X=[70,470,870], S3C=["#4fc3f7","#a78bfa","#ffd54f"];
+var s3Panels=[],s3Tags=[],s3Icons=[],s3Locks=[],s3Led=[];
+S3X.forEach(function(x0,i){
+  var c=S3C[i];
+  var p=el("g",{opacity:"1"});
+  p.appendChild(el("rect",{x:x0,y:150,width:340,height:440,rx:18,fill:"rgba(255,255,255,0.02)",stroke:c,"stroke-width":"1.4","stroke-opacity":"0.42"}));
+  p.appendChild(tx(x0+170,176,16,"#bcd6f5","端口 G0/0/1","middle","600"));
+  /* 迷你交换机 */
+  p.appendChild(el("rect",{x:x0+150,y:196,width:174,height:46,rx:10,fill:"url(#cardFill)",stroke:c,"stroke-width":"1.6","stroke-opacity":"0.85"}));
+  p.appendChild(el("circle",{cx:x0+166,cy:204,r:3.4,fill:c,"class":"node-pulse"}));
+  p.appendChild(tx(x0+237,219,14,"#dff1ff","SW1","middle","700"));
+  p.appendChild(tx(x0+237,236,12,"#9fb3e8","接入口","middle","500"));
+  /* 迷你 PC */
+  p.appendChild(el("rect",{x:x0+16,y:196,width:110,height:46,rx:10,fill:"url(#cardFill)",stroke:c,"stroke-width":"1.5"}));
+  p.appendChild(el("rect",{x:x0+25,y:204,width:92,height:9,rx:4.5,fill:"rgba(255,255,255,0.07)"}));
+  p.appendChild(tx(x0+71,228,14,"#eaf2ff","PC","middle","700"));
+  p.appendChild(el("rect",{x:x0+63,y:242,width:16,height:6,fill:c,"fill-opacity":"0.6"}));
+  var cab3=el("line",{x1:x0+126,y1:219,x2:x0+150,y2:219,stroke:c,"stroke-width":"2.4","stroke-linecap":"round"});
+  p.appendChild(cab3);
+  var dot3=mkFlowDot("M"+(x0+126)+" 219 L"+(x0+150)+" 219",c,"2.2s");
+  p.appendChild(dot3);
+  var tag=macTag(p,x0+170,296,"00-1A-2B-3C-4D-5E",c,14.5);
+  tag.op(0);s3Tags.push(tag);
+  var icon=el("g",{opacity:"0"});
+  p.appendChild(icon);s3Icons.push(icon);
+  p.appendChild(tx(x0+170,424,22,c,["① 静态绑定","② 动态学习","③ 粘滞 sticky"][i],"middle","800"));
+  p.appendChild(tx(x0+170,460,17,"#d3e0fa",["手工写进配置","自动记住第一台","学到就写进配置"][i],"middle","500"));
+  p.appendChild(tx(x0+170,488,17,"#b3c2e6",["确定可控，量大","重启后要重学","重启断电都不丢"][i],"middle","500"));
+  gS3.appendChild(p);
+  s3Panels.push(p);
+});
+/* 图标：静态=锁；动态=时钟；粘滞=磁盘+锁 */
+(function(){
+  var x0=S3X[0];
+  var g=s3Icons[0];
+  g.appendChild(el("circle",{cx:x0+170,cy:364,r:34,fill:"rgba(79,195,247,0.10)",stroke:"#4fc3f7","stroke-width":"1.4","stroke-opacity":"0.6"}));
+  var lk=lockIcon(g,x0+170,364,"#4fc3f7",1.25);lk.setAttribute("opacity","1");
+  var x1=S3X[1],g1=s3Icons[1];
+  g1.appendChild(el("circle",{cx:x1+170,cy:364,r:34,fill:"rgba(167,139,250,0.10)",stroke:"#a78bfa","stroke-width":"1.4","stroke-opacity":"0.6"}));
+  g1.appendChild(el("circle",{cx:x1+170,cy:364,r:19,fill:"none",stroke:"#a78bfa","stroke-width":"2.4"}));
+  g1.appendChild(el("line",{x1:x1+170,y1:364,x2:x1+170,y2:351,stroke:"#a78bfa","stroke-width":"2.6","stroke-linecap":"round"}));
+  g1.appendChild(el("line",{x1:x1+170,y1:364,x2:x1+181,y2:370,stroke:"#a78bfa","stroke-width":"2.6","stroke-linecap":"round"}));
+  var x2=S3X[2],g2=s3Icons[2];
+  g2.appendChild(el("circle",{cx:x2+170,cy:364,r:34,fill:"rgba(255,213,79,0.10)",stroke:"#ffd54f","stroke-width":"1.4","stroke-opacity":"0.6"}));
+  g2.appendChild(el("rect",{x:x2+146,y:346,width:30,height:36,rx:5,fill:"none",stroke:"#ffd54f","stroke-width":"2.4"}));
+  g2.appendChild(el("rect",{x:x2+152,y:354,width:18,height:5,rx:2.5,fill:"#ffd54f"}));
+  g2.appendChild(el("rect",{x:x2+152,y:365,width:18,height:8,rx:2.5,fill:"#ffd54f","fill-opacity":"0.55"}));
+  var lk2=lockIcon(g2,x2+184,364,"#ffd54f",0.66);lk2.setAttribute("opacity","1");
+})();
+
+function drawS3(f){
+  so("gS3",1);
+  var L=f-S3;
+  s3Panels.forEach(function(p,i){
+    var t=clamp01((L-(i===0?0:(i===1?cue("s3c",S3)-10:cue("s3d",S3)-10)))/34);
+    p.setAttribute("opacity",t.toFixed(3));
+    p.setAttribute("transform","translate(0,"+((1-ease(t))*20).toFixed(1)+")");
+  });
+  var cues3=[cue("s3b",S3),cue("s3c",S3),cue("s3d",S3)];
+  cues3.forEach(function(cc,i){
+    var t=clamp01((L-cc)/44);
+    var x0=S3X[i];
+    if(t<=0){s3Tags[i].set(x0+170,200);s3Tags[i].op(0);}
+    else{
+      s3Tags[i].set(x0+170,lerp(200,296,ease(t)));
+      s3Tags[i].op(t<0.98?1:1);
+    }
+    s3Icons[i].setAttribute("opacity",clamp01((L-cc-26)/26).toFixed(3));
+    s3Icons[i].setAttribute("transform","translate(0,"+((1-ease(clamp01((L-cc-26)/26)))*12).toFixed(1)+")");
+  });
+}
+
+/* ================= S4 三种违规动作 ================= */
+var gS4=$("gS4");
+var s4Sw=switchBox(gS4,880,205,520,130,"接入交换机 SW1","","#4fc3f7",6);
+var s4Pc=laptop(gS4,90,140,"陌生笔记本","#ff5b6e");
+var s4Cab=cable(gS4,156,232,705,231,"#ff5b6e");
+var s4Tag=macTag(gS4,156,110,"B8-27-3C-11-22-33","#ff5b6e",15);
+var s4Cands=[[240,"protect","#8fa0c8","丢弃，不记录"], [640,"restrict","#ff5b6e","丢弃 + 告警"], [1040,"shutdown","#ff9f43","关闭端口"]];
+var s4Cols=[];
+s4Cands.forEach(function(cd,i){
+  var cx=cd[0],c4=cd[2],g=el("g",{opacity:"0"});
+  /* 迷你 PC + 交换机 */
+  var dev=el("g",{opacity:"1"});
+  dev.appendChild(el("rect",{x:cx-126,y:276,width:96,height:46,rx:10,fill:"url(#cardFill)",stroke:c4,"stroke-width":"1.5"}));
+  dev.appendChild(el("rect",{x:cx-118,y:284,width:80,height:9,rx:4.5,fill:"rgba(255,255,255,0.07)"}));
+  dev.appendChild(tx(cx-78,306,14,"#eaf2ff","PC","middle","700"));
+  dev.appendChild(el("rect",{x:cx-86,y:322,width:14,height:6,fill:c4,"fill-opacity":"0.6"}));
+  dev.appendChild(el("rect",{x:cx-18,y:276,width:144,height:46,rx:10,fill:"url(#cardFill)",stroke:c4,"stroke-width":"1.6","stroke-opacity":"0.85"}));
+  dev.appendChild(el("circle",{cx:cx-6,y:284,r:3.2,fill:c4,"class":"node-pulse"}));
+  dev.appendChild(tx(cx+54,305,14,"#dff1ff","SW1","middle","700"));
+  dev.appendChild(el("line",{x1:cx-30,y1:299,x2:cx-18,y2:299,stroke:c4,"stroke-width":"2.4","stroke-linecap":"round"}));
+  var dot4=mkFlowDot("M"+(cx-30)+" 299 L"+(cx-18)+" 299",c4,"2.2s");
+  dev.appendChild(dot4);
+  g.appendChild(dev);
+  g.appendChild(el("circle",{cx:cx,cy:428,r:44,fill:cd[2],"fill-opacity":"0.10",stroke:cd[2],"stroke-width":"1.5","stroke-opacity":"0.7"}));
+  var sh=shieldIcon(g,cx,426,cd[2],1.35);sh.setAttribute("opacity","1");
+  if(i===0){g.appendChild(el("line",{x1:cx-14,y1:414,x2:cx+14,y2:442,stroke:cd[2],"stroke-width":"3","stroke-linecap":"round"}));}
+  if(i===2){g.appendChild(el("line",{x1:cx-13,y1:415,x2:cx+13,y2:441,stroke:cd[2],"stroke-width":"3","stroke-linecap":"round"}));
+            g.appendChild(el("line",{x1:cx+13,y1:415,x2:cx-13,y2:441,stroke:cd[2],"stroke-width":"3","stroke-linecap":"round"}));}
+  g.appendChild(tx(cx,506,22,"#eef4ff",cd[1],"middle","800"));
+  g.appendChild(tx(cx,536,17,"#c6d4f2",cd[3],"middle","500"));
+  var extra=el("g",{opacity:"0"});
+  g.appendChild(extra);
+  gS4.appendChild(g);
+  s4Cols.push({g:g,extra:extra,cx:cx,color:cd[2],name:cd[1],dev:dev});
+});
+/* restrict 的日志条 */
+var s4LogBox=el("g",{opacity:"0"});
+s4LogBox.appendChild(el("rect",{x:492,y:558,width:296,height:34,rx:9,fill:"rgba(255,91,110,0.08)",stroke:"#ff5b6e","stroke-width":"1.2","stroke-opacity":"0.7"}));
+s4LogBox.appendChild(tx(506,581,15,"#ffb3bd","SEC LOG","start","700"));
+var s4LogTxt=tx(772,581,15,"#ffd9de","violation 0","end","700");
+s4LogBox.appendChild(s4LogTxt);
+gS4.appendChild(s4LogBox);
+var s4CntBox=el("g",{opacity:"0"});
+s4CntBox.appendChild(el("rect",{x:576,y:604,width:128,height:26,rx:13,fill:"rgba(255,213,79,0.12)",stroke:"#ffd54f","stroke-width":"1.2"}));
+var s4CntTxt=tx(640,622,15,"#ffe07a","计数 0","middle","700");
+s4CntBox.appendChild(s4CntTxt);
+gS4.appendChild(s4CntBox);
+var s4ProtBadge=badge(gS4,240,578,"无日志 · 无告警","#8fa0c8",16);
+var s4ErrBadge=badge(gS4,1040,578,"err-disabled","#ff9f43",16);
+var s4X=el("g",{opacity:"0"});
+s4X.appendChild(el("line",{x1:694,y1:219,x2:716,y2:241,stroke:"#ff5b6e","stroke-width":"3.4","stroke-linecap":"round"}));
+s4X.appendChild(el("line",{x1:716,y1:219,x2:694,y2:241,stroke:"#ff5b6e","stroke-width":"3.4","stroke-linecap":"round"}));
+gS4.appendChild(s4X);
+var s4Pkt=mkPacket(54,24,12);
+var s4Path=mkPath([[230,232],[705,231]]);
+var s4Period=100;
+
+function drawS4(f){
+  so("gS4",1);
+  var L=f-S4;
+  appear(s4Sw.g,L,0,16);appear(s4Pc.g,L,0,14);
+  s4Cab.setAttribute("opacity",clamp01((L-6)/24).toFixed(3));
+  s4Tag.op(clamp01((L-6)/24));
+  var p0=cue("s4p",S4),r0=cue("s4r",S4),s0=cue("s4s",S4),e0=cue("s4err",S4);
+  var act="none";
+  if(L>=p0&&L<r0)act="protect";
+  else if(L>=r0&&L<s0)act="restrict";
+  else if(L>=s0)act="shutdown";
+  var down=L>=e0;
+  /* 列出现 */
+  s4Cols.forEach(function(c,i){
+    var cc=[p0,r0,s0][i];
+    var t=clamp01((L-cc+4)/34);
+    c.g.setAttribute("opacity",t.toFixed(3));
+    var on=(act===c.name);
+    c.g.setAttribute("transform","translate(0,"+((1-ease(t))*16).toFixed(1)+") scale("+(on?1.06:1).toFixed(2)+")");
+    c.g.setAttribute("transform-origin",c.cx+"px 428px");
+    c.dev.setAttribute("opacity",on?1:0.5);
+    if(c.name==="shutdown"&&down) c.dev.setAttribute("opacity","0.55");
+  });
+  s4LogBox.setAttribute("opacity",clamp01((L-r0-10)/24).toFixed(3));
+  s4CntBox.setAttribute("opacity",clamp01((L-r0-10)/24).toFixed(3));
+  var cnt=act==="restrict"?Math.min(9,1+Math.floor((L-r0-20)/s4Period)):(L>=s0?Math.min(9,1+Math.floor((r0?0:0)+ (s0-r0-20)/s4Period)):0);
+  if(L>=r0&&L<s0){cnt=Math.min(9,1+Math.floor((L-r0-20)/s4Period));}
+  else if(L>=s0){cnt=Math.min(9,1+Math.floor((s0-r0-20)/s4Period));}
+  else{cnt=0;}
+  s4LogTxt.textContent="violation "+cnt;
+  s4CntTxt.textContent="计数 "+cnt;
+  s4ProtBadge.op(act==="protect"?clamp01((L-p0-20)/26):0);
+  s4ErrBadge.op(L>=e0?clamp01((L-e0)/26):0);
+  s4X.setAttribute("opacity",down?clamp01((L-e0)/20).toFixed(3):"0");
+  setPort(s4Sw,0,down?"down":(act==="restrict"?"deny":(act==="protect"?"ok":"ok")));
+  if(down){s4Cab.setAttribute("stroke","#48547f");}
+  else{s4Cab.setAttribute("stroke",act==="protect"?"#ff5b6e":"#ff5b6e");}
+  /* 包：不断尝试进入端口 */
+  var go=L>=cue("s4a",S4)+10;
+  if(!go||down){s4Pkt.op(0);return;}
+  var t=((L-cue("s4a",S4)-10)%s4Period)/s4Period;
+  var pos=s4Path.at(clamp01(t/0.5));
+  s4Pkt.set(pos[0],pos[1]);
+  s4Pkt.paint("rgba(255,91,110,0.16)","#ff5b6e","#ffd9de");
+  s4Pkt.label("帧");
+  s4Pkt.op(t<0.5?0.95:(1-clamp01((t-0.5)/0.12)));
+}
+
+/* ================= S5 地址数量与老化 ================= */
+var gS5=$("gS5");
+var s5Card=el("g",{opacity:"1"});
+s5Card.appendChild(el("rect",{x:108,y:148,width:468,height:336,rx:18,fill:"url(#cardFill)",stroke:"#4fc3f7","stroke-width":"1.5","stroke-opacity":"0.6"}));
+s5Card.appendChild(tx(140,190,21,"#eaf2ff","端口 G0/0/5","start","700"));
+s5Card.appendChild(tx(544,190,17,"#bcd6f5","上限 1 个","end","600"));
+s5Card.appendChild(tx(342,290,16,"#b3c2e6","已用安全地址 / 上限","middle","500"));
+var s5Slots=[];
+/* 迷你交换机背板，三台 PC 接在它的口上 */
+s5Card.appendChild(el("rect",{x:124,y:314,width:436,height:80,rx:14,fill:"rgba(79,195,247,0.05)",stroke:"#4fc3f7","stroke-width":"1.2","stroke-opacity":"0.5"}));
+s5Card.appendChild(el("circle",{cx:142,cy:326,r:3.4,fill:"#4fc3f7","class":"node-pulse"}));
+[0,1,2].forEach(function(i){
+  var x=140+i*152;
+  var r=el("rect",{x:x,y:326,width:128,height:56,rx:12,fill:"rgba(255,255,255,0.03)",stroke:"#2d3a70","stroke-width":"1.3","stroke-dasharray":"6 6"});
+  var t=tx(x+64,360,16,"#6d7ba6","空","middle","600");
+  s5Card.appendChild(r);s5Card.appendChild(t);
+  s5Slots.push({r:r,t:t,x:x});
+});
+s5Slots[0].r.setAttribute("fill","rgba(255,213,79,0.12)");
+s5Slots[0].r.setAttribute("stroke","#ffd54f");
+s5Slots[0].r.setAttribute("stroke-dasharray","");
+s5Slots[0].t.textContent="考勤机";
+s5Slots[0].t.setAttribute("fill","#fff3cf");
+gS5.appendChild(s5Card);
+var s5Badge=badge(gS5,342,434,"超限 · 判定违规","#ff5b6e",18);
+var s5Count=tx(342,254,52,"#ffd54f","1 / 1","middle","800");
+gS5.appendChild(s5Count);
+
+var s5Age=el("g",{opacity:"1"});
+s5Age.appendChild(el("rect",{x:620,y:148,width:560,height:452,rx:18,fill:"url(#cardFill)",stroke:"#a78bfa","stroke-width":"1.5","stroke-opacity":"0.55"}));
+s5Age.appendChild(tx(650,192,21,"#eaf2ff","安全地址不老化","start","700"));
+s5Age.appendChild(el("line",{x1:650,y1:206,x2:1150,y2:206,stroke:"#2d3a70","stroke-width":"1"}));
+s5Age.appendChild(tx(650,262,18,"#c6d4f2","普通 MAC 表项","start","600"));
+s5Age.appendChild(tx(650,300,16,"#9fb3e8","闲置 300 秒后删除","start","500"));
+s5Age.appendChild(tx(650,404,18,"#ffe07a","安全 MAC 表项","start","600"));
+s5Age.appendChild(tx(650,442,16,"#bcd6f5","不老化，一直保留","start","500"));
+var s5R1=ring(1060,282,30,"#a78bfa",8);
+var s5R2=ring(1060,424,30,"#ffd54f",8);
+s5Age.appendChild(s5R1.bg);s5Age.appendChild(s5R1.fg);
+s5Age.appendChild(s5R2.bg);s5Age.appendChild(s5R2.fg);
+var s5Row1g=el("g",{opacity:"1"});
+s5Age.appendChild(s5Row1g);
+var s5OldBadge=badge(s5Age,1060,338,"老化删除","#a78bfa",17);
+var s5KeepBadge=badge(s5Age,1060,480,"一直保留","#ffd54f",17);
+/* 普通表项 PC（会被清掉） */
+var s5Pc1=el("g",{opacity:"1"});
+s5Pc1.appendChild(el("rect",{x:948,y:250,width:76,height:40,rx:9,fill:"url(#cardFill)",stroke:"#a78bfa","stroke-width":"1.5"}));
+s5Pc1.appendChild(el("rect",{x:956,y:257,width:60,height:8,rx:4,fill:"rgba(255,255,255,0.07)"}));
+s5Pc1.appendChild(tx(986,276,13,"#eaf2ff","PC","middle","700"));
+s5Age.appendChild(s5Pc1);
+/* 安全表项 PC（一直保留） */
+var s5Pc2=el("g",{opacity:"1"});
+s5Pc2.appendChild(el("rect",{x:948,y:392,width:76,height:40,rx:9,fill:"url(#cardFill)",stroke:"#ffd54f","stroke-width":"1.5"}));
+s5Pc2.appendChild(el("rect",{x:956,y:399,width:60,height:8,rx:4,fill:"rgba(255,255,255,0.07)"}));
+s5Pc2.appendChild(tx(986,418,13,"#fff3cf","PC","middle","700"));
+s5Age.appendChild(s5Pc2);
+var s5Clock=el("g",{opacity:"0"});
+s5Clock.appendChild(el("circle",{cx:830,cy:424,r:0.1}));
+gS5.appendChild(s5Age);
+
+function drawS5(f){
+  so("gS5",1);
+  var L=f-S5;
+  s5Card.setAttribute("opacity",clamp01(L/26).toFixed(3));
+  s5Age.setAttribute("opacity",clamp01((L-6)/26).toFixed(3));
+  var c2=cue("s5c",S5);
+  var over=L>=c2+16;
+  s5Slots[1].r.setAttribute("fill",over?"rgba(255,91,110,0.16)":"rgba(255,255,255,0.03)");
+  s5Slots[1].r.setAttribute("stroke",over?"#ff5b6e":"#2d3a70");
+  s5Slots[1].r.setAttribute("stroke-dasharray",over?"":"6 6");
+  s5Slots[1].r.setAttribute("stroke-width",over?"2.4":"1.3");
+  s5Slots[1].t.textContent=over?"另一台":"空";
+  s5Slots[1].t.setAttribute("fill",over?"#ffd9de":"#6d7ba6");
+  s5Count.textContent=over?"2 / 1":"1 / 1";
+  s5Count.setAttribute("fill",over?"#ff5b6e":"#ffd54f");
+  s5Badge.op(over?clamp01((L-c2-24)/26):0);
+  var s5d=cue("s5d",S5),s5e=cue("s5e",S5);
+  var drain=1-clamp01((L-s5e+8)/86);
+  s5R1.set(drain);
+  s5R2.set(0.78+0.18*Math.sin((L-s5d)/26));
+  var del=L>s5e+70;
+  s5Row1g.setAttribute("opacity",del?clamp01((L-s5e-70)/24).toFixed(3):"1");
+  s5Pc1.setAttribute("opacity",del?(1-clamp01((L-s5e-70)/24)*0.65).toFixed(3):"1");
+  s5OldBadge.op(del?clamp01((L-s5e-74)/22):0);
+  s5KeepBadge.op(L>s5e-10?clamp01((L-s5e+10)/26):0);
+}
+
+/* ================= S6 三个坑 ================= */
+var gS6=$("gS6");
+var S6X=[70,460,850];
+var s6Cards=[];
+S6X.forEach(function(x0,i){
+  var c=S6Card(x0,i);
+  s6Cards.push(c);
+});
+function miniSwitch(parent,x,y,w,h,title,color){
+  var g=el("g",{opacity:"1"});
+  g.appendChild(el("rect",{x:x,y:y,width:w,height:h,rx:12,fill:"url(#cardFill)",stroke:color,"stroke-width":"1.6"}));
+  g.appendChild(tx(x+w/2,y+h/2+7,16,"#eaf2ff",title,"middle","700"));
+  parent.appendChild(g);return g;
+}
+function S6Card(x0,i){
+  var g=el("g",{opacity:"1"});
+  g.appendChild(el("rect",{x:x0,y:150,width:340,height:440,rx:18,fill:"rgba(255,255,255,0.02)",stroke:"#2d3a70","stroke-width":"1.4","stroke-opacity":"0.7"}));
+  gS6.appendChild(g);
+  var o={g:g,x0:x0};
+  if(i===0){
+    miniSwitch(g,x0+90,182,160,56,"核心交换机","#4fc3f7");
+    miniSwitch(g,x0+90,268,160,56,"SW1","#4fc3f7");
+    var up=el("line",{x1:x0+170,y1:238,x2:x0+170,y2:268,stroke:"#4fc3f7","stroke-width":"2.8"});
+    g.appendChild(up);o.up=up;
+    var ptxt=tx(x0+196,254,14,"#9fb3e8","上行口","start","600");g.appendChild(ptxt);
+    o.pcs=[];
+    [0,1,2].forEach(function(k){
+      var px=x0+40+k*90;
+      var pc=el("g",{opacity:"1"});
+      pc.appendChild(el("rect",{x:px,y:404,width:76,height:46,rx:9,fill:"url(#cardFill)",stroke:"#4fc3f7","stroke-width":"1.4"}));
+      pc.appendChild(tx(px+38,432,14,"#dff1ff","PC-"+"ABC".charAt(k),"middle","700"));
+      pc.appendChild(el("line",{x1:px+38,y1:404,x2:x0+170,y2:324,stroke:"#4fc3f7","stroke-width":"1.8","stroke-opacity":"0.7"}));
+      g.appendChild(pc);o.pcs.push(pc);
+    });
+    o.x=el("g",{opacity:"0"});
+    o.x.appendChild(el("line",{x1:x0+154,y1:238,x2:x0+186,y2:268,stroke:"#ff5b6e","stroke-width":"4","stroke-linecap":"round"}));
+    o.x.appendChild(el("line",{x1:x0+186,y1:238,x2:x0+154,y2:268,stroke:"#ff5b6e","stroke-width":"4","stroke-linecap":"round"}));
+    g.appendChild(o.x);
+    o.title=tx(x0+170,520,20,"#eaf2ff","① 配在上行口","middle","800");g.appendChild(o.title);
+    o.cap=tx(x0+170,552,17,"#ffb3bd","整台交换机全部断网","middle","600");g.appendChild(o.cap);
+  }else if(i===1){
+    g.appendChild(el("rect",{x:x0+96,y:246,width:148,height:46,rx:8,fill:"rgba(255,255,255,0.05)",stroke:"#4fc3f7","stroke-width":"1.5"}));
+    g.appendChild(tx(x0+170,275,15,"#dff1ff","G0/0/5","middle","700"));
+    var led=el("circle",{cx:x0+170,cy:239,r:4,fill:"#37d67a"});g.appendChild(led);o.led=led;
+    o.pkt=mkPacket(40,20,10);
+    o.gate=el("line",{x1:x0+94,y1:238,x2:x0+94,y2:302,stroke:"#ff5b6e","stroke-width":"2.4","stroke-dasharray":"6 6","stroke-opacity":"0.55",opacity:"0"});
+    g.appendChild(o.gate);
+    o.x=el("g",{opacity:"0"});
+    o.x.appendChild(el("line",{x1:x0+84,y1:258,x2:x0+100,y2:282,stroke:"#ff5b6e","stroke-width":"3.2","stroke-linecap":"round"}));
+    o.x.appendChild(el("line",{x1:x0+100,y1:258,x2:x0+84,y2:282,stroke:"#ff5b6e","stroke-width":"3.2","stroke-linecap":"round"}));
+    g.appendChild(o.x);
+    o.title=tx(x0+170,520,20,"#eaf2ff","② restrict 不断口","middle","800");g.appendChild(o.title);
+    o.cap=tx(x0+170,552,17,"#ffd9de","只丢包，端口一直通","middle","600");g.appendChild(o.cap);
+    o.tag=badge(g,x0+170,390,"端口仍是开的","#37d67a",16);
+  }else{
+    g.appendChild(el("rect",{x:x0+96,y:246,width:148,height:46,rx:8,fill:"rgba(255,255,255,0.05)",stroke:"#4fc3f7","stroke-width":"1.5"}));
+    g.appendChild(tx(x0+170,275,15,"#dff1ff","G0/0/5","middle","700"));
+    miniSwitch(g,x0+40,336,116,52,"原来的电脑","#37d67a");
+    miniSwitch(g,x0+186,336,116,52,"换的新电脑","#ff5b6e");
+    g.appendChild(el("line",{x1:x0+98,y1:336,x2:x0+140,y2:292,stroke:"#37d67a","stroke-width":"1.7","stroke-opacity":"0.8"}));
+    g.appendChild(el("line",{x1:x0+244,y1:336,x2:x0+200,y2:292,stroke:"#ff5b6e","stroke-width":"1.7","stroke-opacity":"0.8","stroke-dasharray":"5 5"}));
+    o.okBadge=badge(g,x0+98,414,"✓ 通过","#37d67a",15);
+    o.noBadge=badge(g,x0+244,414,"✗ 被拒","#ff5b6e",15);
+    o.title=tx(x0+170,520,20,"#eaf2ff","③ 忘了改绑定","middle","800");g.appendChild(o.title);
+    o.cap=tx(x0+170,552,17,"#ffd9bd","员工被自己的端口挡住","middle","600");g.appendChild(o.cap);
+  }
+  return o;
+}
+
+function drawS6(f){
+  so("gS6",1);
+  var L=f-S6;
+  s6Cards.forEach(function(c,i){
+    var t=clamp01((L-i*14)/30);
+    c.g.setAttribute("opacity",t.toFixed(3));
+    c.g.setAttribute("transform","translate(0,"+((1-ease(t))*18).toFixed(1)+")");
+  });
+  var c1=s6Cards[0],c2=s6Cards[1],c3=s6Cards[2];
+  var down=L>=cue("s6c",S6)-6;
+  c1.up.setAttribute("stroke",down?"#ff5b6e":"#4fc3f7");
+  c1.up.setAttribute("stroke-dasharray",down?"8 7":"");
+  c1.x.setAttribute("opacity",down?clamp01((L-cue("s6c",S6)+6)/20).toFixed(3):"0");
+  c1.pcs.forEach(function(pc,k){
+    var on=L>=cue("s6c",S6)+6;
+    pc.setAttribute("opacity",(on?0.35:1).toFixed(2));
+  });
+  /* restrict 反复丢包 */
+  var d0=cue("s6d",S6);
+  var per=92;
+  if(L<d0-6){c2.pkt.op(0);c2.x.setAttribute("opacity","0");c2.gate.setAttribute("opacity","0");}
+  else{
+    var t=((L-d0+6)%per)/per;
+    var xx=lerp(c2.x0+30,c2.x0+72,clamp01(t/0.66));
+    c2.pkt.set(xx,270);
+    c2.pkt.paint("rgba(255,91,110,0.16)","#ff5b6e","#ffd9de");
+    c2.pkt.label("帧");
+    c2.pkt.op(t<0.68?0.95:(1-clamp01((t-0.68)/0.18)));
+    c2.x.setAttribute("opacity",(t>0.6&&t<0.9)?clamp01((t-0.6)/0.1).toFixed(3):"0");
+    c2.gate.setAttribute("opacity",clamp01((L-d0+6)/24).toFixed(3));
+  }
+  c2.tag.op(L>=d0+4?clamp01((L-d0-4)/24):0);
+  /* 换机器 */
+  var e0=cue("s6e",S6);
+  c3.okBadge.op(clamp01((L-e0+16)/24));
+  c3.noBadge.op(L>=cue("s6f",S6)?clamp01((L-cue("s6f",S6))/24):0);
+}
+
+/* ================= S7 门禁比喻 ================= */
+var gS7=$("gS7");
+var s7Door=el("g",{opacity:"1"});
+s7Door.appendChild(el("rect",{x:430,y:150,width:250,height:376,rx:14,fill:"rgba(255,255,255,0.02)",stroke:"#4fc3f7","stroke-width":"2.4"}));
+s7Door.appendChild(tx(555,128,23,"#e8f2ff","门禁","middle","700"));
+var s7Light=el("ellipse",{cx:556,cy:356,rx:104,ry:142,fill:"url(#doorGlow)",opacity:"0"});
+s7Door.appendChild(s7Light);
+var s7Panel=el("g",{opacity:"1"});
+s7Panel.appendChild(el("rect",{x:444,y:164,width:222,height:348,rx:8,fill:"url(#cardFill)",stroke:"#2d3a70","stroke-width":"1.6"}));
+s7Panel.appendChild(el("circle",{cx:636,cy:350,r:7,fill:"#ffd54f"}));
+s7Door.appendChild(s7Panel);
+gS7.appendChild(s7Door);
+
+var s7Reader=el("g",{opacity:"1"});
+s7Reader.appendChild(el("rect",{x:712,y:238,width:92,height:132,rx:12,fill:"url(#cardFill)",stroke:"#4fc3f7","stroke-width":"1.7"}));
+s7Reader.appendChild(el("rect",{x:726,y:276,width:64,height:9,rx:4.5,fill:"rgba(79,195,247,0.45)"}));
+s7Reader.appendChild(tx(758,262,14,"#9fb3e8","读卡器","middle","600"));
+var s7Led=el("circle",{cx:758,cy:332,r:8,fill:"#2d3a70"});
+s7Reader.appendChild(s7Led);
+gS7.appendChild(s7Reader);
+
+var s7Badge=macTag(gS7,1120,300,"00-1A-2B-3C-4D-5E","#37d67a",14.5);
+var s7BadgeBad=macTag(gS7,1120,430,"B8-27-3C-11-22-33","#ff5b6e",14.5);
+var s7OkTxt=tx(920,344,18,"#37d67a","允许的 MAC ✓","middle","700");
+var s7NoTxt=tx(920,474,18,"#ff5b6e","不在名单 → 拒绝","middle","700");
+s7OkTxt.setAttribute("opacity","0");s7NoTxt.setAttribute("opacity","0");
+gS7.appendChild(s7OkTxt);gS7.appendChild(s7NoTxt);
+
+function drawS7(f){
+  so("gS7",1);
+  var L=f-S7;
+  s7Door.setAttribute("opacity",clamp01(L/26).toFixed(3));
+  var a=cue("s7a",S7),b=cue("s7b",S7),c=cue("s7c",S7);
+  var t1=clamp01((L-a)/46);
+  s7Badge.op(t1>0?1:0);
+  s7Badge.set(lerp(1120,920,ease(t1)),300);
+  var okAt=L>=a+42;
+  var okOp=okAt?clamp01((L-a-42)/18):0;
+  s7OkTxt.setAttribute("opacity",(okOp*(1-0.62*(L>=b+30?clamp01((L-b-30)/20):0))).toFixed(3));
+  var op=okAt?clamp01((L-a-46)/30):0;
+  s7Led.setAttribute("fill",okAt?(L>=b+42?"#ff5b6e":"#37d67a"):"#2d3a70");
+  s7Light.setAttribute("opacity",(op*1.0).toFixed(3));
+  var sx=lerp(1,0.22,ease(op));
+  s7Panel.setAttribute("transform","translate(446,0) scale("+sx.toFixed(3)+",1) translate(-446,0)");
+  s7Panel.setAttribute("opacity",(1-op*0.35).toFixed(2));
+  var t2=clamp01((L-b)/46);
+  s7BadgeBad.op(L>=b?1:0);
+  s7BadgeBad.set(lerp(1120,920,ease(t2)),430);
+  var no=L>=b+42;
+  s7NoTxt.setAttribute("opacity",no?clamp01((L-b-42)/18).toFixed(3):"0");
+}
+
+/* ================= 随堂测验 ================= */
+var QKEYS=[
+  {s:"q1s",stem:"q1stem",opt:["q1a","q1b","q1c"],rev:"q1rev",e1:"q1e1",e2:"q1e2",
+   stemT:"端口安全主要解决了什么问题？",
+   opts:["限制端口上允许出现的源 MAC 地址","对端口传输的数据做加密","把多个端口合并起来提高带宽"],
+   ans:0,
+   exp:["它只做一件事：检查从端口进来的源 MAC，是否在允许的名单里。","不在名单里的设备，按配置的违规动作处理。"]},
+  {s:"q2s",stem:"q2stem",opt:["q2a","q2b","q2c"],rev:"q2rev",e1:"q2e1",e2:"q2e2",
+   stemT:"哪种动作会让端口错误关闭，必须人工恢复？",
+   opts:["protect，静默丢弃","restrict，丢弃并告警","shutdown，关闭端口"],
+   ans:2,
+   exp:["shutdown 会把端口置为 err-disabled，端口灯熄灭，链路中断。","protect 和 restrict 都只丢包，端口本身仍然保持开启。"]},
+  {s:"q3s",stem:"q3stem",opt:["q3a","q3b","q3c"],rev:"q3rev",e1:"q3e1",e2:"q3e2",
+   stemT:"配在交换机互联的上行口，最可能发生什么？",
+   opts:["只影响一台终端，其他设备不受影响","上行链路被关闭，整台交换机下的用户全部断网","没有任何影响，只是多一份配置"],
+   ans:1,
+   exp:["上行口承载整台交换机的流量，一旦被关闭，下面全部断网。","所以端口安全只配在接入端口，不要配在互联口和上行口。"]}
+];
+var QROWY=[244,310,376], QLETTER=["A","B","C"];
+var qCards=[];
+QKEYS.forEach(function(qd,qi){
+  var q0=CUES[qd.s];
+  var tl={stem:CUES[qd.stem]-q0,opt:[CUES[qd.opt[0]]-q0,CUES[qd.opt[1]]-q0,CUES[qd.opt[2]]-q0],
+          reveal:CUES[qd.rev]-q0,exp1:CUES[qd.e1]-q0,exp2:CUES[qd.e2]-q0};
+  var g=el("g",{opacity:"0"});
+  g.appendChild(el("rect",{x:110,y:88,width:1060,height:536,rx:18,fill:"url(#cardFill)",stroke:"#4fc3f7","stroke-width":"1.6"}));
+  g.appendChild(tx(146,126,17,"#bcd6f5","第 "+(qi+1)+" 题 / 共 3 题","start","600"));
+  var stem=el("g",{opacity:"0"});
+  stem.appendChild(tx(640,192,27,"#eaf2ff",qd.stemT,"middle","700"));
+  stem.appendChild(el("line",{x1:566,y1:212,x2:714,y2:212,stroke:"#4fc3f7","stroke-opacity":"0.55","stroke-width":"2.4"}));
+  g.appendChild(stem);
+  var rows=[];
+  qd.opts.forEach(function(ct,j){
+    var rg=el("g",{opacity:"0"});
+    var bgRect=el("rect",{x:158,y:QROWY[j],width:964,height:52,rx:12,fill:"rgba(255,255,255,0.03)",stroke:"#2d3a70","stroke-width":"1.2"});
+    var cir=el("circle",{cx:200,cy:QROWY[j]+26,r:15,fill:"rgba(79,195,247,0.08)",stroke:"#4fc3f7","stroke-width":"1.2"});
+    var ltr=tx(200,QROWY[j]+32,17,"#4fc3f7",QLETTER[j],"middle","700");
+    var body=tx(234,QROWY[j]+33,21,"#e6edfd",ct);
+    var ck=tx(1088,QROWY[j]+34,24,"#37d67a","✔","middle","700");ck.setAttribute("opacity","0");
+    rg.appendChild(bgRect);rg.appendChild(cir);rg.appendChild(ltr);rg.appendChild(body);rg.appendChild(ck);
+    g.appendChild(rg);
+    rows.push({g:rg,rect:bgRect,cir:cir,ltr:ltr,body:body,ck:ck});
+  });
+  var bar=el("rect",{x:150,y:QROWY[0],width:5,height:52,rx:2.5,fill:"#ffd54f",opacity:"0"});
+  g.appendChild(bar);
+  var chipG=el("g",{opacity:"0"});
+  chipG.appendChild(el("rect",{x:930,y:106,width:200,height:36,rx:18,fill:"rgba(55,214,122,0.14)",stroke:"#37d67a","stroke-width":"1.5"}));
+  chipG.appendChild(tx(1030,131,18,"#37d67a","正确答案 "+QLETTER[qd.ans],"middle","700"));
+  g.appendChild(chipG);
+  var expG=el("g",{opacity:"0"});
+  expG.appendChild(el("rect",{x:158,y:442,width:964,height:150,rx:14,fill:"rgba(55,214,122,0.05)",stroke:"#37d67a","stroke-opacity":"0.42","stroke-width":"1.2"}));
+  var e1=tx(186,496,19,"#e2eaff",qd.exp[0],"start","500");
+  var e2=tx(186,536,19,"#e2eaff",qd.exp[1],"start","500");
+  e1.setAttribute("opacity","0");e2.setAttribute("opacity","0");
+  expG.appendChild(e1);expG.appendChild(e2);
+  g.appendChild(expG);
+  $("gQuiz").appendChild(g);
+  qCards.push({g:g,stem:stem,rows:rows,bar:bar,chip:chipG,exp:expG,e1:e1,e2:e2,tl:tl});
+});
+
+function drawQuiz(f){
+  var qi=-1,q0=0;
+  for(var k=0;k<QN;k++){ if(f>=QSEGS[k][0]&&f<QSEGS[k][1]){qi=k;q0=QSEGS[k][0];break;} }
+  var endOp=0;
+  if(qi<0){ endOp=clamp01((f-QSEGS[QN-1][1])/50); so("gQuiz",0); }
+  else{ so("gQuiz",1); }
+  qCards.forEach(function(c,idx){
+    if(idx!==qi){c.g.setAttribute("opacity","0");return;}
+    var local=f-q0, tl=c.tl, ansIdx=QKEYS[idx].ans;
+    var revealed=local>=tl.reveal;
+    c.g.setAttribute("opacity",clamp01(local/40).toFixed(3));
+    var sOp=clamp01((local-tl.stem)/70);
+    c.stem.setAttribute("opacity",sOp.toFixed(3));
+    c.stem.setAttribute("transform","translate(0,"+((1-ease(sOp))*14).toFixed(1)+")");
+    c.rows.forEach(function(r,j){
+      var t=clamp01((local-tl.opt[j])/55);
+      var active=(local>=tl.opt[j])&&(local<(j<2?tl.opt[j+1]:10000));
+      var baseOp=revealed?(j===ansIdx?1:0.48):1;
+      r.g.setAttribute("opacity",(t*baseOp).toFixed(3));
+      r.g.setAttribute("transform","translate("+((1-ease(t))*-24).toFixed(1)+",0)");
+      if(!revealed){
+        if(active){r.rect.setAttribute("fill","rgba(255,213,79,0.07)");r.rect.setAttribute("stroke","#ffd54f");r.rect.setAttribute("stroke-width","1.5");}
+        else{r.rect.setAttribute("fill","rgba(255,255,255,0.03)");r.rect.setAttribute("stroke","#2d3a70");r.rect.setAttribute("stroke-width","1.2");}
+        r.cir.setAttribute("fill","rgba(79,195,247,0.08)");r.cir.setAttribute("stroke","#4fc3f7");
+        r.ltr.setAttribute("fill","#4fc3f7");r.body.setAttribute("fill","#e6edfd");
+      }
+    });
+    var by=QROWY[0];
+    if(local>=tl.opt[1]) by=QROWY[1];
+    if(local>=tl.opt[2]) by=QROWY[2];
+    if(revealed) by=QROWY[ansIdx];
+    c.bar.setAttribute("y",by.toFixed(1));
+    c.bar.setAttribute("opacity",clamp01((local-tl.opt[0])/40).toFixed(3));
+    c.bar.setAttribute("fill",revealed?"#37d67a":"#ffd54f");
+    c.rows.forEach(function(r,j){
+      if(revealed&&j===ansIdx){
+        r.rect.setAttribute("fill","rgba(55,214,122,0.13)");r.rect.setAttribute("stroke","#37d67a");r.rect.setAttribute("stroke-width","1.9");
+        r.cir.setAttribute("fill","rgba(55,214,122,0.85)");r.cir.setAttribute("stroke","#37d67a");r.ltr.setAttribute("fill","#04240f");r.body.setAttribute("fill","#eaf2ff");
+      }else if(revealed){
+        r.rect.setAttribute("fill","rgba(255,255,255,0.03)");r.rect.setAttribute("stroke","#2d3a70");r.rect.setAttribute("stroke-width","1.2");
+        r.cir.setAttribute("fill","rgba(79,195,247,0.08)");r.cir.setAttribute("stroke","#4fc3f7");r.ltr.setAttribute("fill","#4fc3f7");r.body.setAttribute("fill","#f0f5ff");
+      }
+    });
+    var ck=c.rows[ansIdx].ck;
+    var ckT=clamp01((local-tl.reveal)/22);
+    ck.setAttribute("opacity",ckT.toFixed(3));
+    ck.setAttribute("transform-origin","1088px "+(QROWY[ansIdx]+34)+"px");
+    ck.setAttribute("transform","scale("+(1+(1-ease(ckT))*0.6).toFixed(2)+")");
+    var chipT=clamp01((local-tl.reveal)/28);
+    c.chip.setAttribute("opacity",chipT.toFixed(3));
+    c.chip.setAttribute("transform","translate(0,"+((1-ease(chipT))*10).toFixed(1)+")");
+    c.exp.setAttribute("opacity",clamp01((local-tl.exp1)/50).toFixed(3));
+    c.e1.setAttribute("opacity",clamp01((local-tl.exp1)/60).toFixed(3));
+    c.e2.setAttribute("opacity",clamp01((local-tl.exp2)/60).toFixed(3));
+  });
+  so("gEnd",endOp);
+  $("gQuiz").setAttribute("opacity",(1-endOp*0.55).toFixed(3));
+}
+
+/* ================= 背景 / 字幕 / 主渲染 ================= */
+function hideOld(){
+  var keep={gBg:1,gSegTag:1,subBar:1,gQuiz:1,gEnd:1,gBridge:1,gTitle:1,
+            gS1:1,gS2:1,gS3:1,gS4:1,gS5:1,gS6:1,gS7:1,pktLayer:1};
+  var st=$("stage");
+  for(var i=0;i<st.children.length;i++){
+    var e=st.children[i];
+    if(e.tagName.toLowerCase()!=="g")continue;
+    if(!keep[e.id]) e.setAttribute("opacity","0");
+  }
+}
+function drawSub(f){
+  var txt="",start=f;
+  for(var i=0;i<SUBS.length;i++){if(f>=SUBS[i][0]&&f<SUBS[i][1]){txt=SUBS[i][2];start=SUBS[i][0];break;}}
+  var st=$("subText");
+  if(txt!==st.textContent)st.textContent=txt;
+  var op=txt?clamp01((f-start)/6):0;
+  st.setAttribute("opacity",op.toFixed(3));
+  st.setAttribute("transform","translate(0,"+((1-ease(op))*8).toFixed(1)+")");
+}
+function segTag(f){
+  var t;
+  if(f<TITLE) t="端口安全 · MAC 绑定";
+  else if(f<S2) t="原理 1/7";
+  else if(f<S3) t="原理 2/7";
+  else if(f<S4) t="原理 3/7";
+  else if(f<S5) t="原理 4/7";
+  else if(f<S6) t="原理 5/7";
+  else if(f<S7) t="原理 6/7";
+  else if(f<QOFF) t="原理 7/7";
+  else{var qi=-1;for(var k=0;k<QN;k++){if(f>=QSEGS[k][0]&&f<QSEGS[k][1]){qi=k;break;}}t=qi>=0?("练习 "+(qi+1)+"/3"):"小结部分";}
+  $("segTagTxt").textContent=t;
+  so("gSegTag",f>=TITLE?1:0);
+}
+function clearPkts(){var pl=$("pktLayer");if(pl){for(var i=0;i<pl.children.length;i++)pl.children[i].setAttribute("opacity","0");}}
+function render(f){
+  f=Math.max(0,Math.min(TOTAL-1,f));
+  hideOld();
+  clearPkts();
+  so("gTitle",0);so("gS1",0);so("gS2",0);so("gS3",0);so("gS4",0);so("gS5",0);so("gS6",0);so("gS7",0);so("gBridge",0);so("gQuiz",0);so("gEnd",0);
+  if(f<TITLE){
+    so("gTitle",1);
+    var top=win(f,0,90,30);
+    $("gTitle").setAttribute("transform","translate(0,"+((1-ease(top))*20).toFixed(1)+")");
+    $("titleChips").setAttribute("opacity",clamp01((f-24)/40).toFixed(3));
+  }else if(f<S2){drawS1(f);}
+  else if(f<S3){drawS2(f);}
+  else if(f<S4){drawS3(f);}
+  else if(f<S5){drawS4(f);}
+  else if(f<S6){drawS5(f);}
+  else if(f<S7){drawS6(f);}
+  else if(f<BR){drawS7(f);}
+  else if(f<QOFF){ so("gBridge",win(f,BR,QOFF,30)); }
+  else{ drawQuiz(f); }
+  segTag(f);
+  drawSub(f);
+}
+
+/* ================= 播放控制 ================= */
+var frame=0, playing=false, loop=true;
+var bar=$("progress"), timeLab=$("timeLabel"), btnPlay=$("btnPlay"), btnLoop=$("btnLoop");
+bar.max=TOTAL-1;
+function fmt(f){var s=Math.floor(f/FPS);var m=Math.floor(s/60);return String(m).padStart(2,"0")+":"+String(s%60).padStart(2,"0");}
+function syncUI(){
+  bar.value=frame;
+  timeLab.textContent=fmt(frame)+" / "+fmt(TOTAL-1);
+  btnPlay.textContent=playing?"⏸":"▶";
+  btnLoop.className=loop?"on":"";
+}
+function seek(fr){frame=Math.max(0,Math.min(TOTAL-1,Math.round(fr)));render(frame);syncUI();}
+var lastTs=0, acc=0;
+function tick(ts){
+  if(playing){
+    if(!lastTs) lastTs=ts;
+    acc+=(ts-lastTs)/1000;
+    lastTs=ts;
+    var step=Math.floor(acc*FPS);
+    if(step>0){
+      acc-=step/FPS;
+      frame+=step;
+      if(frame>=TOTAL){ if(loop){frame=0;acc=0;}else{frame=TOTAL-1;playing=false;} }
+      render(frame);syncUI();
+    }
+  }else{ lastTs=0; acc=0; }
+  requestAnimationFrame(tick);
+}
+btnPlay.onclick=function(){playing=!playing;syncUI();};
+$("btnPrev").onclick=function(){playing=false;seek(frame-1);};
+$("btnNext").onclick=function(){playing=false;seek(frame+1);};
+$("btnStart").onclick=function(){playing=false;seek(0);};
+btnLoop.onclick=function(){loop=!loop;syncUI();};
+bar.oninput=function(){playing=false;seek(+bar.value);};
+seek(0);
+requestAnimationFrame(tick);
+window.__seek=seek;
+})();
+</script>
+</body>
+</html>

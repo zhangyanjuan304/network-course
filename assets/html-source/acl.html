@@ -1,0 +1,1695 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ACL 访问控制列表｜防火墙拦截动画</title>
+<style>
+html,body{margin:0;padding:0;background:#05071a;height:100%;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;}
+#stage-wrap{position:relative;width:100%;max-width:1280px;margin:0 auto;aspect-ratio:16/9;}
+svg{display:block;width:100%;height:auto;background:#0a0e27;}
+#controls{display:flex;align-items:center;gap:14px;padding:10px 16px;background:#0a0e27;border-top:1px solid #1e2750;}
+#playBtn{width:44px;height:44px;border-radius:50%;border:none;background:#4fc3f7;color:#0a0e27;font-size:18px;cursor:pointer;flex:0 0 auto;display:flex;align-items:center;justify-content:center;}
+#playBtn:hover{background:#7fd6ff;}
+#progress{flex:1;height:8px;background:#1e2750;border-radius:4px;overflow:hidden;cursor:pointer;}
+#progressFill{height:100%;width:0%;background:linear-gradient(90deg,#4fc3f7,#7c5cff);border-radius:4px;}
+#timeLabel{color:#d3dff8;font-size:14px;min-width:110px;text-align:right;font-variant-numeric:tabular-nums;}
+#tip{font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#a3b1d4;text-align:center;padding:6px 12px 2px;background:#05071a;}
+text{font-family:inherit;}
+</style>
+</head>
+<body>
+<div id="stage-wrap">
+<svg id="stage" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="glowBlue" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="glowGold" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="glowGreen" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="glowRed" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="cardFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#161f45"/><stop offset="100%" stop-color="#101733"/></linearGradient>
+    <linearGradient id="subMask" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05071a" stop-opacity="0"/><stop offset="22%" stop-color="#05071a" stop-opacity="1"/><stop offset="100%" stop-color="#05071a" stop-opacity="1"/></linearGradient>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M64 0H0V64" fill="none" stroke="#111a3a" stroke-width="1"/></pattern>
+    <clipPath id="clipHead"><rect x="288" y="24" width="704" height="46" rx="12"/></clipPath>
+    <clipPath id="clipHead2"><rect x="266" y="20" width="748" height="48" rx="10"/></clipPath>
+    <radialGradient id="bgBlue"><stop offset="0" stop-color="#4fc3f7" stop-opacity="0.16"/><stop offset="100%" stop-color="#4fc3f7" stop-opacity="0"/></radialGradient>
+    <radialGradient id="bgPurple"><stop offset="0" stop-color="#7c5cff" stop-opacity="0.15"/><stop offset="100%" stop-color="#7c5cff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="bgGold"><stop offset="0" stop-color="#ffd54f" stop-opacity="0.07"/><stop offset="100%" stop-color="#ffd54f" stop-opacity="0"/></radialGradient>
+    <linearGradient id="sweepGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="50%" stop-color="#ffffff" stop-opacity="0.55"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="1280" height="720" fill="#0a0e27"/>
+  <rect x="0" y="0" width="1280" height="720" fill="url(#grid)" opacity="0.5"/>
+  <circle cx="640" cy="300" r="360" fill="rgba(79,195,247,0.025)"/>
+
+  <g id="gBg">
+    <circle id="bg1" cx="300" cy="240" r="250" fill="url(#bgBlue)"/>
+    <circle id="bg2" cx="980" cy="360" r="270" fill="url(#bgPurple)"/>
+    <circle id="bg3" cx="640" cy="560" r="300" fill="url(#bgGold)"/>
+    <g id="bgStars">
+      <circle cx="120" cy="120" r="1.8" fill="#bfe0ff"/><circle cx="260" cy="66" r="1.4" fill="#bfe0ff"/>
+      <circle cx="880" cy="96" r="1.6" fill="#cfd8ff"/><circle cx="1120" cy="170" r="1.5" fill="#cfd8ff"/>
+      <circle cx="180" cy="430" r="1.5" fill="#bfe0ff"/><circle cx="1060" cy="470" r="1.7" fill="#cfd8ff"/>
+      <circle cx="420" cy="110" r="1.3" fill="#bfe0ff"/><circle cx="760" cy="70" r="1.4" fill="#cfd8ff"/>
+      <circle cx="1190" cy="320" r="1.4" fill="#bfe0ff"/><circle cx="80" cy="300" r="1.3" fill="#cfd8ff"/>
+      <circle cx="620" cy="590" r="1.5" fill="#bfe0ff"/><circle cx="1000" cy="600" r="1.4" fill="#cfd8ff"/>
+    </g>
+  </g>
+
+  <!-- 片头 -->
+  <g id="gTitle">
+    <text x="640" y="300" text-anchor="middle" font-size="52" font-weight="900" fill="#eaf2ff">ACL 访问控制列表</text>
+    <text id="tAcc" x="640" y="342" text-anchor="middle" font-size="23" fill="#ffd54f">Access Control List · 防火墙的放行名单</text>
+    <line id="tLine" x1="470" y1="360" x2="810" y2="360" stroke="#4fc3f7" stroke-opacity="0.55" stroke-width="1.5" stroke-linecap="round"/>
+    <text id="tQ" x="640" y="404" text-anchor="middle" font-size="26" fill="#d3dff8">谁可以过？谁必须被拦下？</text>
+  </g>
+
+  <!-- 段落指示 -->
+  <g id="stepper" opacity="0">
+    <text font-weight="500" x="44" y="34" font-size="17" fill="#93a2c9">段落</text>
+    <circle id="sp1" cx="44" cy="62" r="8" fill="#ffd54f"/>
+    <circle id="sp2" cx="74" cy="62" r="6" fill="#2d3a70"/>
+    <circle id="sp3" cx="104" cy="62" r="6" fill="#2d3a70"/>
+    <circle id="sp4" cx="134" cy="62" r="6" fill="#2d3a70"/>
+    <circle id="sp5" cx="164" cy="62" r="6" fill="#2d3a70"/>
+  </g>
+
+  <!-- 段落标题条 -->
+  <g id="hA" opacity="0">
+    <rect x="288" y="24" width="704" height="46" rx="12" fill="rgba(79,195,247,0.08)" stroke="#4fc3f7" stroke-opacity="0.55" stroke-width="1.4"/>
+    <g clip-path="url(#clipHead)"><rect id="swA" x="288" y="24" width="150" height="46" rx="12" fill="url(#sweepGrad)" opacity="0"/></g>
+    <text x="640" y="54" text-anchor="middle" font-size="26" font-weight="700" fill="#4fc3f7">① 办公室内网、防火墙，和一台要访问的服务器</text>
+  </g>
+  <g id="hB" opacity="0">
+    <rect x="288" y="24" width="704" height="46" rx="12" fill="rgba(255,213,79,0.08)" stroke="#ffd54f" stroke-opacity="0.55" stroke-width="1.4"/>
+    <g clip-path="url(#clipHead)"><rect id="swB" x="288" y="24" width="150" height="46" rx="12" fill="url(#sweepGrad)" opacity="0"/></g>
+    <text x="640" y="54" text-anchor="middle" font-size="26" font-weight="700" fill="#ffd54f">③ ACL：一张从上往下读的规则表</text>
+  </g>
+  <g id="hC" opacity="0">
+    <rect x="288" y="24" width="704" height="46" rx="12" fill="rgba(55,214,122,0.08)" stroke="#37d67a" stroke-opacity="0.55" stroke-width="1.4"/>
+    <g clip-path="url(#clipHead)"><rect id="swC" x="288" y="24" width="150" height="46" rx="12" fill="url(#sweepGrad)" opacity="0"/></g>
+    <text x="640" y="54" text-anchor="middle" font-size="26" font-weight="700" fill="#37d67a">④ 第一条就命中：放行，闸门打开</text>
+  </g>
+  <g id="hD" opacity="0">
+    <rect x="288" y="24" width="704" height="46" rx="12" fill="rgba(255,91,110,0.08)" stroke="#ff5b6e" stroke-opacity="0.55" stroke-width="1.4"/>
+    <g clip-path="url(#clipHead)"><rect id="swD" x="288" y="24" width="150" height="46" rx="12" fill="url(#sweepGrad)" opacity="0"/></g>
+    <text x="640" y="54" text-anchor="middle" font-size="26" font-weight="700" fill="#ff5b6e">⑤ 第二条命中：拒绝，包被当场拦下</text>
+  </g>
+  <g id="hE" opacity="0">
+    <rect x="288" y="24" width="704" height="46" rx="12" fill="rgba(255,159,67,0.08)" stroke="#ff9f43" stroke-opacity="0.55" stroke-width="1.4"/>
+    <g clip-path="url(#clipHead)"><rect id="swE" x="288" y="24" width="150" height="46" rx="12" fill="url(#sweepGrad)" opacity="0"/></g>
+    <text x="640" y="54" text-anchor="middle" font-size="26" font-weight="700" fill="#ff9f43">⑥ 四条都没命中：表尾默认拒绝</text>
+  </g>
+
+  <!-- 内网区 -->
+  <g id="gLan" opacity="0">
+    <rect x="44" y="110" width="250" height="330" rx="14" fill="rgba(79,195,247,0.04)" stroke="#4fc3f7" stroke-opacity="0.3" stroke-width="1.3"/>
+    <text x="62" y="140" font-size="20" font-weight="700" fill="#4fc3f7">办公室内网</text>
+    <text font-weight="500" x="62" y="161" font-size="17.5" fill="#b3c2e6">192.168.1.0 / 24</text>
+  </g>
+
+  <g id="pcA" opacity="0">
+    <rect x="64" y="176" width="210" height="64" rx="10" fill="url(#cardFill)" stroke="#4fc3f7" stroke-width="1.6"/>
+    <text x="82" y="203" font-size="20" font-weight="700" fill="#eaf2ff">PC-A　员工机</text>
+    <text font-weight="500" x="82" y="225" font-size="18" fill="#d3dff8">192.168.1.10</text>
+    <circle cx="258" cy="208" r="4" fill="#4fc3f7"/>
+  </g>
+  <g id="pcB" opacity="0">
+    <rect x="64" y="264" width="210" height="64" rx="10" fill="url(#cardFill)" stroke="#4fc3f7" stroke-width="1.6"/>
+    <text x="82" y="291" font-size="20" font-weight="700" fill="#eaf2ff">PC-B　访客机</text>
+    <text font-weight="500" x="82" y="313" font-size="18" fill="#d3dff8">192.168.1.50</text>
+    <circle cx="258" cy="296" r="4" fill="#4fc3f7"/>
+  </g>
+  <g id="pcC" opacity="0">
+    <rect x="64" y="352" width="210" height="64" rx="10" fill="url(#cardFill)" stroke="#4fc3f7" stroke-width="1.6"/>
+    <text x="82" y="379" font-size="20" font-weight="700" fill="#eaf2ff">PC-C　管理机</text>
+    <text font-weight="500" x="82" y="401" font-size="18" fill="#d3dff8">192.168.1.99</text>
+    <circle cx="258" cy="384" r="4" fill="#4fc3f7"/>
+  </g>
+
+  <!-- 公网区域 -->
+  <g id="cloud" opacity="0">
+    <rect x="596" y="168" width="372" height="128" rx="16" fill="none" stroke="#ffd54f" stroke-opacity="0.35" stroke-width="1.4" stroke-dasharray="8 10"/>
+    <text font-weight="500" x="782" y="192" text-anchor="middle" font-size="19" font-weight="500" fill="#ffd54f" opacity="0.95">公网 Internet</text>
+  </g>
+
+  <g id="pktLayer"></g>
+
+  <!-- 防火墙 -->
+  <g id="gFw" opacity="0">
+    <rect x="350" y="150" width="180" height="180" rx="16" fill="#171233" stroke="#7c5cff" stroke-width="1.8"/>
+    <path id="shield" d="M440 176 L468 188 L468 214 C468 232 455 244 440 250 C425 244 412 232 412 214 L412 188 Z" fill="rgba(124,92,255,0.16)" stroke="#a78bfa" stroke-width="1.4"/>
+    <text x="440" y="270" text-anchor="middle" font-size="22" font-weight="700" fill="#a78bfa">防火墙</text>
+    <text font-weight="500" x="440" y="290" text-anchor="middle" font-size="17.5" fill="#d0dcf7">Firewall · ACL 策略</text>
+    <text font-weight="600" id="fwState" x="440" y="312" text-anchor="middle" font-size="15" fill="#ccd8f2">无规则时：全部放行</text>
+  </g>
+
+  <!-- 闸门（两扇，合拢=关闭） -->
+  <g id="gateG">
+    <rect id="gateL" x="343" y="200" width="13" height="38" rx="5" fill="#a78bfa"/>
+    <rect id="gateR" x="343" y="238" width="13" height="38" rx="5" fill="#a78bfa"/>
+  </g>
+
+  <!-- 服务器 -->
+  <g id="gSrv" opacity="0">
+    <rect x="1000" y="150" width="240" height="140" rx="14" fill="url(#cardFill)" stroke="#ffd54f" stroke-opacity="0.7" stroke-width="1.6"/>
+    <text x="1120" y="198" text-anchor="middle" font-size="23" font-weight="700" fill="#ffd54f">Web 服务器</text>
+    <text font-weight="500" x="1120" y="224" text-anchor="middle" font-size="19" fill="#d3dff8">203.0.113.7 : 80</text>
+    <text font-weight="500" x="1120" y="248" text-anchor="middle" font-size="17" fill="#b3c2e6">互联网上的目标</text>
+    <g id="srvOk" opacity="0">
+      <rect x="1064" y="262" width="112" height="22" rx="11" fill="rgba(55,214,122,0.16)" stroke="#37d67a" stroke-width="1.2"/>
+      <text font-weight="500" x="1120" y="278" text-anchor="middle" font-size="17.5" fill="#37d67a">200 OK　收到</text>
+    </g>
+  </g>
+  <circle id="srvPulse" cx="1000" cy="220" r="12" fill="none" stroke="#37d67a" stroke-width="1.6" opacity="0"/>
+
+  <!-- 日志面板 -->
+  <g id="gLog" opacity="0">
+    <rect x="44" y="452" width="290" height="166" rx="12" fill="rgba(255,255,255,0.02)" stroke="#2d3a70" stroke-width="1.2"/>
+    <text x="60" y="474" font-size="18" font-weight="700" fill="#d3dff8">防火墙日志</text>
+    <line x1="60" y1="482" x2="318" y2="482" stroke="#2d3a70"/>
+    <text id="logEmpty" x="60" y="512" font-size="19" fill="#a9b8d8" opacity="0">还没有任何记录</text>
+    <g id="log1" opacity="0"><circle cx="66" cy="502" r="3" fill="#37d67a"/><text x="78" y="506" font-size="19" fill="#e2eaff">PC-A → Web　PERMIT</text></g>
+    <g id="log2" opacity="0"><circle cx="66" cy="528" r="3" fill="#ff5b6e"/><text x="78" y="532" font-size="19" fill="#e2eaff">PC-B → Web　DENY</text></g>
+    <g id="log3" opacity="0"><circle cx="66" cy="554" r="3" fill="#ff5b6e"/><text x="78" y="558" font-size="19" fill="#e2eaff">PC-C → 8.8.8.8　DENY</text></g>
+    <text id="logHint" x="60" y="590" font-size="19" fill="#93a2c9" opacity="0">表尾默认拒绝</text>
+  </g>
+
+  <!-- ACL 规则表 -->
+  <g id="gTable" opacity="0">
+    <rect id="tailBox" x="356" y="584" width="868" height="32" rx="6" fill="rgba(255,91,110,0.10)" stroke="#ff5b6e" stroke-opacity="0.8" stroke-width="1.4" opacity="0"/>
+    <rect x="350" y="432" width="880" height="186" rx="12" fill="rgba(255,255,255,0.025)" stroke="#4fc3f7" stroke-opacity="0.45" stroke-width="1.3"/>
+    <text x="368" y="456" font-size="19" font-weight="700" fill="#eaf2ff">ACL 规则表</text>
+    <text font-weight="500" x="1202" y="456" text-anchor="end" font-size="15" fill="#c2d0f0">匹配顺序：从上往下 · 首条命中即生效</text>
+    <text font-weight="600" x="374" y="477" font-size="17" fill="#bccdf0">#</text>
+    <text font-weight="600" x="404" y="477" font-size="17" fill="#bccdf0">动作</text>
+    <text font-weight="600" x="492" y="477" font-size="17" fill="#bccdf0">源地址</text>
+    <text font-weight="600" x="700" y="477" font-size="17" fill="#bccdf0">目的地址</text>
+    <text font-weight="500" id="tailNote" x="394" y="607" font-size="15.5" font-weight="500" fill="#c4d2ef">⑤ 隐含规则（表尾）：deny any → any　—— 没写明放行的，一律拒绝</text>
+  </g>
+
+  <!-- 小结 -->
+  <g id="gSum" opacity="0">
+    <text x="640" y="250" text-anchor="middle" font-size="27" font-weight="900" fill="#eaf2ff">ACL 的四个要点</text>
+    <g id="sum1" opacity="0">
+      <rect x="150" y="300" width="230" height="86" rx="12" fill="rgba(79,195,247,0.07)" stroke="#4fc3f7" stroke-opacity="0.6"/>
+      <text x="265" y="336" text-anchor="middle" font-size="21" font-weight="700" fill="#4fc3f7">从上往下逐条比</text>
+      <text font-weight="500" x="265" y="360" text-anchor="middle" font-size="17.5" fill="#d3dff8">有顺序，不是并行</text>
+    </g>
+    <g id="sum2" opacity="0">
+      <rect x="405" y="300" width="230" height="86" rx="12" fill="rgba(255,213,79,0.07)" stroke="#ffd54f" stroke-opacity="0.6"/>
+      <text x="520" y="336" text-anchor="middle" font-size="21" font-weight="700" fill="#ffd54f">首条命中即生效</text>
+      <text font-weight="500" x="520" y="360" text-anchor="middle" font-size="17.5" fill="#d3dff8">命中就停，后面不看了</text>
+    </g>
+    <g id="sum3" opacity="0">
+      <rect x="660" y="300" width="230" height="86" rx="12" fill="rgba(255,91,110,0.07)" stroke="#ff5b6e" stroke-opacity="0.6"/>
+      <text x="775" y="336" text-anchor="middle" font-size="21" font-weight="700" fill="#ff5b6e">表尾默认拒绝</text>
+      <text font-weight="500" x="775" y="360" text-anchor="middle" font-size="17.5" fill="#d3dff8">deny any any 兜底</text>
+    </g>
+    <g id="sum4" opacity="0">
+      <rect x="915" y="300" width="230" height="86" rx="12" fill="rgba(124,92,255,0.07)" stroke="#7c5cff" stroke-opacity="0.6"/>
+      <text x="1030" y="336" text-anchor="middle" font-size="21" font-weight="700" fill="#a78bfa">顺序决定结果</text>
+      <text font-weight="500" x="1030" y="360" text-anchor="middle" font-size="17.5" fill="#d3dff8">宽泛规则别写前面</text>
+    </g>
+    <text id="sumTail" x="640" y="440" text-anchor="middle" font-size="21" fill="#b3c2e6" opacity="0">写 ACL，先想顺序，再想范围</text>
+    <text id="sumNext" x="640" y="486" text-anchor="middle" font-size="22" fill="#ffd54f" opacity="0">接下来，三道题验一验 →</text>
+  </g>
+
+  <!-- 字幕条 -->
+  <!-- 【进阶一】顺序对比 -->
+  <g id="gOrder" opacity="0">
+    <g id="oPanelA">
+      <rect x="76" y="116" width="534" height="340" rx="16" fill="rgba(255,91,110,0.05)" stroke="#ff5b6e" stroke-opacity="0.4" stroke-width="1.4"/>
+      <text x="96" y="146" font-size="20" font-weight="700" fill="#ff5b6e">顺序 A ｜ 宽泛规则写在前</text>
+      <g id="oARow1" opacity="0">
+        <rect x="96" y="158" width="330" height="54" rx="9" fill="rgba(55,214,122,0.10)" stroke="#37d67a" stroke-opacity="0.5" stroke-width="1.2"/>
+        <text x="106" y="176" font-size="16" fill="#b3c2e6">①</text>
+        <rect x="122" y="162" width="78" height="24" rx="12" fill="rgba(55,214,122,0.16)" stroke="#37d67a" stroke-width="1.2"/>
+        <text x="161" y="179" text-anchor="middle" font-size="15" font-weight="700" fill="#4de08c">permit</text>
+        <text font-weight="500" x="208" y="179" font-size="17" fill="#f2f7ff">any → any</text>
+        <text x="120" y="202" font-size="16" fill="#c3d0ec">任意源、任意目的，全部放行</text>
+      </g>
+      <g id="oARow2" opacity="0">
+        <rect x="96" y="220" width="330" height="54" rx="9" fill="rgba(255,91,110,0.10)" stroke="#ff5b6e" stroke-opacity="0.5" stroke-width="1.2"/>
+        <text x="106" y="238" font-size="16" fill="#b3c2e6">②</text>
+        <rect x="122" y="224" width="70" height="24" rx="12" fill="rgba(255,91,110,0.16)" stroke="#ff5b6e" stroke-width="1.2"/>
+        <text x="157" y="241" text-anchor="middle" font-size="15" font-weight="700" fill="#ff8d99">deny</text>
+        <text font-weight="500" x="200" y="241" font-size="16" fill="#f2f7ff">any → 203.0.113.7:80</text>
+        <text x="120" y="264" font-size="16" fill="#c3d0ec">这条本来要拦人，却排在后面</text>
+      </g>
+      <g id="oAPkt" opacity="0">
+        <rect x="96" y="342" width="120" height="40" rx="8" fill="#1b1a3d" stroke="#4fc3f7" stroke-width="1.4"/>
+        <text font-weight="500" x="156" y="367" text-anchor="middle" font-size="17.5" fill="#eaf2ff">B · .50 → :80</text>
+      </g>
+      <g id="oAArrow" opacity="0">
+        <line x1="222" y1="362" x2="272" y2="362" stroke="#4fc3f7" stroke-width="1.6" stroke-dasharray="5 5"/>
+        <path d="M272 362 l-9 -5 v10 z" fill="#4fc3f7"/>
+      </g>
+      <rect id="oAScan" x="92" y="154" width="338" height="62" rx="10" fill="none" stroke="#ffd54f" stroke-width="2" opacity="0" filter="url(#glowGold)"/>
+      <g id="oARes" opacity="0">
+        <rect x="286" y="336" width="300" height="52" rx="10" fill="rgba(255,91,110,0.14)" stroke="#ff5b6e" stroke-width="1.6"/>
+        <text x="302" y="358" font-size="18.5" font-weight="700" fill="#ff5b6e">✗ 放行 —— 但这个人本该被拦</text>
+        <text x="302" y="376" font-size="16" fill="#c9a0a8">首条命中，后面的 deny 从未被执行</text>
+      </g>
+    </g>
+
+    <g id="oPanelB">
+      <rect x="660" y="116" width="534" height="340" rx="16" fill="rgba(55,214,122,0.05)" stroke="#37d67a" stroke-opacity="0.4" stroke-width="1.4"/>
+      <text x="680" y="146" font-size="20" font-weight="700" fill="#37d67a">顺序 B ｜ 先拒绝，再兜底</text>
+      <g id="oBRow1" opacity="0">
+        <rect x="680" y="158" width="330" height="54" rx="9" fill="rgba(255,91,110,0.10)" stroke="#ff5b6e" stroke-opacity="0.5" stroke-width="1.2"/>
+        <text x="690" y="176" font-size="16" fill="#b3c2e6">①</text>
+        <rect x="706" y="162" width="70" height="24" rx="12" fill="rgba(255,91,110,0.16)" stroke="#ff5b6e" stroke-width="1.2"/>
+        <text x="741" y="179" text-anchor="middle" font-size="15" font-weight="700" fill="#ff8d99">deny</text>
+        <text font-weight="500" x="790" y="179" font-size="16" fill="#f2f7ff">any → 203.0.113.7:80</text>
+        <text x="704" y="202" font-size="16" fill="#c3d0ec">把要拦的放最前面</text>
+      </g>
+      <g id="oBRow2" opacity="0">
+        <rect x="680" y="220" width="330" height="54" rx="9" fill="rgba(55,214,122,0.10)" stroke="#37d67a" stroke-opacity="0.5" stroke-width="1.2"/>
+        <text x="690" y="238" font-size="16" fill="#b3c2e6">②</text>
+        <rect x="706" y="224" width="72" height="24" rx="12" fill="rgba(55,214,122,0.16)" stroke="#37d67a" stroke-width="1.2"/>
+        <text x="742" y="241" text-anchor="middle" font-size="15" font-weight="700" fill="#4de08c">permit</text>
+        <text font-weight="500" x="790" y="241" font-size="18" fill="#eaf2ff">any → any</text>
+        <text x="704" y="264" font-size="16" fill="#c3d0ec">其余流量兜底放行</text>
+      </g>
+      <g id="oBPkt" opacity="0">
+        <rect x="680" y="342" width="120" height="40" rx="8" fill="#1b1a3d" stroke="#4fc3f7" stroke-width="1.4"/>
+        <text font-weight="500" x="740" y="374" text-anchor="middle" font-size="17.5" fill="#eaf2ff">B · .50 → :80</text>
+      </g>
+      <g id="oBArrow" opacity="0">
+        <line x1="806" y1="362" x2="856" y2="362" stroke="#37d67a" stroke-width="1.6" stroke-dasharray="5 5"/>
+        <path d="M856 362 l-9 -5 v10 z" fill="#37d67a"/>
+      </g>
+      <rect id="oBScan" x="676" y="154" width="338" height="62" rx="10" fill="none" stroke="#ffd54f" stroke-width="2" opacity="0" filter="url(#glowGold)"/>
+      <g id="oBRes" opacity="0">
+        <rect x="870" y="336" width="300" height="52" rx="10" fill="rgba(55,214,122,0.14)" stroke="#37d67a" stroke-width="1.6"/>
+        <text x="886" y="358" font-size="18.5" font-weight="700" fill="#37d67a">✓ 拒绝 —— 该拦的拦住了</text>
+        <text x="886" y="376" font-size="16" fill="#9fd6b8">首条命中，判定立刻结束</text>
+      </g>
+    </g>
+
+    <g id="oCmpBar" opacity="0">
+      <rect x="150" y="496" width="980" height="48" rx="12" fill="rgba(255,213,79,0.10)" stroke="#ffd54f" stroke-opacity="0.55" stroke-width="1.3"/>
+      <text x="640" y="526" text-anchor="middle" font-size="21" font-weight="700" fill="#ffd54f">同一组规则，只换了顺序 —— 一个放行、一个拒绝</text>
+    </g>
+    <g id="oTip" opacity="0">
+      <text font-weight="500" x="640" y="580" text-anchor="middle" font-size="19.5" fill="#d3dff8">所以：越具体的规则越往前放，越宽泛的兜底规则越往后放</text>
+    </g>
+  </g>
+
+  <!-- 【进阶二】逐字段匹配 -->
+  <g id="gMatch" opacity="0">
+    <text id="mTitle" x="640" y="98" text-anchor="middle" font-size="21" font-weight="700" fill="#eaf2ff" opacity="0">逐字段比对：三项全对才算命中</text>
+    <g id="mPkt">
+      <rect x="150" y="146" width="450" height="272" rx="14" fill="url(#cardFill)" stroke="#4fc3f7" stroke-width="1.6"/>
+      <text x="170" y="174" font-size="19" font-weight="700" fill="#4fc3f7">数据包（来自 PC-B 访客机）</text>
+      <g id="mSrcRow">
+        <rect x="166" y="188" width="418" height="56" rx="9" fill="rgba(79,195,247,0.06)" stroke="#2d3a70" stroke-width="1.1"/>
+        <text font-weight="500" x="184" y="222" font-size="17.5" fill="#b3c2e6">源地址</text>
+        <text id="mSrcVal" x="256" y="222" font-size="21" font-weight="700" fill="#eaf2ff">192.168.1.50</text>
+      </g>
+      <g id="mDstRow">
+        <rect x="166" y="254" width="418" height="56" rx="9" fill="rgba(79,195,247,0.06)" stroke="#2d3a70" stroke-width="1.1"/>
+        <text font-weight="500" x="184" y="288" font-size="17.5" fill="#b3c2e6">目的地址</text>
+        <text x="256" y="288" font-size="21" font-weight="700" fill="#eaf2ff">203.0.113.7</text>
+      </g>
+      <g id="mPortRow">
+        <rect x="166" y="320" width="418" height="56" rx="9" fill="rgba(79,195,247,0.06)" stroke="#2d3a70" stroke-width="1.1"/>
+        <text font-weight="500" x="184" y="354" font-size="17.5" fill="#b3c2e6">协议端口</text>
+        <text x="256" y="354" font-size="21" font-weight="700" fill="#eaf2ff">TCP 80</text>
+      </g>
+    </g>
+
+    <g id="mRule">
+      <rect x="680" y="146" width="450" height="272" rx="14" fill="url(#cardFill)" stroke="#ff5b6e" stroke-width="1.6"/>
+      <text id="mRuleNo" x="700" y="174" font-size="19" font-weight="700" fill="#ff5b6e">规则 ① ｜ deny</text>
+      <g id="mRSrc">
+        <rect x="696" y="188" width="418" height="56" rx="9" fill="rgba(255,91,110,0.06)" stroke="#2d3a70" stroke-width="1.1"/>
+        <text font-weight="500" x="714" y="222" font-size="17.5" fill="#b3c2e6">源地址</text>
+        <text id="mRSrcVal" x="786" y="222" font-size="21" font-weight="700" fill="#eaf2ff">192.168.1.10</text>
+      </g>
+      <g id="mRDst">
+        <rect x="696" y="254" width="418" height="56" rx="9" fill="rgba(255,91,110,0.06)" stroke="#2d3a70" stroke-width="1.1"/>
+        <text font-weight="500" x="714" y="288" font-size="17.5" fill="#b3c2e6">目的地址</text>
+        <text id="mRDstVal" x="786" y="288" font-size="21" font-weight="700" fill="#eaf2ff">any</text>
+      </g>
+      <g id="mRPort">
+        <rect x="696" y="320" width="418" height="56" rx="9" fill="rgba(255,91,110,0.06)" stroke="#2d3a70" stroke-width="1.1"/>
+        <text font-weight="500" x="714" y="354" font-size="17.5" fill="#b3c2e6">协议端口</text>
+        <text id="mRPortVal" x="786" y="354" font-size="21" font-weight="700" fill="#eaf2ff">any</text>
+      </g>
+    </g>
+
+    <g id="mArrow1" opacity="0"><line x1="612" y1="216" x2="668" y2="216" stroke="#ffd54f" stroke-width="1.6" stroke-dasharray="5 5"/><path d="M668 216 l-9 -5 v10 z" fill="#ffd54f"/></g>
+    <g id="mArrow2" opacity="0"><line x1="612" y1="282" x2="668" y2="282" stroke="#ffd54f" stroke-width="1.6" stroke-dasharray="5 5"/><path d="M668 282 l-9 -5 v10 z" fill="#ffd54f"/></g>
+    <g id="mArrow3" opacity="0"><line x1="612" y1="348" x2="668" y2="348" stroke="#ffd54f" stroke-width="1.6" stroke-dasharray="5 5"/><path d="M668 348 l-9 -5 v10 z" fill="#ffd54f"/></g>
+
+    <g id="mMark1" opacity="0"><circle cx="640" cy="216" r="15" fill="#0a0e27" stroke="#ff5b6e" stroke-width="1.6"/><text x="640" y="222" text-anchor="middle" font-size="21" font-weight="900" fill="#ff5b6e">✗</text></g>
+    <g id="mMark2" opacity="0"><circle cx="640" cy="282" r="15" fill="#0a0e27" stroke="#37d67a" stroke-width="1.6"/><text x="640" y="288" text-anchor="middle" font-size="21" font-weight="900" fill="#37d67a">✓</text></g>
+    <g id="mMark3" opacity="0"><circle cx="640" cy="348" r="15" fill="#0a0e27" stroke="#37d67a" stroke-width="1.6"/><text x="640" y="354" text-anchor="middle" font-size="21" font-weight="900" fill="#37d67a">✓</text></g>
+
+    <text id="mLead" x="640" y="470" text-anchor="middle" font-size="20" fill="#c3d0ec" opacity="0">逐项对照：源地址 → 目的地址 → 协议端口</text>
+    <g id="mMiss" opacity="0">
+      <rect x="360" y="452" width="560" height="46" rx="10" fill="rgba(255,91,110,0.10)" stroke="#ff5b6e" stroke-opacity="0.6" stroke-width="1.2"/>
+      <text font-weight="500" x="640" y="480" text-anchor="middle" font-size="19" fill="#ff9aa9">第一项就不匹配 → 整条规则作废，后面两项不再比较</text>
+    </g>
+    <g id="mHit" opacity="0">
+      <rect x="330" y="524" width="620" height="58" rx="12" fill="rgba(55,214,122,0.12)" stroke="#37d67a" stroke-width="1.6"/>
+      <text x="640" y="549" text-anchor="middle" font-size="20" font-weight="700" fill="#37d67a">三项全部匹配 → 命中这条 deny → 立即执行</text>
+      <text x="640" y="570" text-anchor="middle" font-size="19" fill="#9fd6b8">any 是通配：不用写具体值，任意值都算匹配</text>
+    </g>
+  </g>
+
+  <!-- 【进阶三】三个常见坑 -->
+  <g id="gPit" opacity="0">
+    <text x="640" y="98" text-anchor="middle" font-size="21" font-weight="700" fill="#eaf2ff">最容易写错的三个坑</text>
+    <g id="pCard1">
+      <rect x="70" y="126" width="372" height="360" rx="14" fill="url(#cardFill)" stroke="#ff5b6e" stroke-width="1.6"/>
+      <circle cx="104" cy="162" r="15" fill="rgba(255,91,110,0.16)" stroke="#ff5b6e" stroke-width="1.2"/>
+      <text x="104" y="168" text-anchor="middle" font-size="20" font-weight="900" fill="#ff5b6e">1</text>
+      <text x="130" y="168" font-size="19.5" font-weight="700" fill="#ff9aa9">宽泛 permit 写在前</text>
+      <text font-weight="500" x="92" y="216" font-size="17.5" fill="#cdd8f2">permit any 一旦排在第一行，</text>
+      <text font-weight="500" x="92" y="252" font-size="17.5" fill="#cdd8f2">后面所有 deny 都不会被读到，</text>
+      <text font-weight="500" x="92" y="288" font-size="17.5" fill="#cdd8f2">等于整张表失效，只剩下一句</text>
+      <text font-weight="500" x="92" y="324" font-size="17.5" fill="#cdd8f2">“全部放行”。</text>
+      <rect x="88" y="400" width="336" height="38" rx="19" fill="rgba(55,214,122,0.12)" stroke="#37d67a" stroke-width="1.2"/>
+      <text x="256" y="421" text-anchor="middle" font-size="18.5" font-weight="500" fill="#4de08c">改法：细规则在上，兜底放下</text>
+    </g>
+    <g id="pCard2">
+      <rect x="454" y="126" width="372" height="360" rx="14" fill="url(#cardFill)" stroke="#ff9f43" stroke-width="1.6"/>
+      <circle cx="488" cy="162" r="15" fill="rgba(255,159,67,0.16)" stroke="#ff9f43" stroke-width="1.2"/>
+      <text x="488" y="168" text-anchor="middle" font-size="20" font-weight="900" fill="#ff9f43">2</text>
+      <text x="514" y="168" font-size="19.5" font-weight="700" fill="#ffc48f">以为“没写就放行”</text>
+      <text font-weight="500" x="476" y="216" font-size="17.5" fill="#cdd8f2">表尾其实藏了一条</text>
+      <text font-weight="500" x="476" y="252" font-size="17.5" fill="#cdd8f2">deny any any，</text>
+      <text font-weight="500" x="476" y="288" font-size="17.5" fill="#cdd8f2">没被明确放行的流量一律丢掉，</text>
+      <text font-weight="500" x="476" y="324" font-size="17.5" fill="#cdd8f2">不是默认通。</text>
+      <rect x="472" y="400" width="336" height="38" rx="19" fill="rgba(55,214,122,0.12)" stroke="#37d67a" stroke-width="1.2"/>
+      <text x="640" y="421" text-anchor="middle" font-size="18.5" font-weight="500" fill="#4de08c">改法：放行要写出来，别靠默认</text>
+    </g>
+    <g id="pCard3">
+      <rect x="838" y="126" width="372" height="360" rx="14" fill="url(#cardFill)" stroke="#a78bfa" stroke-width="1.6"/>
+      <circle cx="872" cy="162" r="15" fill="rgba(167,139,250,0.16)" stroke="#a78bfa" stroke-width="1.2"/>
+      <text x="872" y="168" text-anchor="middle" font-size="20" font-weight="900" fill="#a78bfa">3</text>
+      <text x="898" y="168" font-size="19.5" font-weight="700" fill="#c9b6ff">方向放错</text>
+      <text font-weight="500" x="860" y="216" font-size="17.5" fill="#cdd8f2">规则挂在进方向，拦的却是回程，</text>
+      <text font-weight="500" x="860" y="252" font-size="17.5" fill="#cdd8f2">出去的包照样放行，</text>
+      <text font-weight="500" x="860" y="288" font-size="17.5" fill="#cdd8f2">该管的没管住，</text>
+      <text font-weight="500" x="860" y="324" font-size="17.5" fill="#cdd8f2">规则写了等于白写。</text>
+      <rect x="856" y="400" width="336" height="38" rx="19" fill="rgba(55,214,122,0.12)" stroke="#37d67a" stroke-width="1.2"/>
+      <text x="1024" y="421" text-anchor="middle" font-size="18.5" font-weight="500" fill="#4de08c">改法：拦出去，就挂在出方向</text>
+    </g>
+    <g id="pTip" opacity="0">
+      <rect x="220" y="512" width="840" height="46" rx="12" fill="rgba(255,213,79,0.10)" stroke="#ffd54f" stroke-opacity="0.6" stroke-width="1.2"/>
+      <text font-weight="500" x="640" y="540" text-anchor="middle" font-size="19" fill="#ffe9a8">三条都指向同一件事：ACL 是一张自上而下读、逐条比对、首条命中即停的表</text>
+    </g>
+  </g>
+
+  <!-- 过渡桥 -->
+  <g id="gBridge" opacity="0">
+    <rect x="300" y="228" width="680" height="188" rx="20" fill="url(#cardFill)" stroke="#ffd54f" stroke-opacity="0.55" stroke-width="1.6"/>
+    <text x="640" y="288" text-anchor="middle" font-size="29" font-weight="900" fill="#ffd54f">接下来：三道随堂题</text>
+    <text x="640" y="326" text-anchor="middle" font-size="20" fill="#d3dff8">带着刚才那四条要点，一题一题过</text>
+    <g id="qb1" opacity="0">
+      <rect x="386" y="352" width="158" height="34" rx="17" fill="rgba(79,195,247,0.10)" stroke="#4fc3f7" stroke-opacity="0.55"/>
+      <text font-weight="500" x="465" y="374" text-anchor="middle" font-size="18.5" fill="#9fd8ff">① 匹配顺序</text>
+    </g>
+    <g id="qb2" opacity="0">
+      <rect x="561" y="352" width="158" height="34" rx="17" fill="rgba(255,213,79,0.10)" stroke="#ffd54f" stroke-opacity="0.55"/>
+      <text font-weight="500" x="640" y="374" text-anchor="middle" font-size="18.5" fill="#ffe9a8">② 隐含规则</text>
+    </g>
+    <g id="qb3" opacity="0">
+      <rect x="736" y="352" width="158" height="34" rx="17" fill="rgba(55,214,122,0.10)" stroke="#37d67a" stroke-opacity="0.55"/>
+      <text font-weight="500" x="815" y="374" text-anchor="middle" font-size="18.5" fill="#9fe3b7">③ 写法陷阱</text>
+    </g>
+  </g>
+
+  <!-- 随堂题（脚本生成） -->
+  <g id="gQuiz"></g>
+
+
+  <!-- ⑥ ACL 分方向 -->
+  <g id="gDir" opacity="0">
+    <rect x="266" y="20" width="748" height="48" rx="10" fill="rgba(79,195,247,0.07)" stroke="#4fc3f7" stroke-opacity="0.5"/>
+    <g clip-path="url(#clipHead2)"><rect id="swDir" x="266" y="20" width="160" height="48" rx="10" fill="url(#sweepGrad)" opacity="0"/></g>
+    <text id="hDir" x="640" y="52" text-anchor="middle" font-size="26" font-weight="700" fill="#4fc3f7">② ACL 分方向：去程放行，回程不一定</text>
+
+    <g id="dTopo" opacity="0">
+      <rect x="54" y="150" width="170" height="100" rx="12" fill="#161f45" stroke="#4fc3f7" stroke-opacity="0.7" stroke-width="1.5"/>
+      <text x="139" y="186" text-anchor="middle" font-size="19" font-weight="700" fill="#4fc3f7">PC-A 员工机</text>
+      <text x="139" y="214" text-anchor="middle" font-size="16" fill="#d3dff8">192.168.1.10</text>
+
+      <rect x="360" y="124" width="260" height="164" rx="14" fill="#171233" stroke="#7c5cff" stroke-width="1.6"/>
+      <text x="490" y="170" text-anchor="middle" font-size="21" font-weight="700" fill="#a78bfa">路由器</text>
+      <text x="490" y="252" text-anchor="middle" font-size="15" font-weight="500" fill="#ccd8f2">eth0 内网 ｜ eth1 公网</text>
+      <circle cx="360" cy="200" r="7" fill="#4fc3f7"/>
+      <circle cx="620" cy="200" r="7" fill="#ffd54f"/>
+
+      <rect x="946" y="150" width="180" height="100" rx="12" fill="#1b1a2e" stroke="#ffd54f" stroke-opacity="0.7" stroke-width="1.5"/>
+      <text x="1036" y="186" text-anchor="middle" font-size="19" font-weight="700" fill="#ffd54f">Web 服务器</text>
+      <text x="1036" y="214" text-anchor="middle" font-size="16" fill="#e6edfd">203.0.113.7 : 80</text>
+
+      <line id="dLinkL" x1="224" y1="200" x2="352" y2="200" stroke="#4fc3f7" stroke-width="2" stroke-dasharray="7 6" opacity="0"/>
+      <text x="288" y="176" text-anchor="middle" font-size="15" fill="#9fd8ff" opacity="0" id="dLinkLT">eth0</text>
+      <line id="dLinkR" x1="620" y1="200" x2="938" y2="200" stroke="#ffd54f" stroke-width="2" stroke-dasharray="7 6" opacity="0"/>
+      <text x="806" y="176" text-anchor="middle" font-size="15" fill="#ffe07a" opacity="0" id="dLinkRT">eth1</text>
+    </g>
+
+    <g id="dTableA" opacity="0">
+      <rect x="90" y="330" width="470" height="152" rx="12" fill="rgba(255,255,255,0.025)" stroke="#4fc3f7" stroke-opacity="0.5"/>
+      <text x="108" y="360" font-size="18" font-weight="700" fill="#9fd8ff">eth1 入方向（in）的 ACL</text>
+      <g id="dRowA1" opacity="0">
+        <rect x="106" y="376" width="438" height="40" rx="8" fill="rgba(255,255,255,0.03)" stroke="#2d3a70"/>
+        <rect x="116" y="384" width="86" height="24" rx="12" fill="rgba(55,214,122,0.16)" stroke="#37d67a" stroke-width="1.2"/>
+        <text x="159" y="401" text-anchor="middle" font-size="15" font-weight="700" fill="#4de08c">permit</text>
+        <text x="214" y="401" font-size="16" fill="#eaf2ff">192.168.1.0/24 → any</text>
+      </g>
+      <g id="dRowA2" opacity="0">
+        <rect x="106" y="424" width="438" height="40" rx="8" fill="rgba(255,91,110,0.08)" stroke="#ff5b6e" stroke-opacity="0.6"/>
+        <rect x="116" y="432" width="70" height="24" rx="12" fill="rgba(255,91,110,0.16)" stroke="#ff5b6e" stroke-width="1.2"/>
+        <text x="151" y="449" text-anchor="middle" font-size="15" font-weight="700" fill="#ff8d99">deny</text>
+        <text x="198" y="449" font-size="16" fill="#ffb3bd">any → any（表尾隐含）</text>
+      </g>
+    </g>
+
+    <g id="dTableB" opacity="0">
+      <rect x="720" y="330" width="470" height="152" rx="12" fill="rgba(255,255,255,0.025)" stroke="#37d67a" stroke-opacity="0.5"/>
+      <text x="738" y="360" font-size="18" font-weight="700" fill="#4de08c">eth1 出方向（out）的 ACL</text>
+      <text x="955" y="420" text-anchor="middle" font-size="21" font-weight="700" fill="#8fe8b4">未配置 → 全部放行</text>
+      <g id="dResB" opacity="0">
+        <rect x="858" y="436" width="196" height="32" rx="16" fill="rgba(55,214,122,0.14)" stroke="#37d67a" stroke-width="1.3"/>
+        <text x="956" y="458" text-anchor="middle" font-size="16" font-weight="700" fill="#4de08c">✓ 直接通过</text>
+      </g>
+    </g>
+
+    <rect id="dScanA" x="102" y="372" width="446" height="46" rx="9" fill="none" stroke="#ffd54f" stroke-width="2.2" opacity="0"/>
+    <rect id="dScanA2" x="102" y="420" width="446" height="46" rx="9" fill="none" stroke="#ffd54f" stroke-width="2.2" opacity="0"/>
+
+    <g id="dX" opacity="0">
+      <circle cx="628" cy="200" r="18" fill="rgba(255,91,110,0.2)" stroke="#ff5b6e" stroke-width="2"/>
+      <text x="628" y="208" text-anchor="middle" font-size="20" font-weight="900" fill="#ff5b6e">✗</text>
+    </g>
+
+    <g id="dPcBad" opacity="0">
+      <rect x="54" y="258" width="170" height="34" rx="10" fill="rgba(255,91,110,0.16)" stroke="#ff5b6e" stroke-width="1.3"/>
+      <text x="139" y="281" text-anchor="middle" font-size="17" font-weight="700" fill="#ff8d99">✗ 页面打不开</text>
+    </g>
+
+    <g id="dTip" opacity="0">
+      <rect x="150" y="524" width="980" height="62" rx="12" fill="rgba(255,213,79,0.10)" stroke="#ffd54f" stroke-opacity="0.7" stroke-width="1.3"/>
+      <text x="640" y="563" text-anchor="middle" font-size="23" font-weight="700" fill="#ffe9a8">ACL 是无状态的：去程放行 ≠ 回程放行，两个方向各写一条</text>
+    </g>
+  </g>
+
+  <!-- 收尾 -->
+  <g id="gEnd" opacity="0">
+    <text x="640" y="264" text-anchor="middle" font-size="48" font-weight="900" fill="#ffd54f">测验完成 3 / 3</text>
+    <text x="640" y="314" text-anchor="middle" font-size="23" fill="#d3dff8">这三题，把 ACL 的三条规矩都问到了</text>
+    <g id="qe1" opacity="0">
+      <rect x="286" y="360" width="212" height="54" rx="12" fill="rgba(79,195,247,0.07)" stroke="#4fc3f7" stroke-opacity="0.6"/>
+      <text x="392" y="393" text-anchor="middle" font-size="21" fill="#4fc3f7">① 从上往下比</text>
+    </g>
+    <g id="qe2" opacity="0">
+      <rect x="534" y="360" width="212" height="54" rx="12" fill="rgba(255,213,79,0.07)" stroke="#ffd54f" stroke-opacity="0.6"/>
+      <text x="640" y="393" text-anchor="middle" font-size="21" fill="#ffd54f">② 首条命中即停</text>
+    </g>
+    <g id="qe3" opacity="0">
+      <rect x="782" y="360" width="212" height="54" rx="12" fill="rgba(55,214,122,0.07)" stroke="#37d67a" stroke-opacity="0.6"/>
+      <text x="888" y="393" text-anchor="middle" font-size="21" fill="#37d67a">③ 表尾默认拒绝</text>
+    </g>
+    <text id="qeTail" x="640" y="466" text-anchor="middle" font-size="22" fill="#b3c2e6" opacity="0">有顺序、有兜底，这就是 ACL 的判定逻辑</text>
+  </g>
+
+  <g id="gSegTag">
+    <text id="segTagTxt" x="1246" y="46" text-anchor="end" font-size="15" font-weight="500" fill="#93a2c9">原理 1 / 9</text>
+    <rect x="1106" y="56" width="140" height="3" rx="1.5" fill="#1b2447"/>
+    <rect id="segTagBar" x="1106" y="56" width="0" height="3" rx="1.5" fill="#4fc3f7" opacity="0.9"/>
+  </g>
+
+  <rect id="xMask" x="0" y="0" width="1280" height="632" fill="#0a0e27" opacity="0" pointer-events="none"/>
+  <g id="subBar">
+    <rect x="0" y="638" width="1280" height="82" fill="url(#subMask)"/>
+    <line x1="0" y1="639" x2="1280" y2="639" stroke="#1e2750" stroke-opacity="0.85"/>
+    <text id="subText" x="640" y="693" text-anchor="middle" font-size="26" font-weight="500" fill="#eaf2ff"></text>
+  </g>
+  <g id="fxG">
+    <circle id="rp1" r="0" cx="0" cy="0" fill="none" stroke="#ffd54f" stroke-width="2.4" opacity="0"/>
+    <circle id="rp2" r="0" cx="0" cy="0" fill="none" stroke="#37d67a" stroke-width="2" opacity="0"/>
+  </g>
+
+</svg>
+
+<div id="controls">
+  <button id="playBtn">▶</button>
+  <div id="progress"><div id="progressFill"></div></div>
+  <div id="timeLabel">00:00 / 07:04</div>
+</div>
+</div>
+<div id="tip">整段连播：原理 5:03 → 三道随堂题 → 收尾；空格键暂停 / 继续</div>
+
+<script>
+(function(){
+"use strict";
+var NS="http://www.w3.org/2000/svg";
+var FPS=30, TOTAL=11841, TOTAL_NEW=12729, SCALE=1.22, QOFF=8241, SEG=1100,
+    T_DIR=1244, T_MAIN=2144, T_ORD=5292, T_MAT=6592, T_PIT=7552, T_BRIDGE=8111;
+var $=function(id){return document.getElementById(id);};
+function clamp01(v){return v<0?0:(v>1?1:v);}
+function ease(t){t=clamp01(t);return t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}
+function lerp(a,b,t){return a+(b-a)*t;}
+function win(f,a,b,d){d=d||40;if(f<a||f>=b)return 0;var inR=ease(clamp01((f-a)/d));var outR=1-ease(clamp01((f-(b-d))/d));return Math.min(inR,outR);}
+function flashAt(f,t,d){if(f<t||f>t+d)return 0;var p=(f-t)/d;return Math.sin(p*Math.PI);}
+function so(id,v){var e=$(id);if(e)e.setAttribute("opacity",Math.max(0,Math.min(1,v)).toFixed(3));}
+function el(tag,attrs){var e=document.createElementNS(NS,tag);for(var k in attrs)e.setAttribute(k,attrs[k]);return e;}
+
+/* 折线路径 */
+function mkPath(pts){
+  var segs=[],total=0;
+  for(var i=1;i<pts.length;i++){
+    var a=pts[i-1],b=pts[i];
+    var L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    segs.push({a:a,b:b,len:L,acc:total});total+=L;
+  }
+  return {len:total,at:function(t){
+    var d=clamp01(t)*total;
+    for(var i=0;i<segs.length;i++){
+      var s=segs[i];
+      if(d<=s.acc+s.len||i===segs.length-1){
+        var r=s.len?((d-s.acc)/s.len):0;r=clamp01(r);
+        return [lerp(s.a[0],s.b[0],r),lerp(s.a[1],s.b[1],r)];
+      }
+    }
+    var last=segs[segs.length-1];return [last.b[0],last.b[1]];
+  }};
+}
+
+/* 报文 */
+function mkPacket(w,h,fs){
+  var g=el("g",{opacity:"0"});
+  $("pktLayer").appendChild(g);
+  var rect=el("rect",{x:-w/2,y:-h/2,width:w,height:h,rx:8,fill:"rgba(79,195,247,0.12)",stroke:"#4fc3f7","stroke-width":"1.5"});
+  var txt=el("text",{x:0,y:6,"font-size":String(fs||15),"text-anchor":"middle",fill:"#eaf2ff"});
+  g.appendChild(rect);g.appendChild(txt);
+  return {
+    g:g,rect:rect,txt:txt,
+    set:function(x,y){g.setAttribute("transform","translate("+x.toFixed(1)+","+y.toFixed(1)+")");},
+    op:function(v){g.setAttribute("opacity",Math.max(0,Math.min(1,v)).toFixed(3));},
+    paint:function(f,s,tc){rect.setAttribute("fill",f);rect.setAttribute("stroke",s);txt.setAttribute("fill",tc);},
+    label:function(s){if(txt.textContent!==s)txt.textContent=s;}
+  };
+}
+
+var P_BLUE=["rgba(79,195,247,0.14)","#4fc3f7","#eaf2ff"];
+var P_GREEN=["rgba(55,214,122,0.15)","#37d67a","#d9ffe9"];
+var P_RED=["rgba(255,91,110,0.18)","#ff5b6e","#ffd9de"];
+var P_GOLD=["rgba(255,213,79,0.14)","#ffd54f","#fff3cf"];
+var P_GRAY=["rgba(150,165,200,0.10)","#b3c2e6","#e6edfd"];
+
+var pk1=mkPacket(120,32,14);
+var pk2=mkPacket(120,32,14);
+var pk3=mkPacket(120,32,14);
+var pkGhost=mkPacket(120,32,14);
+var pkTail=mkPacket(126,32,13.5);
+
+/* 路径 */
+var pathAtoFw=mkPath([[274,208],[258,236],[288,244]]);
+var pathBtoFw=mkPath([[274,296],[286,252],[288,244]]);
+var pathCtoFw=mkPath([[274,384],[276,300],[288,244]]);
+var pathThrough1=mkPath([[288,244],[440,240],[560,232],[988,222]]);
+var pathBackB=mkPath([[288,244],[286,262],[274,296]]);
+var ghostPath=mkPath([[274,296],[440,244],[640,234],[988,226]]);
+
+/* 规则行 */
+var ROWS=[
+  {no:"1",act:"permit",src:"192.168.1.10",dst:"any",note:"员工机可上网",y:486},
+  {no:"2",act:"deny",src:"192.168.1.50",dst:"any",note:"访客一律禁止",y:514},
+  {no:"3",act:"permit",src:"any",dst:"203.0.113.7:80",note:"只放行 Web 访问",y:542},
+  {no:"4",act:"deny",src:"any",dst:"203.0.113.7:22",note:"禁 SSH 远程管理",y:570}
+];
+var rowEls=[];
+ROWS.forEach(function(r,i){
+  var g=el("g",{opacity:"0"});
+  var box=el("rect",{x:358,y:r.y,width:866,height:26,rx:6,fill:"rgba(255,255,255,0.025)",stroke:"#2d3a70","stroke-width":"1.1"});
+  var no=el("text",{x:374,y:r.y+18,"font-size":"16",fill:"#bccdf0"});no.textContent=r.no;
+  var actBg=el("rect",{x:398,y:r.y+4,width:70,height:18,rx:9,fill:r.act==="permit"?"rgba(55,214,122,0.14)":"rgba(255,91,110,0.14)",stroke:r.act==="permit"?"#37d67a":"#ff5b6e","stroke-width":"1"});
+  var act=el("text",{x:433,y:r.y+17,"font-size":"14.5","text-anchor":"middle",fill:r.act==="permit"?"#37d67a":"#ff5b6e"});act.textContent=r.act;
+  var src=el("text",{x:492,y:r.y+18,"font-size":"16.5",fill:"#f0f5ff"});src.textContent=r.src;
+  var dst=el("text",{x:700,y:r.y+18,"font-size":"16.5",fill:"#f0f5ff"});dst.textContent=r.dst;
+  var note=el("text",{x:960,y:r.y+18,"font-size":"16","font-weight":"500",fill:"#c2d0ef"});note.textContent=r.note;
+  var mark=el("text",{x:1200,y:r.y+18,"font-size":"16","text-anchor":"end",fill:"#ffd54f",opacity:"0"});
+  g.appendChild(box);g.appendChild(no);g.appendChild(actBg);g.appendChild(act);g.appendChild(src);g.appendChild(dst);g.appendChild(note);g.appendChild(mark);
+  $("gTable").appendChild(g);
+  rowEls.push({g:g,box:box,mark:mark,actBg:actBg});
+});
+
+/* 状态徽标（防火墙上方） */
+var statusG=el("g",{id:"statusG",opacity:"0"});
+var statusRect=el("rect",{x:352,y:96,width:176,height:26,rx:13,fill:"rgba(55,214,122,0.16)",stroke:"#37d67a","stroke-width":"1.3"});
+var statusTxt=el("text",{x:440,y:114,"font-size":"15","font-weight":"600","text-anchor":"middle",fill:"#4de08c"});
+statusG.appendChild(statusRect);statusG.appendChild(statusTxt);
+$("stage").appendChild(statusG);
+
+/* 红色叉 */
+var xMark=el("g",{id:"xMark",opacity:"0"});
+xMark.appendChild(el("line",{x1:344,y1:246,x2:370,y2:272,stroke:"#ff5b6e","stroke-width":"4.4","stroke-linecap":"round"}));
+xMark.appendChild(el("line",{x1:370,y1:246,x2:344,y2:272,stroke:"#ff5b6e","stroke-width":"4.4","stroke-linecap":"round"}));
+$("stage").appendChild(xMark);
+
+/* 无规则提示 */
+var noRuleChip=el("g",{id:"noRuleChip",opacity:"0"});
+noRuleChip.appendChild(el("rect",{x:352,y:96,width:176,height:26,rx:13,fill:"rgba(255,213,79,0.14)",stroke:"#ffd54f","stroke-width":"1.2"}));
+var noRuleTxt=el("text",{x:440,y:114,"font-size":"15","font-weight":"600","text-anchor":"middle",fill:"#ffe07a"});noRuleTxt.textContent="规则表为空 → 全放行";
+noRuleChip.appendChild(noRuleTxt);
+$("stage").appendChild(noRuleChip);
+
+/* 顺序错误提示 */
+var orderChip=el("g",{id:"orderChip",opacity:"0"});
+orderChip.appendChild(el("rect",{x:356,y:394,width:850,height:26,rx:13,fill:"rgba(255,91,110,0.12)",stroke:"#ff5b6e","stroke-width":"1.2","stroke-dasharray":"7 6"}));
+var orderTxt=el("text",{x:781,y:412,"font-size":"15","font-weight":"500","text-anchor":"middle",fill:"#ff9aa6"});orderTxt.textContent="反过来写：permit any 放第一行 → 后面的 deny 永远走不到，等于没写";
+orderChip.appendChild(orderTxt);
+$("stage").insertBefore(orderChip,$("subBar"));
+
+/* 扫描线 */
+var scanLine=el("rect",{x:356,y:486,width:870,height:26,rx:6,fill:"none",stroke:"#ffd54f","stroke-width":"1.8",opacity:"0","filter":"url(#glowGold)"});
+$("stage").insertBefore(scanLine,$("subBar"));
+
+/* 字幕 */
+var SUBS=[
+  [0,112,"同学们好，这一节我们讲 ACL——访问控制列表。"],
+  [119,279,"名字听着抽象，其实就是防火墙里那张“谁能过、谁不能过”的名单。"],
+  [287,416,"名单怎么读、怎么判，直接决定了这道门守不守得住。"],
+  [424,554,"这节课我们把这张名单从读法到命中，完整走一遍。"],
+  [564,670,"先看场景：左下是办公室内网的三台电脑。"],
+  [678,855,"员工机 PC-A，地址 192.168.1.10；访客机 PC-B，地址 .50；"],
+  [863,987,"还有管理机 PC-C，地址 .99，平时只有管理员在用。"],
+  [994,1136,"中间这台是防火墙，内网进出的流量都必须从它这里过。"],
+  [1144,1280,"右边是内网里的 Web 服务器，大家真正要访问的是它。"],
+  [1287,1423,"现在注意：防火墙里一条规则都没有，等于门口不设岗。"],
+  [1433,1545,"先说一件事：ACL 是挂在接口上的，还分方向。"],
+  [1553,1670,"同一个口，进和出，查的很可能是两张不同的表。"],
+  [1678,1796,"路由器有两个口：eth0 朝内网，eth1 朝公网。"],
+  [1804,1915,"管理员只在 eth1 的入方向放行内网网段。"],
+  [1923,2005,"PC-A 的包从 eth0 进，转发出去。"],
+  [2012,2124,"出方向没配 ACL，全部放行，请求到了服务器。"],
+  [2132,2255,"服务器回包，源地址变成 203.0.113.7。"],
+  [2263,2369,"这个包从 eth1 进来，要查入方向那张表。"],
+  [2377,2464,"第一条要求源是内网段，它对不上。"],
+  [2472,2560,"继续比到表尾那条 deny，包被丢掉。"],
+  [2567,2691,"所以 ACL 是无状态的：去程放行，回程得另写一条。"],
+  [2702,2807,"方向说清楚了，再回到门口这张表来看看。"],
+  [2815,2939,"现在表是空的：闸门来回滑开，包直接就穿过去了。"],
+  [2946,3076,"也就是说，没规则就是全部放行，访客也能随便进出。"],
+  [3084,3213,"方便是方便，但安全性基本为零，谁都能碰到服务器。"],
+  [3221,3363,"所以我们需要的不是全开，而是按规则开，这就轮到 ACL。"],
+  [3371,3524,"ACL 的本质是一张有顺序的表，每行写清谁能来、去哪、放不放。"],
+  [3532,3632,"动作只有两种：permit 放行，deny 拒绝。"],
+  [3639,3775,"匹配方式很死板：永远从第一条开始，一条一条往下比。"],
+  [3783,3912,"现在员工机 PC-A 要访问服务器，包先飞到门口停住。"],
+  [3920,4050,"门口有一台检查器，从规则表第一条开始逐条对照。"],
+  [4058,4211,"第一条要求源地址 192.168.1.10，正好对上，比中。"],
+  [4219,4373,"第一条是 permit，命中就立刻生效，后面的规则不再往下看。"],
+  [4380,4474,"闸门上下分开，包变绿，顺利穿了过去。"],
+  [4482,4575,"服务器回了个 200 OK，页面拿到了。"],
+  [4583,4701,"换访客机 PC-B，地址 .50，包又来到同一个门口。"],
+  [4709,4796,"第一条比源地址，对不上，打叉，跳过。"],
+  [4804,4892,"继续比第二条，访客地址正好匹配。"],
+  [4899,5029,"第二条是 deny，当场拦下，门口亮红叉，包被原路退回。"],
+  [5037,5178,"注意整个判定只花了一次比对：命中即停，绝不回头再看。"],
+  [5186,5310,"每次判定都会写进日志：谁、要去哪、放行还是拒绝。"],
+  [5318,5459,"再看管理机 PC-C，它要访问一个规则里根本没写的地址。"],
+  [5467,5591,"四条规则要一条一条比过去，先看源地址对不对。"],
+  [5598,5692,"第一条、第二条，都对不上，继续往下比。"],
+  [5700,5841,"四条全落空，红框圈出来的，就是表尾那条看不见的规则。"],
+  [5849,6021,"它叫 deny any any：源任意、目的任意，一律拒绝，没被放行的一律丢弃。"],
+  [6031,6181,"四句话里，最容易被忽略的是顺序，单独拎出来看。"],
+  [6181,6331,"同样两条规则，只调换位置，一条流量的命运就完全不同。"],
+  [6331,6471,"左边这张表：permit any 写在第一行，deny 反而在后面。"],
+  [6471,6611,"访客的包一到，第一条就命中，直接被放行。"],
+  [6611,6771,"可这条流量本来该被拒，宽泛规则把后面那条细规则彻底盖住了。"],
+  [6771,6911,"右边这张表：把 deny 提到第一行，顺序反过来。"],
+  [6911,7051,"同一个访客的包，第一条就命中拒绝，当场被拦下。"],
+  [7051,7191,"结论很清楚：从上往下读，谁先命中，谁说了算。"],
+  [7191,7331,"也就是说，细的 deny 放前面，宽泛的 permit 放最后。"],
+  [7342,7482,"接下来把一次判定拆开，看看到底在比什么。"],
+  [7482,7642,"一个包带着三样东西：源地址、目的地址、协议和端口。"],
+  [7642,7782,"规则里写的也是这三样，要一项一项对照。"],
+  [7782,7922,"先比源地址：包是 .50，规则写 .10，第一项就对不上。"],
+  [7922,8062,"只要有一项不符，整条规则就作废，后面两项不用再比。"],
+  [8062,8182,"换第二条规则，源地址 .50，这一项对上了。"],
+  [8182,8302,"目的和端口都写 any，三项全对，这才叫命中。"],
+  [8312,8388,"还有三个最容易写错的地方。"],
+  [8396,8537,"第一，宽泛的 permit 写在前面，后面的 deny 永远轮不到。"],
+  [8545,8681,"第二，以为没写就是放行，忘了表尾那条 deny any any。"],
+  [8688,8812,"第三，方向放错，拦的变成回程，出去的路反而通了。"],
+  [8820,8901,"这三处不踩，规则就基本写对了。"],
+  [8912,9024,"原理讲到这儿，接下来用三道题把它落一落。"],
+  [9031,9119,"每题先听清选项，再一起揭晓答案。"],
+  [9129,9189,"第一题。"],
+  [9189,9379,"ACL 规则匹配的顺序是？"],
+  [9379,9539,"A，从下往上逐条匹配。"],
+  [9539,9699,"B，从上往下逐条匹配，首条命中就停止。"],
+  [9699,9859,"C，三条规则同时比对，谁先返回看谁。"],
+  [9859,9969,"正确答案是 B。"],
+  [9969,10089,"规则有先后顺序：从第一条比，命中就生效，"],
+  [10089,10229,"后面的规则不再参与判断，所以顺序写错会直接影响结果。"],
+  [10229,10289,"第二题。"],
+  [10289,10479,"ACL 表尾那条隐含的默认规则是什么？"],
+  [10479,10639,"A，permit any any，全部放行。"],
+  [10639,10799,"B，deny any any，默认拒绝。"],
+  [10799,10959,"C，没有隐含规则，没匹配就放行。"],
+  [10959,11069,"正确答案是 B。"],
+  [11069,11189,"列表末尾藏着一条看不见的 deny any any，"],
+  [11189,11329,"意思是：没被明确放行的流量，一律丢弃。"],
+  [11329,11389,"第三题。"],
+  [11389,11579,"下面哪种写法最容易出问题？"],
+  [11579,11739,"A，把宽泛的 permit any 写在表头第一行。"],
+  [11739,11899,"B，把最具体的规则写在前面。"],
+  [11899,12059,"C，每条规则都写清源地址和目的地址。"],
+  [12059,12169,"正确答案是 A。"],
+  [12169,12289,"permit any 写在最前面，后面的 deny 就全被吃掉，"],
+  [12289,12429,"因为首条命中就停，宽泛的规则应该放到表尾。"],
+  [12429,12729,"三道题就到这里，把规则表从上往下再走一遍，就真记住了。"],
+];
+var NODES=[
+[0,0],
+[119,150],
+[286,300],
+[424,410],
+[553,512],
+[564,512],
+[677,640],
+[863,762],
+[994,882],
+[1143,1000],
+[1287,1122],
+[1422,1244],
+[1433,1244],
+[1552,1314],
+[1678,1394],
+[1803,1474],
+[1922,1554],
+[2012,1634],
+[2131,1714],
+[2263,1794],
+[2376,1884],
+[2472,1974],
+[2567,2064],
+[2691,2144],
+[2701,2144],
+[2814,2226],
+[2946,2346],
+[3083,2466],
+[3221,2586],
+[3370,2706],
+[3531,2826],
+[3639,2902],
+[3782,3023],
+[3920,3160],
+[4057,3300],
+[4218,3440],
+[4380,3582],
+[4481,3670],
+[4583,3755],
+[4708,3900],
+[4803,4042],
+[4899,4182],
+[5036,4320],
+[5186,4460],
+[5317,4633],
+[5466,4772],
+[5598,4900],
+[5699,4999],
+[5849,5146],
+[6020,5292],
+[6031,5292],
+[6181,5442],
+[6331,5592],
+[6471,5732],
+[6611,5872],
+[6771,6032],
+[6911,6172],
+[7051,6312],
+[7191,6452],
+[7331,6592],
+[7341,6592],
+[7481,6732],
+[7641,6892],
+[7781,7032],
+[7921,7172],
+[8061,7312],
+[8181,7432],
+[8301,7552],
+[8312,7552],
+[8395,7682],
+[8544,7802],
+[8688,7922],
+[8819,8042],
+[8901,8111],
+[8911,8111],
+[9031,8183],
+[9118,8241],
+[9129,8241],
+[9189,8301],
+[9379,8491],
+[9539,8651],
+[9699,8811],
+[9859,8971],
+[9969,9081],
+[10089,9201],
+[10229,9341],
+[10289,9401],
+[10479,9591],
+[10639,9751],
+[10799,9911],
+[10959,10071],
+[11069,10181],
+[11189,10301],
+[11329,10441],
+[11389,10501],
+[11579,10691],
+[11739,10851],
+[11899,11011],
+[12059,11171],
+[12169,11281],
+[12289,11401],
+[12429,11541],
+[12729,11841]
+];
+
+var lastSub=-1;
+
+function gateOpen(v){
+  var d=v*30;
+  $("gateL").setAttribute("y",(200-d).toFixed(1));
+  $("gateR").setAttribute("y",(238+d).toFixed(1));
+  $("gateL").setAttribute("opacity",(1-v*0.75).toFixed(2));
+  $("gateR").setAttribute("opacity",(1-v*0.75).toFixed(2));
+}
+
+function hideNew(){ so("gOrder",0); so("gMatch",0); so("gPit",0); so("gDir",0); }
+function hideOld(){
+  var st=$("stage");
+  for(var i=0;i<st.children.length;i++){
+    var el=st.children[i];
+    if(el.tagName.toLowerCase()!=="g") continue;
+    var id=el.id;
+    if(id==="gOrder"||id==="gMatch"||id==="gPit"||id==="gDir"||id==="gBridge"||id==="gQuiz"||id==="gEnd"||id==="subBar"||id==="gSegTag"||id==="gBg"||id==="fxG") continue;
+    el.setAttribute("opacity","0");
+  }
+}
+
+/* 段F：顺序对比（相对帧 0-1300） */
+function drawOrder(L){
+  var a=ease(clamp01((L-25)/60)), b=ease(clamp01((L-55)/60));
+  so("oPanelA",a); $("oPanelA").setAttribute("transform","translate(0,"+((1-a)*24).toFixed(1)+")");
+  so("oPanelB",b); $("oPanelB").setAttribute("transform","translate(0,"+((1-b)*24).toFixed(1)+")");
+  so("oARow1",ease(clamp01((L-55)/45)));
+  so("oARow2",ease(clamp01((L-100)/45)));
+  so("oBRow1",ease(clamp01((L-85)/45)));
+  so("oBRow2",ease(clamp01((L-130)/45)));
+
+  var pa=ease(clamp01((L-300)/70));
+  so("oAPkt",pa); $("oAPkt").setAttribute("transform","translate("+(-(1-pa)*46).toFixed(1)+",0)");
+  so("oAArrow",ease(clamp01((L-395)/40)));
+  var sa=win(L,415,610,25);
+  so("oAScan",0.92*sa);
+  $("oAScan").setAttribute("y",(154+Math.sin(L/7)*2).toFixed(1));
+  so("oARes",win(L,470,1300,25));
+
+  var pb=ease(clamp01((L-740)/70));
+  so("oBPkt",pb); $("oBPkt").setAttribute("transform","translate("+(-(1-pb)*46).toFixed(1)+",0)");
+  so("oBArrow",ease(clamp01((L-850)/40)));
+  var sb=win(L,875,1040,25);
+  so("oBScan",0.92*sb);
+  $("oBScan").setAttribute("y",(154+Math.sin(L/7+1)*2).toFixed(1));
+  so("oBRes",win(L,930,1300,25));
+
+  so("oCmpBar",win(L,1020,1300,30));
+  so("oTip",win(L,1160,1300,30));
+}
+
+/* 段G：逐字段匹配（相对帧 0-960） */
+function drawMatch(L){
+  so("mTitle",ease(clamp01((L-20)/50)));
+  so("mSrcRow",ease(clamp01((L-115)/40)));
+  so("mDstRow",ease(clamp01((L-165)/40))*((L>430&&L<610)?0.32:1));
+  so("mPortRow",ease(clamp01((L-215)/40))*((L>430&&L<610)?0.32:1));
+  var kp=ease(clamp01((L-105)/60));
+  so("mPkt",kp); $("mPkt").setAttribute("transform","translate("+(-(1-kp)*34).toFixed(1)+",0)");
+  var kr=ease(clamp01((L-240)/60));
+  so("mRule",kr); $("mRule").setAttribute("transform","translate("+((1-kr)*34).toFixed(1)+",0)");
+
+  var sw2=(L>=620);
+  $("mRuleNo").textContent = sw2?"规则 ② ｜ deny":"规则 ① ｜ deny";
+  $("mRSrcVal").textContent = sw2?"192.168.1.50":"192.168.1.10";
+  var g2=sw2?1:0;
+  var rowSrc=$("mRSrc").firstElementChild;
+  var hl=(L>=368)?1:0;
+  rowSrc.setAttribute("fill",g2?"rgba(55,214,122,0.16)":(hl?"rgba(255,91,110,0.16)":"rgba(255,91,110,0.05)"));
+  rowSrc.setAttribute("stroke",g2?"#37d67a":(hl?"#ff5b6e":"#2d3a70"));
+  $("mRDst").firstElementChild.setAttribute("stroke",g2?"#37d67a":"#2d3a70");
+  $("mRPort").firstElementChild.setAttribute("stroke",g2?"#37d67a":"#2d3a70");
+
+  so("mLead",win(L,140,430,25));
+  var t1=ease(clamp01((L-380)/40));
+  so("mArrow1",win(L,380,640,25)); so("mMark1",win(L,400,640,25));
+  so("mMiss",win(L,470,760,25));
+  so("mArrow2",ease(clamp01((L-700)/40))); 
+  so("mArrow3",ease(clamp01((L-770)/40)));
+  so("mMark2",ease(clamp01((L-710)/35)));
+  so("mMark3",ease(clamp01((L-780)/35)));
+  so("mHit",win(L,820,960,25));
+}
+
+/* 段H：三个坑（相对帧 0-599） */
+function drawPit(L){
+  var c1=ease(clamp01((L-18)/45)), c2=ease(clamp01((L-62)/45)), c3=ease(clamp01((L-110)/45));
+  so("pCard1",c1); $("pCard1").setAttribute("transform","translate(0,"+((1-c1)*18).toFixed(1)+")");
+  so("pCard2",c2); $("pCard2").setAttribute("transform","translate(0,"+((1-c2)*18).toFixed(1)+")");
+  so("pCard3",c3); $("pCard3").setAttribute("transform","translate(0,"+((1-c3)*18).toFixed(1)+")");
+  so("pTip",win(L,480,600,25));
+}
+
+function drawNew(L){
+  so("gOrder",win(L,0,1300,35)*ease(clamp01((L-4)/36)));
+  so("gMatch",win(L,1300,2260,35)*ease(clamp01((L-1304)/36)));
+  so("gPit",win(L,2260,2890,35)*ease(clamp01((L-2264)/36))*(1-clamp01((L-2795)/25)));
+  if(L<1300) drawOrder(L);
+  else if(L<2260) drawMatch(L-1300);
+  else drawPit(L-2260);
+}
+
+/* ====== 随堂题数据 ====== */
+var QDATA=[
+  {stem:"ACL 规则匹配的顺序是？",
+   opts:["从下往上逐条匹配","从上往下逐条匹配，首条命中就停止","三条规则同时比对，谁先返回看谁"],
+   ans:1,
+   exp:["规则是有先后顺序的：从第一条开始比，命中第一条就生效，","后面的规则不再参与判断，所以顺序写错会直接影响结果。"]},
+  {stem:"ACL 表尾那条隐含的默认规则是什么？",
+   opts:["permit any any，全部放行","deny any any，默认拒绝","没有隐含规则，没匹配就放行"],
+   ans:1,
+   exp:["列表末尾藏着一条看不见的 deny any any，","意思是：没被明确放行的流量，一律丢弃。"]},
+  {stem:"下面哪种写法最容易出问题？",
+   opts:["把宽泛的 permit any 写在表头第一行","把最具体的规则写在前面","每条规则都写清源地址和目的地址"],
+   ans:0,
+   exp:["permit any 一旦写在最前面，后面所有 deny 都被它吃掉了，","因为首条命中就停，宽泛的规则应该放到表尾。"]}
+];
+var QR_ROWY=[250,318,386], QR_LETTER=["A","B","C"];
+
+function tx(x,y,size,fill,content,anchor,weight){
+  var t=el("text",{x:x,y:y,"font-size":size,fill:fill});
+  if(anchor)t.setAttribute("text-anchor",anchor);
+  if(weight)t.setAttribute("font-weight",weight);
+  t.textContent=content;
+  return t;
+}
+
+var qCards=[];
+QDATA.forEach(function(qd,qi){
+  var g=el("g",{opacity:"0"});
+  g.appendChild(el("rect",{x:120,y:96,width:1040,height:520,rx:18,fill:"url(#cardFill)",stroke:"#4fc3f7","stroke-width":"1.6"}));
+  g.appendChild(tx(150,135,16,"#c6d3ef","第 "+(qi+1)+" 题 / 共 3 题"));
+
+  var stem=el("g",{opacity:"0"});
+  stem.appendChild(tx(640,200,26,"#eaf2ff",qd.stem,"middle","700"));
+  stem.appendChild(el("line",{x1:568,y1:219,x2:712,y2:219,stroke:"#4fc3f7","stroke-opacity":"0.55","stroke-width":"2.4"}));
+  g.appendChild(stem);
+
+  var rows=[];
+  qd.opts.forEach(function(txt,j){
+    var rg=el("g",{opacity:"0"});
+    var bgRect=el("rect",{x:170,y:QR_ROWY[j],width:940,height:52,rx:12,fill:"rgba(255,255,255,0.03)",stroke:"#2d3a70","stroke-width":"1.2"});
+    var cir=el("circle",{cx:208,cy:QR_ROWY[j]+26,r:15,fill:"rgba(79,195,247,0.08)",stroke:"#4fc3f7","stroke-width":"1.2"});
+    var ltr=tx(208,QR_ROWY[j]+32,16,"#4fc3f7",QR_LETTER[j],"middle","700");
+    var body=tx(240,QR_ROWY[j]+33,21,"#e6edfd",txt);
+    var ck=tx(1080,QR_ROWY[j]+35,22,"#37d67a","✔","middle","700");
+    ck.setAttribute("opacity","0");
+    rg.appendChild(bgRect);rg.appendChild(cir);rg.appendChild(ltr);rg.appendChild(body);rg.appendChild(ck);
+    g.appendChild(rg);
+    rows.push({g:rg,rect:bgRect,cir:cir,ltr:ltr,body:body,ck:ck});
+  });
+
+  var bar=el("rect",{x:162,y:QR_ROWY[0],width:5,height:52,rx:2.5,fill:"#ffd54f",opacity:"0"});
+  g.appendChild(bar);
+
+  var chipG=el("g",{opacity:"0"});
+  chipG.appendChild(el("rect",{x:930,y:456,width:150,height:34,rx:17,fill:"rgba(55,214,122,0.14)",stroke:"#37d67a","stroke-width":"1.4"}));
+  chipG.appendChild(tx(1005,479,16,"#37d67a","正确答案 "+QR_LETTER[qd.ans],"middle","700"));
+  g.appendChild(chipG);
+
+  var hintG=el("g",{opacity:"0"});
+  hintG.appendChild(el("line",{x1:250,y1:470,x2:1030,y2:470,stroke:"#2d3a70","stroke-opacity":"0.7","stroke-dasharray":"6 8"}));
+  hintG.appendChild(tx(640,506,17,"#c0cde9","先听清每个选项，再揭晓答案","middle"));
+  hintG.appendChild(tx(640,540,16,"#a9b7d6","ACL 的三条规矩，就藏在这三道题里","middle"));
+  g.appendChild(hintG);
+
+  var expG=el("g",{opacity:"0"});
+  expG.appendChild(el("rect",{x:170,y:444,width:940,height:140,rx:14,fill:"rgba(55,214,122,0.05)",stroke:"#37d67a","stroke-opacity":"0.4","stroke-width":"1.2"}));
+    var e1=tx(196,512,17.5,"#e2eaff",qd.exp[0]);
+  var e2=tx(196,548,17.5,"#e2eaff",qd.exp[1]);
+  e1.setAttribute("opacity","0");e2.setAttribute("opacity","0");
+  expG.appendChild(e1);expG.appendChild(e2);
+  g.appendChild(expG);
+
+  $("gQuiz").appendChild(g);
+  cards_push({g:g,stem:stem,rows:rows,bar:bar,chip:chipG,exp:expG,e1:e1,e2:e2,hint:hintG});
+});
+function cards_push(c){qCards.push(c);}
+
+
+function mkDirPkt(w,h,fs){
+  var g=el("g",{opacity:"0"});
+  $("gDir").appendChild(g);
+  var rect=el("rect",{x:-w/2,y:-h/2,width:w,height:h,rx:8,fill:"rgba(79,195,247,0.12)",stroke:"#4fc3f7","stroke-width":"1.5"});
+  var txt=el("text",{x:0,y:6,"font-size":String(fs||15),"text-anchor":"middle",fill:"#eaf2ff"});
+  g.appendChild(rect);g.appendChild(txt);
+  return {
+    g:g,
+    set:function(x,y){g.setAttribute("transform","translate("+x.toFixed(1)+","+y.toFixed(1)+")");},
+    op:function(v){g.setAttribute("opacity",Math.max(0,Math.min(1,v)).toFixed(3));},
+    paint:function(f,s,tc){rect.setAttribute("fill",f);rect.setAttribute("stroke",s);txt.setAttribute("fill",tc);},
+    label:function(s2){if(txt.textContent!==s2)txt.textContent=s2;}
+  };
+}
+var pkFwd=mkDirPkt(150,36,14), pkBack=mkDirPkt(156,36,14);
+
+function drawDir(L){
+  so("gDir",1-clamp01((L-856)/44));
+  so("hDir",clamp01(L/24));
+  so("dTopo",clamp01((L-10)/36));
+  so("dLinkL",clamp01((L-40)/28));
+  so("dLinkLT",clamp01((L-40)/28));
+  so("dLinkR",clamp01((L-50)/28));
+  so("dLinkRT",clamp01((L-50)/28));
+
+  var ta=ease(clamp01((L-60)/42));
+  so("dTableA",ta); $("dTableA").setAttribute("transform","translate(0,"+((1-ta)*22).toFixed(1)+")");
+  var tb=ease(clamp01((L-96)/42));
+  so("dTableB",tb); $("dTableB").setAttribute("transform","translate(0,"+((1-tb)*22).toFixed(1)+")");
+  so("dRowA1",clamp01((L-230)/26));
+  so("dRowA2",clamp01((L-272)/26));
+
+  /* 去程包 */
+  var fwd=0;
+  if(L>=320&&L<404){
+    var a=ease(clamp01((L-320)/84));
+    pkFwd.set(lerp(302,402,a),200);
+    fwd=clamp01((L-320)/12)*(1-clamp01((a-0.72)/0.28));
+    pkFwd.paint("rgba(12,34,56,0.92)","#4fc3f7","#eaf2ff");
+    pkFwd.label("PC-A → Web");
+  }else if(L>=448&&L<540){
+    var b2=ease(clamp01((L-448)/92));
+    pkFwd.set(lerp(636,876,b2),200);
+    fwd=clamp01((L-448)/14)*1-clamp01((b2-0.92)/0.08);
+    pkFwd.paint("rgba(9,38,26,0.92)","#37d67a","#8fe8b4");
+    pkFwd.label("→ Web : 80");
+  }
+  pkFwd.op(fwd*0.98);
+
+  so("dResB",win(L,414,560,24));
+
+  /* 回程包 */
+  var back=0;
+  if(L>=540&&L<586){
+    pkBack.set(876,200);
+    back=clamp01((L-540)/18);
+    pkBack.paint("rgba(44,36,8,0.92)","#ffd54f","#ffe9a8");
+    pkBack.label("Web → PC-A");
+  }else if(L>=586&&L<650){
+    var c2=ease(clamp01((L-586)/64));
+    pkBack.set(lerp(876,700,c2),200);
+    back=1;
+    pkBack.paint("rgba(44,36,8,0.92)","#ffd54f","#ffe9a8");
+    pkBack.label("Web → PC-A");
+  }else if(L>=650&&L<830){
+    var shake2=(L>=740)?Math.sin((L-740)/4)*3:0;
+    pkBack.set(744+shake2,200);
+    back=1;
+    pkBack.paint(L>=740?"rgba(255,91,110,0.18)":"rgba(255,213,79,0.16)",L>=740?"#ff5b6e":"#ffd54f",L>=740?"#ffb3bd":"#ffe9a8");
+    pkBack.label(L>=740?"203.0.113.7":"← 回包");
+  }else if(L>=830&&L<870){
+    pkBack.set(744,200);
+    back=1-clamp01((L-830)/40);
+    pkBack.paint("rgba(48,10,18,0.94)","#ff5b6e","#ffd7dc");
+    pkBack.label("丢弃");
+  }
+  pkBack.op(back*0.98);
+
+  /* 扫描与判定 */
+  var s1=win(L,650,742,16);
+  $("dScanA").setAttribute("opacity",(s1*0.9).toFixed(3));
+  $("dScanA").setAttribute("y",(372+Math.sin(L/5)*2).toFixed(1));
+  var s2=win(L,742,824,16);
+  $("dScanA2").setAttribute("opacity",(s2*0.9).toFixed(3));
+  $("dScanA2").setAttribute("y",(420+Math.sin(L/5)*2).toFixed(1));
+
+  var xo=clamp01((L-756)/28)*win(L,756,900,26);
+  so("dX",xo);
+  if(xo>0.02){
+    $("dX").setAttribute("transform","scale("+(0.6+0.4*clamp01((L-756)/26)).toFixed(2)+")");
+    $("dX").setAttribute("transform-origin","628px 200px");
+  }
+  so("dPcBad",clamp01((L-824)/30));
+  so("dTip",clamp01((L-830)/36));
+
+}
+
+
+var BG_STARS=null;
+function drawBg(fr){
+  var b1=$("bg1"),b2=$("bg2"),b3=$("bg3");
+  if(b1){
+    b1.setAttribute("cx",(300+Math.sin(fr/210)*62).toFixed(1));
+    b1.setAttribute("cy",(250+Math.cos(fr/265)*42).toFixed(1));
+    b2.setAttribute("cx",(980+Math.sin(fr/247+2.1)*58).toFixed(1));
+    b2.setAttribute("cy",(360+Math.cos(fr/310+1.2)*48).toFixed(1));
+    b3.setAttribute("cx",(640+Math.sin(fr/330+4.2)*86).toFixed(1));
+    b3.setAttribute("cy",(560+Math.cos(fr/285+3.4)*30).toFixed(1));
+  }
+  var st=$("bgStars");
+  if(st&&!BG_STARS) BG_STARS=[].slice.call(st.children);
+  if(BG_STARS){
+    for(var i=0;i<BG_STARS.length;i++){
+      var ph=i*1.7;
+      BG_STARS[i].setAttribute("opacity",(0.16+0.42*(0.5+0.5*Math.sin(fr/38+ph))).toFixed(3));
+    }
+  }
+}
+
+var SWEEPS=[["swA",556],["swB",2188],["swC",3066],["swD",3797],["swE",4677],["swDir",1270]];
+function drawSweep(fr){
+  var g=fr;
+  for(var i=0;i<SWEEPS.length;i++){
+    var id=SWEEPS[i][0], st=SWEEPS[i][1], e=$(id);
+    if(!e) continue;
+    var p=(g-st)/38;
+    if(p<0||p>1){ e.setAttribute("opacity","0"); continue; }
+    var v=Math.sin(p*Math.PI);
+    e.setAttribute("opacity",(v*0.85).toFixed(3));
+    var dx=-170+940*p;
+    e.setAttribute("transform","translate("+dx.toFixed(1)+",0)");
+  }
+}
+
+var RIPS=[[1844,"#ff5b6e",620,205],[3016,"#37d67a",470,250],[3748,"#ff5b6e",470,250]];
+function drawRipple(fr){
+  var rp1=$("rp1"),rp2=$("rp2");
+  if(!rp1) return;
+  rp1.setAttribute("opacity","0");rp2.setAttribute("opacity","0");
+  for(var i=0;i<RIPS.length;i++){
+    var base=RIPS[i][0], col=RIPS[i][1], cx=RIPS[i][2], cy=RIPS[i][3];
+    for(var k=0;k<2;k++){
+      var st=base+k*9, d=(fr-st);
+      if(d<0||d>34) continue;
+      var p=d/34;
+      var el=(k===0)?rp1:rp2;
+      el.setAttribute("cx",cx);el.setAttribute("cy",cy);
+      el.setAttribute("stroke",col);
+      el.setAttribute("r",(10+56*p).toFixed(1));
+      el.setAttribute("opacity",((1-p)*0.75).toFixed(3));
+    }
+  }
+}
+
+function drawCut(fr){
+  var cuts=[512,1244,2144,5292,6592,7552,8111,8241];
+  var best=99;
+  for(var i=0;i<cuts.length;i++){ best=Math.min(best,Math.abs(fr-cuts[i])); }
+  if(best<9){
+    var v=(1-best/9)*0.34;
+    $("xMask").setAttribute("opacity",v.toFixed(3));
+    $("xMask").setAttribute("fill","#05071a");
+  }
+}
+
+function hideQuiz(){ so("gQuiz",0); so("gEnd",0); so("gBridge",0); }
+
+/* 过渡桥（相对帧 0-90） */
+function drawSeg(fr, f){
+  var M=[[512,1244,"原理 1 / 9"],[1244,2144,"原理 2 / 9"],[2144,3023,"原理 3 / 9"],
+         [3023,3755,"原理 4 / 9"],[3755,4633,"原理 5 / 9"],[4633,5292,"原理 6 / 9"],
+         [5292,6592,"原理 7 / 9"],[6592,7552,"原理 8 / 9"],[7552,8111,"原理 9 / 9"],
+         [8241,9341,"练习 1 / 3"],[9341,10441,"练习 2 / 3"],[10441,11841,"练习 3 / 3"]];
+  var tag="",col="#93a2c9";
+  for(var i=0;i<M.length;i++){ if(fr>=M[i][0]&&fr<M[i][1]){ tag=M[i][2]; col=M[i][0]>=8241?"#ffd54f":"#93a2c9"; break; } }
+  var t=$("segTagTxt");
+  if(t&&t.textContent!==tag){ t.textContent=tag; t.setAttribute("fill",col); }
+  var bar=$("segTagBar");
+  if(bar){ bar.setAttribute("width",(140*Math.min(1,f/TOTAL_NEW)).toFixed(1));
+           bar.setAttribute("fill",fr>=8241?"#ffd54f":"#4fc3f7"); }
+}
+
+function drawSum(L){
+  so("gSum",1);
+  for(var q=0;q<4;q++){
+    var popped=ease(clamp01((L-(96+q*110))/46));
+    var node=$("sum"+(q+1));
+    node.setAttribute("opacity",popped.toFixed(3));
+    node.setAttribute("transform","translate(0,"+((1-popped)*22).toFixed(1)+")");
+  }
+  so("sumTail",clamp01((L-476)/46));
+  so("sumNext",clamp01((L-520)/40));
+}
+
+function drawBridge(L){
+  var p=ease(clamp01((L-4)/24));
+  so("gBridge",p*(1-clamp01((L-104)/26)));
+  $("gBridge").setAttribute("transform","translate(0,"+((1-p)*14).toFixed(1)+")");
+  so("qb1",clamp01((L-30)/18));
+  so("qb2",clamp01((L-52)/18));
+  so("qb3",clamp01((L-74)/18));
+}
+
+/* 随堂题（相对帧 0-3600） */
+function drawQuiz(L){
+  so("gQuiz",1);
+  qCards.forEach(function(c,qi){
+    var local=L-qi*SEG;
+    if(local<0||local>=SEG){c.g.setAttribute("opacity","0");return;}
+    c.g.setAttribute("opacity",clamp01(local/40).toFixed(3));
+    c.g.setAttribute("transform","translate(0,"+((1-ease(clamp01(local/45)))*24).toFixed(1)+")");
+
+    var sOp=clamp01((local-60)/70);
+    c.stem.setAttribute("opacity",sOp.toFixed(3));
+    c.stem.setAttribute("transform","translate(0,"+((1-ease(sOp))*14).toFixed(1)+")");
+
+    var appear=[150,196,242], readAt=[250,410,570];
+    var ansIdx=QDATA[qi].ans, revealed=local>=730;
+    c.rows.forEach(function(r,j){
+      var t=clamp01((local-appear[j])/55);
+      var active=(local>=readAt[j])&&(local<(j<2?readAt[j+1]:10000));
+      var baseOp=1.0;
+      if(revealed) baseOp=(j===ansIdx?1:0.52);
+      r.g.setAttribute("opacity",(t*baseOp).toFixed(3));
+      r.g.setAttribute("transform","translate("+((1-ease(t))*-26).toFixed(1)+",0)");
+      if(active&&!revealed){
+        r.rect.setAttribute("fill","rgba(255,213,79,0.06)");
+        r.rect.setAttribute("stroke","#ffd54f");
+        r.rect.setAttribute("stroke-width","1.4");
+      }else if(!revealed){
+        r.rect.setAttribute("fill","rgba(255,255,255,0.03)");
+        r.rect.setAttribute("stroke","#2d3a70");
+        r.rect.setAttribute("stroke-width","1.2");
+      }
+    });
+
+    var by=QR_ROWY[0];
+    if(local>=400&&local<425) by=lerp(QR_ROWY[0],QR_ROWY[1],ease((local-400)/25));
+    else if(local>=425&&local<560) by=QR_ROWY[1];
+    else if(local>=560&&local<585) by=lerp(QR_ROWY[1],QR_ROWY[2],ease((local-560)/25));
+    else if(local>=585) by=QR_ROWY[2];
+    if(local>=726){
+      var bx=clamp01((local-726)/26);
+      by=lerp(by,QR_ROWY[QDATA[qi].ans],ease(bx));
+    }
+    c.bar.setAttribute("y",by.toFixed(1));
+    c.bar.setAttribute("opacity",clamp01((local-250)/40).toFixed(3));
+    c.bar.setAttribute("fill",local>=730?"#37d67a":"#ffd54f");
+
+    c.rows.forEach(function(r,j){
+      if(revealed&&j===ansIdx){
+        r.rect.setAttribute("fill","rgba(55,214,122,0.13)");
+        r.rect.setAttribute("stroke","#37d67a");
+        r.rect.setAttribute("stroke-width","1.8");
+        r.cir.setAttribute("fill","rgba(55,214,122,0.85)");
+        r.cir.setAttribute("stroke","#37d67a");
+        r.ltr.setAttribute("fill","#04240f");
+        r.body.setAttribute("fill","#eaf2ff");
+      }else if(revealed){
+        r.rect.setAttribute("fill","rgba(255,255,255,0.03)");
+        r.rect.setAttribute("stroke","#2d3a70");
+        r.rect.setAttribute("stroke-width","1.2");
+        r.cir.setAttribute("fill","rgba(79,195,247,0.08)");
+        r.cir.setAttribute("stroke","#4fc3f7");
+        r.ltr.setAttribute("fill","#4fc3f7");
+        r.body.setAttribute("fill","#f0f5ff");
+      }
+    });
+
+    var ck=c.rows[QDATA[qi].ans].ck;
+    var ckT=clamp01((local-742)/22);
+    ck.setAttribute("opacity",ckT.toFixed(3));
+    ck.setAttribute("transform","translate(0,0) scale("+(1+(1-ease(ckT))*0.6).toFixed(2)+")");
+    ck.setAttribute("transform-origin","1080px "+(QR_ROWY[QDATA[qi].ans]+35)+"px");
+
+    var chipT=clamp01((local-732)/28);
+    c.chip.setAttribute("opacity",chipT.toFixed(3));
+    c.chip.setAttribute("transform","translate(0,"+((1-ease(chipT))*10).toFixed(1)+")");
+
+    var hintOp=clamp01((local-110)/70)*(1-clamp01((local-700)/45));
+    c.hint.setAttribute("opacity",hintOp.toFixed(3));
+
+    c.exp.setAttribute("opacity",clamp01((local-760)/50).toFixed(3));
+    c.e1.setAttribute("opacity",clamp01((local-845)/60).toFixed(3));
+    c.e2.setAttribute("opacity",clamp01((local-965)/60).toFixed(3));
+  });
+
+  var endOp=L>=3300?clamp01((L-3300)/50):0;
+  so("gEnd",endOp);
+  if(endOp>0.02){
+    so("qe1",clamp01((L-3318)/35));
+    so("qe2",clamp01((L-3363)/35));
+    so("qe3",clamp01((L-3408)/35));
+    so("qeTail",clamp01((L-3440)/40));
+  }
+}
+
+function remap(f){
+  var N=NODES, n=N.length;
+  if(f<=N[0][0]) return N[0][1];
+  if(f>=N[n-1][0]) return N[n-1][1];
+  var lo=0,hi=n-1;
+  while(hi-lo>1){var mid=(lo+hi)>>1; if(N[mid][0]<=f) lo=mid; else hi=mid;}
+  var A=N[lo],B=N[hi],d=B[0]-A[0];
+  if(d<=0) return B[1];
+  return A[1]+(f-A[0])*(B[1]-A[1])/d;
+}
+
+function render(f){
+  var fN=f;
+  var fr=remap(fN);
+  $("xMask").setAttribute("opacity","0");
+  /* 新叙事顺序：概念 → 方向 → 读法 → 举例 → 顺序 → 字段 → 坑 → 小结 → 测验 */
+  if(fr>=QOFF){ f=-999; hideOld(); hideNew(); so("gDir",0); so("gSum",0); drawBridge(9999); drawQuiz(fr-QOFF); }
+  else if(fr>=T_BRIDGE){ f=-999; hideOld(); hideNew(); hideQuiz(); so("gDir",0); so("gSum",0); drawBridge(fr-T_BRIDGE); }
+  else if(fr>=T_PIT){ f=-999; hideOld(); hideQuiz(); so("gDir",0); so("gSum",0); so("hA",0);so("hB",0);so("hC",0);so("hD",0);so("hE",0); drawNew(2260+(fr-T_PIT)); }
+  else if(fr>=T_MAT){ f=-999; hideOld(); hideQuiz(); so("gDir",0); so("gSum",0); so("hA",0);so("hB",0);so("hC",0);so("hD",0);so("hE",0); drawNew(1300+(fr-T_MAT)); }
+  else if(fr>=T_ORD){ f=-999; hideOld(); hideQuiz(); so("gDir",0); so("gSum",0); so("hA",0);so("hB",0);so("hC",0);so("hD",0);so("hE",0); drawNew(fr-T_ORD); }
+  else if(fr>=T_MAIN){ f=(fr-T_MAIN)/SCALE+1020; hideNew(); hideQuiz(); so("gDir",0); so("gSum",0); }
+  else if(fr>=T_DIR){ f=-999; hideOld(); hideNew(); hideQuiz(); drawDir(fr-T_DIR); }
+  else { f=fr/SCALE; hideNew(); hideQuiz(); so("gDir",0); so("gSum",0); }
+  /* 片头 */
+  var tOp=f<380?ease(clamp01(f/80)):1-ease(clamp01((f-380)/50));
+  so("gTitle",tOp);
+  $("tLine").setAttribute("x1",(640-170*ease(clamp01(f/46))).toFixed(1));
+  $("tLine").setAttribute("x2",(640+170*ease(clamp01(f/46))).toFixed(1));
+
+
+  /* 段落指示 + 标题条 */
+  so("stepper",0);
+  var segIdx=f<1020?0:(f<1740?1:(f<2340?2:(f<3060?3:4)));
+  for(var si=1;si<=5;si++){
+    var on=(si-1===segIdx);
+    $("sp"+si).setAttribute("r",on?"8":"6");
+    $("sp"+si).setAttribute("fill",on?"#ffd54f":"#2d3a70");
+  }
+  so("hA",win(f,420,1020,40));
+  so("hB",win(f,1020,1740,40));
+  so("hC",win(f,1740,2340,40));
+  so("hD",win(f,2340,3060,40));
+  so("hE",win(f,3060,3600,40));
+
+  /* 拓扑 */
+  var dim=(f>=3720&&f<3800)?0.28:1;
+  so("gLan",win(f,420,3720,50)*dim);
+  so("pcA",win(f,440,3720,45)*dim);
+  so("pcB",win(f,510,3720,45)*dim);
+  so("pcC",win(f,580,3720,45)*dim);
+  so("gFw",win(f,620,3720,50)*dim);
+  $("gateG").setAttribute("opacity",(win(f,620,3720,50)*dim).toFixed(3));
+  so("gSrv",win(f,720,3720,50)*dim);
+  so("cloud",win(f,700,3720,50)*0.9*dim);
+  so("gTable",win(f,1140,3720,45)*dim);
+  so("gLog",win(f,1500,3720,45)*dim);
+
+  /* 无规则演示（场景A） */
+  var noRule=win(f,880,1010,25);
+  so("noRuleChip",noRule);
+  pkGhost.op(0);
+  $("fwState").textContent=f<1020?"无规则时：全部放行":(f<3400?"已生效 · 逐条匹配":"表尾默认拒绝");
+
+  /* 闸门：无规则时敞开 */
+  var openV = f<1020?(0.62+0.38*Math.sin((f-840)/16)):0;
+  var openAnim = 0;
+  if(f>=2040&&f<2340) openAnim=ease(clamp01((f-2040)/40));
+  if(f>=2080&&f<2150) openAnim=1;
+  if(f>=2150) openAnim=1-ease(clamp01((f-2280)/40));
+  gateOpen(Math.max(openV,openAnim));
+
+  /* 规则行入场 */
+  var rowIn=[1290,1370,1450,1530];
+  rowEls.forEach(function(r,i){
+    var t=clamp01((f-rowIn[i])/50);
+    r.g.setAttribute("opacity",t.toFixed(3));
+    r.g.setAttribute("transform","translate("+((1-ease(t))*-18).toFixed(1)+",0)");
+  });
+
+  /* 每行状态 */
+  function setRow(i,state){
+    var r=rowEls[i];if(!r)return;
+    r.box.setAttribute("fill","rgba(255,255,255,0.025)");
+    r.box.setAttribute("stroke","#2d3a70");
+    r.box.setAttribute("stroke-width","1.1");
+    r.mark.setAttribute("opacity","0");
+    r.mark.setAttribute("fill","#ffd54f");
+    if(state==="match"){
+      r.box.setAttribute("fill","rgba(255,213,79,0.09)");
+      r.box.setAttribute("stroke","#ffd54f");
+      r.box.setAttribute("stroke-width","1.6");
+      r.mark.setAttribute("opacity","1");
+      r.mark.setAttribute("fill","#ffd54f");
+      r.mark.textContent="✓ 命中";
+    }else if(state==="hit"){
+      r.box.setAttribute("fill","rgba(55,214,122,0.10)");
+      r.box.setAttribute("stroke","#37d67a");
+      r.box.setAttribute("stroke-width","1.8");
+      r.mark.setAttribute("opacity","1");
+      r.mark.setAttribute("fill","#37d67a");
+      r.mark.textContent="✓ 首条命中";
+    }else if(state==="denyHit"){
+      r.box.setAttribute("fill","rgba(255,91,110,0.10)");
+      r.box.setAttribute("stroke","#ff5b6e");
+      r.box.setAttribute("stroke-width","1.8");
+      r.mark.setAttribute("opacity","1");
+      r.mark.setAttribute("fill","#ff5b6e");
+      r.mark.textContent="✓ 命中拒绝";
+    }else if(state==="miss"){
+      r.box.setAttribute("fill","rgba(150,165,200,0.05)");
+      r.box.setAttribute("stroke","#3a4880");
+      r.mark.setAttribute("opacity","0.75");
+      r.mark.setAttribute("fill","#b3c2e6");
+      r.mark.textContent="✗";
+    }
+  }
+  var curRow=-1,curState="none";
+  for(var i=0;i<4;i++) setRow(i,"none");
+
+  /* 场景C：PC-A 放行 */
+  if(f>=1740&&f<1860){
+    var ta=ease(clamp01((f-1740)/110));
+    var p1=pathAtoFw.at(ta);
+    pk1.set(p1[0],p1[1]);
+    pk1.op(clamp01((f-1740)/16)*0.95);
+    pk1.paint(P_BLUE[0],P_BLUE[1],P_BLUE[2]);
+    pk1.label("PC-A : 50001");
+  }else if(f>=1860&&f<2060){
+    var bob=Math.sin((f-1860)/12)*2;
+    pk1.set(288,244+bob);
+    pk1.op(0.95);
+    pk1.paint(P_BLUE[0],P_BLUE[1],P_BLUE[2]);
+    pk1.label("PC-A : 50001");
+  }else if(f>=2060&&f<2105){
+    var tIn=(f-2060)/45;
+    pk1.set(288+tIn*46,244);
+    pk1.op(0.95*(1-tIn));
+    pk1.paint(P_GREEN[0],P_GREEN[1],P_GREEN[2]);
+    pk1.label("→ Web : 80");
+  }else if(f>=2105&&f<2160){
+    pk1.op(0);
+  }else if(f>=2160&&f<2300){
+    var tOut=ease(clamp01((f-2160)/140));
+    pk1.set(lerp(542,988,tOut),lerp(236,222,tOut));
+    pk1.op(clamp01((f-2160)/25)*0.95*(1-clamp01((tOut-0.88)/0.12)));
+    pk1.paint(P_GREEN[0],P_GREEN[1],P_GREEN[2]);
+    pk1.label("→ Web : 80");
+  }else if(f>=2300&&f<2340){
+    pk1.op(0);
+  }else{
+    pk1.op(0);
+  }
+
+  /* PC-A 匹配过程 */
+  if(f>=1890&&f<1980){curRow=0;curState="match";}
+  if(f>=1980&&f<2340){curRow=0;curState="hit";}
+  /* PC-B 匹配过程 */
+  if(f>=2490&&f<2560){curRow=0;curState="miss";}
+  if(f>=2560&&f<2640){curRow=1;curState="match";}
+  if(f>=2640&&f<3060){curRow=1;curState="denyHit";}
+  /* PC-C 逐条落空 */
+  if(f>=3210&&f<3400){
+    var step=Math.floor((f-3210)/48);
+    curRow=Math.min(3,step);curState="miss";
+  }
+  if(f>=3400&&f<3600){curRow=4;curState="tail";}
+
+  if(curRow>=0&&curRow<4) setRow(curRow,curState);
+  if(curState==="miss"){
+    scanLine.setAttribute("y",ROWS[curRow].y+"");
+    scanLine.setAttribute("opacity","0.85");
+  }else if(curState==="match"||curState==="hit"||curState==="denyHit"){
+    scanLine.setAttribute("y",ROWS[curRow].y+"");
+    scanLine.setAttribute("opacity","0.6");
+  }else{
+    scanLine.setAttribute("opacity","0");
+  }
+  /* 表尾默认拒绝高亮 */
+  $("tailNote").setAttribute("opacity",(f>=1660?0.85:0).toFixed(3));
+  $("tailBox").setAttribute("opacity",win(f,3400,3600,20).toFixed(3));
+  if(f>=3400&&f<3600){
+    var tp=Math.sin((f-3400)/9);
+    $("tailNote").setAttribute("fill",tp>0?"#ff6b7c":"#e0606f");
+    $("tailNote").setAttribute("font-size","15.5");
+  }else{
+    $("tailNote").setAttribute("fill","#c4d2ef");
+    $("tailNote").setAttribute("font-size","15");
+  }
+
+  /* 状态徽标 */
+  var st="",stCol="#37d67a",stFill="rgba(55,214,122,0.16)",stOp=0;
+  if(f>=1995&&f<2340){st="第 ① 条命中 → 放行";stCol="#37d67a";stFill="rgba(55,214,122,0.16)";stOp=win(f,1995,2340,20);}
+  else if(f>=2620&&f<3060){st="第 ② 条命中 → 拦截";stCol="#ff5b6e";stFill="rgba(255,91,110,0.16)";stOp=win(f,2620,3060,20);}
+  else if(f>=3460&&f<3600){st="无匹配 → 表尾拒绝";stCol="#ff5b6e";stFill="rgba(255,91,110,0.16)";stOp=win(f,3460,3600,20);}
+  if(stOp>0.02){
+    statusG.setAttribute("opacity",stOp.toFixed(3));
+    statusRect.setAttribute("fill",stFill);statusRect.setAttribute("stroke",stCol);
+    statusTxt.setAttribute("fill",stCol);statusTxt.textContent=st;
+  }else{statusG.setAttribute("opacity","0");}
+
+  /* 场景D：PC-B 被拦 */
+  if(f>=2340&&f<2460){
+    var ca=ease(clamp01((f-2340)/120));
+    var c1=pathBtoFw.at(ca);
+    pk2.set(c1[0],c1[1]);
+    pk2.op(clamp01((f-2340)/16)*0.95);
+    pk2.paint(P_BLUE[0],P_BLUE[1],P_BLUE[2]);
+    pk2.label("PC-B : 50002");
+  }else if(f>=2460&&f<2760){
+    var shake=Math.sin((f-2640)/4)*3*(f>=2640?1:0);
+    pk2.set(288+shake,244);
+    pk2.op(0.95);
+    pk2.paint(f>=2640?P_RED[0]:P_BLUE[0],f>=2640?P_RED[1]:P_BLUE[1],f>=2640?P_RED[2]:P_BLUE[2]);
+    pk2.label("PC-B : 50002");
+  }else if(f>=2760&&f<2900){
+    var cb=ease(clamp01((f-2760)/140));
+    var c2=pathBackB.at(cb);
+    pk2.set(c2[0],c2[1]);
+    pk2.op(0.95*(1-clamp01((cb-0.75)/0.25)));
+    pk2.paint(P_RED[0],P_RED[1],P_RED[2]);
+    pk2.label("已拦下");
+  }else{
+    pk2.op(0);
+  }
+  /* 红叉 */
+  var xOp=win(f,2640,2820,22);
+  so("xMark",xOp);
+  if(xOp>0.02){
+    xMark.setAttribute("transform","translate(0,0) scale("+(0.6+0.4*ease(clamp01((f-2640)/30))).toFixed(2)+")");
+    xMark.setAttribute("transform-origin","518px 254px");
+  }
+
+  /* 场景E：PC-C 落到表尾 */
+  if(f>=3060&&f<3200){
+    var ea=ease(clamp01((f-3060)/140));
+    var e1=pathCtoFw.at(ea);
+    pkTail.set(e1[0],e1[1]);
+    pkTail.op(clamp01((f-3060)/16)*0.95);
+    pkTail.paint(P_BLUE[0],P_BLUE[1],P_BLUE[2]);
+    pkTail.label("→ 8.8.8.8");
+  }else if(f>=3200&&f<3480){
+    pkTail.set(288,244);
+    pkTail.op(0.95);
+    pkTail.paint(P_BLUE[0],P_BLUE[1],P_BLUE[2]);
+    pkTail.label("→ 8.8.8.8");
+  }else if(f>=3480&&f<3570){
+    pkTail.set(288,244);
+    pkTail.op(1-clamp01((f-3480)/90));
+    pkTail.paint(P_RED[0],P_RED[1],P_RED[2]);
+    pkTail.label("无匹配·丢弃");
+  }else{
+    pkTail.op(0);
+  }
+
+  /* 服务器接收 */
+  var srvOk=win(f,2230,2340,20);
+  so("srvOk",srvOk);
+  var pulse=0;
+  if(f>=2230&&f<2400)pulse=flashAt(f,2230,90);
+  if(f>=860&&f<1000)pulse=Math.max(pulse,flashAt(f,900,70)*0.6);
+  var inCheck=(f>=2060&&f<2150)?flashAt(f,2060,90):0;
+  $("shield").setAttribute("stroke",inCheck>0.3?"#37d67a":"#a78bfa");
+  $("shield").setAttribute("stroke-width",(1.4+inCheck*1.6).toFixed(2));
+  $("srvPulse").setAttribute("opacity",(pulse*0.8).toFixed(3));
+  $("srvPulse").setAttribute("r",(12+pulse*20).toFixed(1));
+
+  /* 日志 */
+  so("logEmpty",(f>=1500&&f<1980)?0.85:0);
+  so("log1",win(f,2000,3720,20));
+  so("log2",win(f,2700,3720,20));
+  so("log3",win(f,3300,3720,20));
+  so("logHint",win(f,3470,3720,20));
+
+  /* 小结 */
+  var sumOp=win(f,3720,4400,60)*(1-clamp01((fr-4882)/58));
+  so("gSum",sumOp);
+  so("orderChip",win(f,3600,3720,25));
+  if(sumOp>0.02){
+    for(var q=0;q<4;q++){
+      var popped=ease(clamp01((f-(3760+q*60))/55));
+      var node=$("sum"+(q+1));
+      node.setAttribute("opacity",popped.toFixed(3));
+      node.setAttribute("transform","translate(0,"+((1-popped)*24).toFixed(1)+")");
+    }
+    so("sumTail",clamp01((f-3960)/60));
+    so("sumNext",clamp01((f-3985)/55));
+  }
+
+  /* 字幕 */
+  var idx=-1,txt="";
+  for(var s2=0;s2<SUBS.length;s2++){
+    if(fN>=SUBS[s2][0]&&fN<SUBS[s2][1]){idx=s2;txt=SUBS[s2][2];break;}
+  }
+  var subEl=$("subText");
+  if(idx!==lastSub){subEl.textContent=txt;lastSub=idx;}
+  var sIdx=(idx>=0)?SUBS[idx][0]:0;
+  var sq=clamp01((fN-sIdx)/12);
+  subEl.setAttribute("opacity",(0.30+0.70*sq).toFixed(3));
+  subEl.setAttribute("transform","translate(0,"+((1-sq)*7).toFixed(1)+")");
+
+  so("gSum",0);
+
+  drawBg(fr); drawSweep(fr); drawRipple(fr); drawCut(fr); drawSeg(fr, fN);
+
+  $("progressFill").style.width=(fN/TOTAL_NEW*100)+"%";
+  $("timeLabel").textContent=fmt(fN/FPS)+" / "+fmt(TOTAL_NEW/FPS);
+}
+
+function fmt(s){var m=Math.floor(s/60),ss=Math.floor(s%60);return (m<10?"0":"")+m+":"+(ss<10?"0":"")+ss;}
+
+var playing=false,startTime=0,pausedFrames=0,frame=0;
+var btn=$("playBtn");
+function play(){startTime=performance.now()-pausedFrames*1000/FPS;playing=true;btn.textContent="⏸";}
+function pause(){pausedFrames=frame;playing=false;btn.textContent="▶";}
+btn.onclick=function(){return playing?pause():play();};
+$("progress").addEventListener("click",function(ev){
+  var r=ev.target.getBoundingClientRect();
+  var ratio=clamp01((ev.clientX-r.left)/r.width);
+  frame=Math.round(ratio*TOTAL_NEW);pausedFrames=frame;
+  if(playing)startTime=performance.now()-frame*1000/FPS;
+});
+document.addEventListener("keydown",function(e){if(e.code==="Space"){e.preventDefault();btn.onclick();}});
+
+function tick(){
+  if(playing){
+    frame=Math.floor((performance.now()-startTime)/1000*FPS);
+    if(frame>=TOTAL_NEW){frame=TOTAL_NEW;pause();}
+  }
+  render(frame);
+  requestAnimationFrame(tick);
+}
+
+render(0);
+requestAnimationFrame(tick);
+window.__aclSeek=function(fr){frame=fr;pausedFrames=fr;render(fr);};
+})();
+</script>
+</body>
+</html>

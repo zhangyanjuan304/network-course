@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NAT地址转换｜全家共享上网动画</title>
+<style>
+html,body{margin:0;padding:0;background:#05071a;height:100%;font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;}
+#stage-wrap{position:relative;width:100%;max-width:1280px;margin:0 auto;aspect-ratio:16/9;}
+svg{display:block;width:100%;height:auto;background:#0a0e27;}
+#controls{display:flex;align-items:center;gap:14px;padding:10px 16px;background:#0a0e27;border-top:1px solid #1e2750;}
+#playBtn{width:44px;height:44px;border-radius:50%;border:none;background:#4fc3f7;color:#0a0e27;font-size:18px;cursor:pointer;flex:0 0 auto;display:flex;align-items:center;justify-content:center;}
+#playBtn:hover{background:#7fd6ff;}
+#progress{flex:1;height:8px;background:#1e2750;border-radius:4px;overflow:hidden;cursor:pointer;}
+#progressFill{height:100%;width:0%;background:linear-gradient(90deg,#4fc3f7,#7c5cff);border-radius:4px;}
+#timeLabel{color:#9fb3e8;font-size:14px;min-width:110px;text-align:right;font-variant-numeric:tabular-nums;}
+#openHint{font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#6b7ba8;text-align:center;padding:6px 12px 2px;background:#05071a;}
+text{font-family:inherit;}
+#stage{overflow:hidden;}
+</style>
+</head>
+<body>
+<div id="stage-wrap">
+<svg id="stage" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <filter id="glowBlue" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="glowGold" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="glowGreen" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="glowRed" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="pcFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1e2e5e"/><stop offset="1" stop-color="#101733"/></linearGradient>
+    <linearGradient id="rtFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2e2657"/><stop offset="1" stop-color="#171436"/></linearGradient>
+    <linearGradient id="srvFill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a3113"/><stop offset="1" stop-color="#1a1810"/></linearGradient>
+    <linearGradient id="subMask" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05071a" stop-opacity="0"/><stop offset="22%" stop-color="#05071a" stop-opacity="1"/><stop offset="100%" stop-color="#05071a" stop-opacity="1"/></linearGradient>
+    <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M64 0H0V64" fill="none" stroke="#111a3a" stroke-width="1"/></pattern>
+    <linearGradient id="sweepGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4fc3f7" stop-opacity="0"/><stop offset="50%" stop-color="#8fd8ff" stop-opacity="0.22"/><stop offset="100%" stop-color="#4fc3f7" stop-opacity="0"/></linearGradient>
+  </defs>
+
+  <!-- 背景 -->
+  <rect x="0" y="0" width="1280" height="720" fill="#0a0e27"/>
+  <rect id="bgGrid" x="-64" y="-64" width="1408" height="848" fill="url(#grid)" opacity="0.6"/>
+  <rect id="scanBand" x="0" y="0" width="1280" height="2" fill="rgba(79,195,247,0.045)"/>
+  <g id="rain"></g>
+  <circle cx="640" cy="300" r="360" fill="rgba(79,195,247,0.03)"/>
+
+  <!-- ============ 片头 ============ -->
+  <g id="gTitle" opacity="0">
+    <text x="640" y="286" text-anchor="middle" font-size="56" font-weight="900" fill="#eaf2ff" filter="url(#glowBlue)">NAT 地址转换</text>
+    <text x="640" y="342" text-anchor="middle" font-size="23" fill="#9fb3e8">用一个公网 IP，让全家设备同时上网</text>
+    <g id="titleDemo">
+      <rect x="372" y="392" width="210" height="52" rx="12" fill="rgba(79,195,247,0.10)" stroke="#4fc3f7" stroke-width="1.6"/>
+      <text x="477" y="424" text-anchor="middle" font-size="16" fill="#4fc3f7">192.168.1.20</text>
+      <text x="640" y="425" text-anchor="middle" font-size="19" fill="#8a93b8">→</text>
+      <rect x="698" y="392" width="210" height="52" rx="12" fill="rgba(255,213,79,0.10)" stroke="#ffd54f" stroke-width="1.6"/>
+      <text x="803" y="424" text-anchor="middle" font-size="16" fill="#ffd54f">203.0.113.7</text>
+      <circle id="titleDot" cx="600" cy="418" r="5" fill="#b9ecff" filter="url(#glowBlue)" opacity="0"/>
+    </g>
+  </g>
+
+  <!-- ============ 段落标签（短词，不写整句） ============ -->
+  <g id="hA" opacity="0">
+    <line x1="430" y1="86" x2="850" y2="86" stroke="#ff5b6e" stroke-opacity="0.14"/>
+    <text x="640" y="70" text-anchor="middle" font-size="19" font-weight="700" fill="#ff8a98">① 家里的设备：全是私有 IP</text>
+    <line id="ul1" x1="640" y1="86" x2="640" y2="86" stroke="#ff5b6e" stroke-width="2"/>
+  </g>
+  <g id="hB" opacity="0">
+    <line x1="430" y1="86" x2="850" y2="86" stroke="#ffd54f" stroke-opacity="0.14"/>
+    <text x="640" y="70" text-anchor="middle" font-size="19" font-weight="700" fill="#ffd54f">② 出网前：改写源地址</text>
+    <line id="ul2" x1="640" y1="86" x2="640" y2="86" stroke="#ffd54f" stroke-width="2"/>
+  </g>
+  <g id="hC" opacity="0">
+    <line x1="430" y1="86" x2="850" y2="86" stroke="#4fc3f7" stroke-opacity="0.14"/>
+    <text x="640" y="70" text-anchor="middle" font-size="19" font-weight="700" fill="#4fc3f7">③ 一张表：记下每条映射</text>
+    <line id="ul3" x1="640" y1="86" x2="640" y2="86" stroke="#4fc3f7" stroke-width="2"/>
+  </g>
+  <g id="hD" opacity="0">
+    <line x1="430" y1="86" x2="850" y2="86" stroke="#ffd54f" stroke-opacity="0.14"/>
+    <text x="640" y="70" text-anchor="middle" font-size="19" font-weight="700" fill="#ffd54f">④ 端口号：区分三条连接</text>
+    <line id="ul4" x1="640" y1="86" x2="640" y2="86" stroke="#ffd54f" stroke-width="2"/>
+  </g>
+  <g id="hE" opacity="0">
+    <line x1="430" y1="86" x2="850" y2="86" stroke="#37d67a" stroke-opacity="0.14"/>
+    <text x="640" y="70" text-anchor="middle" font-size="19" font-weight="700" fill="#37d67a">⑤ 回包：查表找回原机</text>
+    <line id="ul5" x1="640" y1="86" x2="640" y2="86" stroke="#37d67a" stroke-width="2"/>
+  </g>
+  <g id="hF" opacity="0">
+    <line x1="430" y1="86" x2="850" y2="86" stroke="#a78bfa" stroke-opacity="0.14"/>
+    <text x="640" y="70" text-anchor="middle" font-size="19" font-weight="700" fill="#c4b5fd">⑥ 抓包对比：三处字段</text>
+    <line id="ul6" x1="640" y1="86" x2="640" y2="86" stroke="#a78bfa" stroke-width="2"/>
+  </g>
+  <g id="hG" opacity="0">
+    <line x1="430" y1="86" x2="850" y2="86" stroke="#ffb85c" stroke-opacity="0.14"/>
+    <text x="640" y="70" text-anchor="middle" font-size="19" font-weight="700" fill="#ffb85c">⑦ 表项过期：连接就断</text>
+    <line id="ul7" x1="640" y1="86" x2="640" y2="86" stroke="#ffb85c" stroke-width="2"/>
+  </g>
+  <g id="hH" opacity="0">
+    <line x1="430" y1="86" x2="850" y2="86" stroke="#37d67a" stroke-opacity="0.14"/>
+    <text x="640" y="70" text-anchor="middle" font-size="19" font-weight="700" fill="#6fe8a4">⑧ 往里走：端口映射 DNAT</text>
+    <line id="ul8" x1="640" y1="86" x2="640" y2="86" stroke="#37d67a" stroke-width="2"/>
+  </g>
+  <g id="hI" opacity="0">
+    <line x1="430" y1="86" x2="850" y2="86" stroke="#a78bfa" stroke-opacity="0.14"/>
+    <text x="640" y="70" text-anchor="middle" font-size="19" font-weight="700" fill="#c4b5fd">⑨ SNAT 与 DNAT：两个方向</text>
+    <line id="ul9" x1="640" y1="86" x2="640" y2="86" stroke="#a78bfa" stroke-width="2"/>
+  </g>
+
+  <!-- ============ 家庭局域网面板 ============ -->
+  <g id="gLan" opacity="0">
+    <rect x="36" y="108" width="300" height="326" rx="16" fill="rgba(79,195,247,0.04)" stroke="#2d3a70" stroke-width="1.2"/>
+    <text x="58" y="140" font-size="14" fill="#4fc3f7">家庭局域网</text>
+    <text x="58" y="160" font-size="11" fill="#7f8fc4">私有地址段 192.168.1.0/24</text>
+  </g>
+
+  <!-- 三台电脑 -->
+  <g id="pcA" opacity="0">
+    <rect x="60" y="178" width="240" height="64" rx="12" fill="url(#pcFill)" stroke="#4fc3f7" stroke-width="1.8"/>
+    <text x="80" y="206" font-size="15" font-weight="700" fill="#eaf2ff">PC-A</text>
+    <text x="80" y="228" font-size="12.5" fill="#9fb3e8">192.168.1.20 : 5001</text>
+    <circle id="pcAdot" cx="276" cy="210" r="5.5" fill="#4fc3f7"/>
+    <circle id="rcvA" cx="276" cy="210" r="10" fill="none" stroke="#37d67a" stroke-width="2.5" opacity="0"/>
+  </g>
+  <g id="pcB" opacity="0">
+    <rect x="60" y="262" width="240" height="64" rx="12" fill="url(#pcFill)" stroke="#4fc3f7" stroke-width="1.8"/>
+    <text x="80" y="290" font-size="15" font-weight="700" fill="#eaf2ff">PC-B</text>
+    <text x="80" y="312" font-size="12.5" fill="#9fb3e8">192.168.1.21 : 5002</text>
+    <circle id="pcBdot" cx="276" cy="294" r="5.5" fill="#4fc3f7"/>
+    <circle id="rcvB" cx="276" cy="294" r="10" fill="none" stroke="#37d67a" stroke-width="2.5" opacity="0"/>
+  </g>
+  <g id="pcC" opacity="0">
+    <rect x="60" y="346" width="240" height="64" rx="12" fill="url(#pcFill)" stroke="#4fc3f7" stroke-width="1.8"/>
+    <text x="80" y="374" font-size="15" font-weight="700" fill="#eaf2ff">PC-C</text>
+    <text x="80" y="396" font-size="12.5" fill="#9fb3e8">192.168.1.22 : 5003</text>
+    <circle id="pcCdot" cx="276" cy="378" r="5.5" fill="#4fc3f7"/>
+    <circle id="rcvC" cx="276" cy="378" r="10" fill="none" stroke="#37d67a" stroke-width="2.5" opacity="0"/>
+  </g>
+
+  <!-- 局域网连线 -->
+  <g id="lans" opacity="0">
+    <line x1="300" y1="210" x2="520" y2="264" stroke="#4fc3f7" stroke-width="2" stroke-opacity="0.35" stroke-dasharray="7 7"/>
+    <line x1="300" y1="294" x2="520" y2="297" stroke="#4fc3f7" stroke-width="2" stroke-opacity="0.35" stroke-dasharray="7 7"/>
+    <line x1="300" y1="378" x2="520" y2="330" stroke="#4fc3f7" stroke-width="2" stroke-opacity="0.35" stroke-dasharray="7 7"/>
+  </g>
+
+  <!-- NAS 链路 -->
+  <g id="nasLink" opacity="0">
+    <line x1="330" y1="210" x2="520" y2="264" stroke="#37d67a" stroke-width="2" stroke-opacity="0.55" stroke-dasharray="7 7"/>
+  </g>
+
+  <!-- 路由器 -->
+  <circle id="rtrRing" cx="610" cy="297" r="104" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-dasharray="4 10" opacity="0"/>
+  <rect id="rtrHalo" x="504" y="201" width="212" height="192" rx="24" fill="none" stroke="#ffd54f" stroke-width="2.6" filter="url(#glowGold)" opacity="0"/>
+  <g id="gRouter" opacity="0">
+    <rect x="520" y="217" width="180" height="160" rx="16" fill="url(#rtFill)" stroke="#a78bfa" stroke-width="2.2" filter="url(#glowBlue)"/>
+    <text x="610" y="256" text-anchor="middle" font-size="19" font-weight="700" fill="#eaf2ff">家用路由器</text>
+    <text x="610" y="279" text-anchor="middle" font-size="11" fill="#c4b5fd">NAT 地址转换</text>
+    <line x1="546" y1="293" x2="674" y2="293" stroke="#a78bfa" stroke-opacity="0.3"/>
+    <text x="610" y="314" text-anchor="middle" font-size="10.5" fill="#7f8fc4">WAN 口</text>
+    <text x="610" y="334" text-anchor="middle" font-size="12.5" fill="#ffd54f">203.0.113.7</text>
+    <circle id="routerLed" cx="610" cy="358" r="4.5" fill="#37d67a"/>
+  </g>
+
+  <!-- 公网通道 -->
+  <g id="gPipe" opacity="0">
+    <rect x="700" y="252" width="300" height="90" rx="45" fill="rgba(255,213,79,0.05)" stroke="#ffd54f" stroke-opacity="0.5" stroke-width="1.4" stroke-dasharray="10 8"/>
+    <line x1="706" y1="270" x2="994" y2="270" stroke="#ffd54f" stroke-opacity="0.12" stroke-width="1"/>
+    <line x1="706" y1="297" x2="994" y2="297" stroke="#ffd54f" stroke-opacity="0.12" stroke-width="1"/>
+    <line x1="706" y1="324" x2="994" y2="324" stroke="#ffd54f" stroke-opacity="0.12" stroke-width="1"/>
+    <text x="850" y="244" text-anchor="middle" font-size="10.5" fill="#ffd54f">公网链路</text>
+  </g>
+
+  <!-- 服务器 -->
+  <g id="gServer" opacity="0">
+    <rect x="1000" y="227" width="250" height="140" rx="16" fill="url(#srvFill)" stroke="#ffd54f" stroke-width="2"/>
+    <rect x="1020" y="247" width="210" height="3" fill="#ffd54f" opacity="0.25"/>
+    <text x="1125" y="284" text-anchor="middle" font-size="20" font-weight="700" fill="#eaf2ff">百度服务器</text>
+    <text x="1125" y="309" text-anchor="middle" font-size="12.5" fill="#ffd54f">220.181.38.148 : 443</text>
+    <text x="1125" y="342" text-anchor="middle" font-size="10.5" fill="#9fb3e8">互联网上的大服务器</text>
+    <g id="srvLeds">
+      <circle id="sl1" cx="1032" cy="352" r="3.4" fill="#ffd54f"/>
+      <circle id="sl2" cx="1048" cy="352" r="3.4" fill="#37d67a"/>
+      <circle id="sl3" cx="1064" cy="352" r="3.4" fill="#4fc3f7"/>
+    </g>
+  </g>
+
+  <!-- 外网用户（DNAT 段） -->
+  <g id="gExt" opacity="0">
+    <rect x="1000" y="227" width="250" height="140" rx="16" fill="url(#srvFill)" stroke="#ff5b6e" stroke-width="2"/>
+    <rect x="1020" y="247" width="210" height="3" fill="#ff5b6e" opacity="0.25"/>
+    <text x="1125" y="284" text-anchor="middle" font-size="19" font-weight="700" fill="#eaf2ff">外网用户</text>
+    <text x="1125" y="309" text-anchor="middle" font-size="12.5" fill="#ff8a98">203.0.113.88 : 51000</text>
+    <text x="1125" y="342" text-anchor="middle" font-size="10.5" fill="#9fb3e8">想访问家里的 NAS</text>
+  </g>
+
+  <!-- 内网 NAS（DNAT 段） -->
+  <g id="gNas" opacity="0">
+    <rect x="60" y="170" width="240" height="80" rx="12" fill="url(#pcFill)" stroke="#37d67a" stroke-width="1.8"/>
+    <text x="80" y="200" font-size="15" font-weight="700" fill="#eaf2ff">家里 NAS</text>
+    <text x="80" y="224" font-size="12.5" fill="#9fb3e8">192.168.1.30 : 80</text>
+    <text x="80" y="242" font-size="10.5" fill="#6fe8a4">内网设备 · 只开网页服务</text>
+    <circle id="nasDot" cx="276" cy="210" r="5.5" fill="#37d67a"/>
+    <circle id="rcvNas" cx="276" cy="210" r="10" fill="none" stroke="#37d67a" stroke-width="2.5" opacity="0"/>
+  </g>
+
+  <!-- 私有IP出不去 -->
+  <g id="barrier" opacity="0">
+    <line x1="900" y1="186" x2="900" y2="404" stroke="#ff5b6e" stroke-width="2" stroke-dasharray="8 8" stroke-opacity="0.5"/>
+    <g transform="translate(900,297)">
+      <circle r="26" fill="rgba(255,91,110,0.10)"/>
+      <line x1="-11" y1="-11" x2="11" y2="11" stroke="#ff5b6e" stroke-width="4" stroke-linecap="round"/>
+      <line x1="11" y1="-11" x2="-11" y2="11" stroke="#ff5b6e" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <text x="900" y="428" text-anchor="middle" font-size="11.5" fill="#ff8a98">公网边界</text>
+  </g>
+  <g id="aBanner" opacity="0">
+    <rect x="700" y="116" width="420" height="50" rx="12" fill="rgba(255,91,110,0.09)" stroke="#ff5b6e" stroke-width="1.5"/>
+    <text x="910" y="148" text-anchor="middle" font-size="16" fill="#ff8a98">私有 IP 不可路由 → 丢弃</text>
+  </g>
+
+  <!-- 场景批注（短标签） -->
+  <g id="bChip1" opacity="0">
+    <rect x="392" y="146" width="212" height="40" rx="10" fill="rgba(255,213,79,0.08)" stroke="#ffd54f" stroke-opacity="0.65"/>
+    <text x="498" y="172" text-anchor="middle" font-size="14" fill="#ffd54f">改写 源 IP + 源端口</text>
+  </g>
+  <g id="bChip2" opacity="0">
+    <rect x="620" y="146" width="212" height="40" rx="10" fill="rgba(79,195,247,0.08)" stroke="#4fc3f7" stroke-opacity="0.65"/>
+    <text x="726" y="172" text-anchor="middle" font-size="14" fill="#4fc3f7">记入 NAT 会话表</text>
+  </g>
+  <g id="cChip" opacity="0">
+    <rect x="960" y="146" width="290" height="44" rx="10" fill="rgba(255,213,79,0.08)" stroke="#ffd54f" stroke-opacity="0.65"/>
+    <text x="1105" y="174" text-anchor="middle" font-size="14" fill="#ffd54f">服务器只看到 203.0.113.7</text>
+  </g>
+  <g id="dChip" opacity="0">
+    <rect x="520" y="146" width="330" height="44" rx="10" fill="rgba(55,214,122,0.08)" stroke="#37d67a" stroke-opacity="0.65"/>
+    <text x="685" y="174" text-anchor="middle" font-size="14" fill="#37d67a">查表 → 按端口送回原机</text>
+  </g>
+  <g id="gChip" opacity="0">
+    <rect x="470" y="162" width="340" height="44" rx="10" fill="rgba(255,91,110,0.10)" stroke="#ff5b6e" stroke-opacity="0.7"/>
+    <text id="gChipText" x="640" y="190" text-anchor="middle" font-size="14.5" fill="#ff8a98">查表：没有匹配的表项</text>
+  </g>
+  <g id="cLabel" opacity="0">
+    <rect x="715" y="352" width="270" height="40" rx="12" fill="rgba(10,14,39,0.9)" stroke="#ffd54f" stroke-opacity="0.55"/>
+    <text x="850" y="378" text-anchor="middle" font-size="13.5" fill="#ffd54f">唯一公网 IP：203.0.113.7</text>
+  </g>
+  <g id="eNote" opacity="0">
+    <rect x="348" y="106" width="904" height="46" rx="12" fill="rgba(255,184,92,0.06)" stroke="#ffb85c" stroke-opacity="0.55"/>
+    <text x="800" y="136" text-anchor="middle" font-size="15" fill="#ffd0a0">表项有寿命：几十秒到几分钟，没有新包就走完</text>
+  </g>
+  <circle id="srvPulse" cx="1000" cy="297" r="18" fill="none" stroke="#ffd54f" stroke-width="3" opacity="0"/>
+  <g id="gDropX" opacity="0">
+    <circle id="dropRing" cx="770" cy="297" r="24" fill="rgba(255,91,110,0.10)" stroke="#ff5b6e" stroke-width="1.8"/>
+    <line x1="760" y1="287" x2="780" y2="307" stroke="#ff5b6e" stroke-width="4" stroke-linecap="round"/>
+    <line x1="780" y1="287" x2="760" y2="307" stroke="#ff5b6e" stroke-width="4" stroke-linecap="round"/>
+  </g>
+
+
+  <!-- ============ 包头改写特写 ============ -->
+  <g id="gDetail" opacity="0">
+    <g transform="translate(0,14)">
+    <rect x="180" y="398" width="920" height="196" rx="14" fill="rgba(20,26,56,0.94)" stroke="#ffd54f" stroke-width="1.4" stroke-opacity="0.45"/>
+    <text x="204" y="426" font-size="14.5" font-weight="700" fill="#ffd54f">路由器改写 · 以 PC-A 为例</text>
+    <text x="1076" y="426" text-anchor="end" font-size="11" fill="#7f8fc4">只改源地址这一侧，目的地址原样带走</text>
+    <line x1="200" y1="436" x2="1080" y2="436" stroke="#2d3a70"/>
+
+    <!-- 源 IP -->
+    <text x="206" y="477" font-size="13" fill="#7f8fc4">源 IP</text>
+    <g id="chipOld1">
+      <rect x="300" y="454" width="180" height="32" rx="8" fill="rgba(79,195,247,0.10)" stroke="#4fc3f7" stroke-opacity="0.5"/>
+      <text id="dOld1" x="390" y="475" text-anchor="middle" font-size="13" fill="#4fc3f7">192.168.1.20</text>
+      <line id="dStrike1" x1="304" y1="470" x2="304" y2="470" stroke="#ff5b6e" stroke-width="2"/>
+    </g>
+    <text x="500" y="476" font-size="15" fill="#8a93b8">→</text>
+    <g id="dNew1" opacity="0">
+      <rect id="dNew1Rect" x="530" y="454" width="190" height="32" rx="8" fill="rgba(255,213,79,0.14)" stroke="#ffd54f" stroke-width="1.4"/>
+      <text x="625" y="475" text-anchor="middle" font-size="13" font-weight="700" fill="#ffd54f">203.0.113.7</text>
+    </g>
+    <g id="dTag1" opacity="0">
+      <rect x="740" y="458" width="72" height="24" rx="6" fill="rgba(255,213,79,0.08)" stroke="#ffd54f" stroke-opacity="0.4"/>
+      <text x="776" y="474" text-anchor="middle" font-size="11" fill="#ffd54f">换成公网</text>
+    </g>
+
+    <!-- 源端口 -->
+    <text x="206" y="525" font-size="13" fill="#7f8fc4">源端口</text>
+    <g id="chipOld2">
+      <rect x="300" y="502" width="180" height="32" rx="8" fill="rgba(79,195,247,0.10)" stroke="#4fc3f7" stroke-opacity="0.5"/>
+      <text id="dOld2" x="390" y="523" text-anchor="middle" font-size="13" fill="#4fc3f7">5001</text>
+      <line id="dStrike2" x1="362" y1="518" x2="364" y2="518" stroke="#ff5b6e" stroke-width="2"/>
+    </g>
+    <text x="500" y="524" font-size="15" fill="#8a93b8">→</text>
+    <g id="dNew2" opacity="0">
+      <rect id="dNew2Rect" x="530" y="502" width="190" height="32" rx="8" fill="rgba(255,213,79,0.14)" stroke="#ffd54f" stroke-width="1.4"/>
+      <text x="625" y="523" text-anchor="middle" font-size="13" font-weight="700" fill="#ffd54f">10001</text>
+    </g>
+    <g id="dTag2" opacity="0">
+      <rect x="740" y="506" width="110" height="24" rx="6" fill="rgba(255,213,79,0.08)" stroke="#ffd54f" stroke-opacity="0.4"/>
+      <text x="795" y="522" text-anchor="middle" font-size="11" fill="#ffd54f">靠它区分各家</text>
+    </g>
+
+    <!-- 目的 IP -->
+    <text x="206" y="573" font-size="13" fill="#7f8fc4">目的 IP</text>
+    <rect x="300" y="550" width="180" height="32" rx="8" fill="rgba(79,195,247,0.06)" stroke="#4fc3f7" stroke-opacity="0.35"/>
+    <text x="390" y="571" text-anchor="middle" font-size="13" fill="#9fb3e8">220.181.38.148</text>
+    <g id="dKeep" opacity="0">
+      <rect x="530" y="550" width="190" height="32" rx="8" fill="rgba(55,214,122,0.10)" stroke="#37d67a" stroke-opacity="0.5"/>
+      <text x="625" y="571" text-anchor="middle" font-size="13" fill="#6fe8a4">原样不动</text>
+    </g>
+    <g id="dTag3" opacity="0">
+      <rect x="740" y="554" width="150" height="24" rx="6" fill="rgba(55,214,122,0.08)" stroke="#37d67a" stroke-opacity="0.4"/>
+      <text x="815" y="570" text-anchor="middle" font-size="11" fill="#6fe8a4">路由器不看这里</text>
+    </g>
+    <rect id="dScan" x="182" y="400" width="916" height="2" fill="#ffd54f" opacity="0"/>
+    </g>
+  </g>
+
+  <!-- ============ 端口映射表（DNAT） ============ -->
+  <g id="gMap" opacity="0">
+    <rect x="348" y="398" width="904" height="150" rx="14" fill="rgba(15,21,48,0.94)" stroke="#37d67a" stroke-width="1.4"/>
+    <text x="372" y="426" font-size="14.5" font-weight="700" fill="#6fe8a4">端口映射表（DNAT）</text>
+    <text x="1228" y="426" text-anchor="end" font-size="11" fill="#7f8fc4">公网地址 → 内网设备 · 一条映射 = 开一扇门</text>
+    <line x1="368" y1="436" x2="1232" y2="436" stroke="#2d3a70"/>
+    <text x="376" y="458" font-size="11.5" fill="#7f8fc4">公网 IP : 端口</text>
+    <text x="772" y="458" font-size="11.5" fill="#7f8fc4">内网设备 : 端口</text>
+    <text x="1120" y="458" font-size="11.5" fill="#7f8fc4">用途</text>
+    <g id="mrow1" opacity="0">
+      <rect x="364" y="470" width="872" height="34" rx="8" fill="rgba(55,214,122,0.06)"/>
+      <text x="380" y="492" font-size="13" fill="#37d67a">203.0.113.7 : 8080</text>
+      <text x="742" y="492" font-size="13" fill="#7f8fc4">→</text>
+      <text x="772" y="492" font-size="13" fill="#6fe8a4">192.168.1.30 : 80</text>
+      <text x="1120" y="492" font-size="11.5" fill="#9fb3e8">NAS 网页</text>
+      <rect id="mhl1" x="364" y="470" width="872" height="34" rx="8" fill="rgba(55,214,122,0.12)" stroke="#37d67a" stroke-width="1.6" opacity="0"/>
+    </g>
+    <text x="380" y="530" font-size="11.5" fill="#7f8fc4">端口映射 = 事先登记“谁来敲门、敲哪扇门”</text>
+  </g>
+
+  <!-- ============ NAT 会话表 ============ -->
+  <g id="gTable" opacity="0">
+    <rect x="348" y="398" width="904" height="192" rx="14" fill="rgba(15,21,48,0.94)" stroke="#3b4a8a" stroke-width="1.4"/>
+    <rect id="colA" x="364" y="466" width="352" height="106" rx="8" fill="rgba(79,195,247,0.13)" opacity="0"/>
+    <rect id="colB" x="760" y="466" width="290" height="106" rx="8" fill="rgba(255,213,79,0.13)" opacity="0"/>
+    <text x="372" y="426" font-size="14.5" font-weight="700" fill="#ffd54f">NAT 会话表</text>
+    <text x="1228" y="426" text-anchor="end" font-size="11" fill="#7f8fc4">源地址改写记录 · 一行 = 一条连接</text>
+    <line x1="368" y1="436" x2="1232" y2="436" stroke="#2d3a70"/>
+    <text x="376" y="458" font-size="11.5" fill="#7f8fc4">内网 私有 IP : 端口</text>
+    <text x="772" y="458" font-size="11.5" fill="#7f8fc4">公网 IP : 端口</text>
+    <text x="1120" y="458" font-size="11.5" fill="#7f8fc4">状态</text>
+
+    <g id="row1" opacity="0">
+      <rect x="364" y="470" width="872" height="34" rx="8" fill="rgba(79,195,247,0.06)"/>
+      <text x="380" y="492" font-size="13" fill="#4fc3f7">192.168.1.20 : 5001</text>
+      <text id="ar1" x="742" y="492" font-size="13" fill="#7f8fc4">→</text>
+      <text x="772" y="492" font-size="13" fill="#ffd54f">203.0.113.7 : 10001</text>
+      <text id="st1" x="1120" y="492" font-size="11.5" fill="#37d67a">已建立</text>
+      <rect id="hl1" x="364" y="470" width="872" height="34" rx="8" fill="rgba(255,213,79,0.08)" stroke="#ffd54f" stroke-width="1.6" opacity="0"/>
+    </g>
+    <g id="row2" opacity="0">
+      <rect x="364" y="508" width="872" height="34" rx="8" fill="rgba(79,195,247,0.04)"/>
+      <text x="380" y="530" font-size="13" fill="#4fc3f7">192.168.1.21 : 5002</text>
+      <text id="ar2" x="742" y="530" font-size="13" fill="#7f8fc4">→</text>
+      <text x="772" y="530" font-size="13" fill="#ffd54f">203.0.113.7 : 10002</text>
+      <text id="st2" x="1120" y="530" font-size="11.5" fill="#37d67a">已建立</text>
+      <rect id="hl2" x="364" y="508" width="872" height="34" rx="8" fill="rgba(255,213,79,0.08)" stroke="#ffd54f" stroke-width="1.6" opacity="0"/>
+    </g>
+    <g id="row3" opacity="0">
+      <rect x="364" y="546" width="872" height="34" rx="8" fill="rgba(79,195,247,0.04)"/>
+      <text x="380" y="568" font-size="13" fill="#4fc3f7">192.168.1.22 : 5003</text>
+      <text id="ar3" x="742" y="568" font-size="13" fill="#7f8fc4">→</text>
+      <text x="772" y="568" font-size="13" fill="#ffd54f">203.0.113.7 : 10003</text>
+      <text id="st3" x="1120" y="566" font-size="11.5" fill="#37d67a">已建立</text>
+      <rect id="hl3" x="364" y="546" width="872" height="34" rx="8" fill="rgba(255,213,79,0.08)" stroke="#ffd54f" stroke-width="1.6" opacity="0"/>
+      <rect id="lifeBg" x="1120" y="572" width="104" height="4" rx="2" fill="#1e2750" opacity="0"/>
+      <rect id="lifeBar" x="1120" y="572" width="104" height="4" rx="2" fill="#37d67a" opacity="0"/>
+    </g>
+    <rect id="tblGlow" x="348" y="398" width="904" height="192" rx="14" fill="none" stroke="#ffd54f" stroke-width="2" opacity="0"/>
+    <rect id="tScan" x="350" y="400" width="900" height="2" fill="#4fc3f7" opacity="0"/>
+  </g>
+
+  <!-- ============ 抓包对比面板 ============ -->
+  <g id="gQuad" opacity="0">
+    <rect x="120" y="94" width="1040" height="472" rx="18" fill="rgba(13,18,44,0.96)" stroke="#a78bfa" stroke-width="1.4" stroke-opacity="0.55"/>
+    <text x="640" y="136" text-anchor="middle" font-size="21" font-weight="800" fill="#eaf2ff">同一个包，三个位置长得不一样</text>
+    <text x="640" y="162" text-anchor="middle" font-size="12" fill="#8a93b8">以 PC-A 访问百度为例，只看源和目的</text>
+
+    <!-- 列1 -->
+    <g id="qc1">
+      <rect x="150" y="188" width="300" height="40" rx="10" fill="rgba(79,195,247,0.08)" stroke="#4fc3f7" stroke-opacity="0.55"/>
+      <text x="300" y="214" text-anchor="middle" font-size="14.5" font-weight="700" fill="#4fc3f7">① 电脑网卡</text>
+      <text x="164" y="266" font-size="11.5" fill="#7f8fc4">源 IP</text><text x="436" y="266" text-anchor="end" font-size="12.5" fill="#eaf2ff">192.168.1.20</text>
+      <text x="164" y="316" font-size="11.5" fill="#7f8fc4">源端口</text><text x="436" y="316" text-anchor="end" font-size="12.5" fill="#eaf2ff">5001</text>
+      <text x="164" y="366" font-size="11.5" fill="#7f8fc4">目的 IP</text><text x="436" y="366" text-anchor="end" font-size="12.5" fill="#eaf2ff">220.181.38.148</text>
+      <text x="164" y="416" font-size="11.5" fill="#7f8fc4">目的端口</text><text x="436" y="416" text-anchor="end" font-size="12.5" fill="#eaf2ff">443</text>
+      <rect id="qh1a" x="152" y="246" width="296" height="26" rx="6" fill="rgba(79,195,247,0.12)" opacity="0"/>
+      <rect id="qh1b" x="152" y="296" width="296" height="26" rx="6" fill="rgba(79,195,247,0.12)" opacity="0"/>
+    </g>
+    <!-- 列2 -->
+    <g id="qc2">
+      <rect x="480" y="188" width="300" height="40" rx="10" fill="rgba(255,213,79,0.08)" stroke="#ffd54f" stroke-opacity="0.55"/>
+      <text x="630" y="214" text-anchor="middle" font-size="14.5" font-weight="700" fill="#ffd54f">② 路由器 WAN 口</text>
+      <text x="494" y="266" font-size="11.5" fill="#7f8fc4">源 IP</text><text x="766" y="266" text-anchor="end" font-size="12.5" fill="#ffd54f">203.0.113.7</text>
+      <text x="494" y="316" font-size="11.5" fill="#7f8fc4">源端口</text><text x="766" y="316" text-anchor="end" font-size="12.5" fill="#ffd54f">10001</text>
+      <text x="494" y="366" font-size="11.5" fill="#7f8fc4">目的 IP</text><text x="766" y="366" text-anchor="end" font-size="12.5" fill="#eaf2ff">220.181.38.148</text>
+      <text x="494" y="416" font-size="11.5" fill="#7f8fc4">目的端口</text><text x="766" y="416" text-anchor="end" font-size="12.5" fill="#eaf2ff">443</text>
+      <rect id="qh2a" x="482" y="246" width="296" height="26" rx="6" fill="rgba(255,213,79,0.16)" opacity="0"/>
+      <rect id="qh2b" x="482" y="296" width="296" height="26" rx="6" fill="rgba(255,213,79,0.16)" opacity="0"/>
+    </g>
+    <!-- 列3 -->
+    <g id="qc3">
+      <rect x="810" y="188" width="300" height="40" rx="10" fill="rgba(55,214,122,0.08)" stroke="#37d67a" stroke-opacity="0.55"/>
+      <text x="960" y="214" text-anchor="middle" font-size="14.5" font-weight="700" fill="#37d67a">③ 服务器看到</text>
+      <text x="824" y="266" font-size="11.5" fill="#7f8fc4">源 IP</text><text x="1096" y="266" text-anchor="end" font-size="12.5" fill="#ffd54f">203.0.113.7</text>
+      <text x="824" y="316" font-size="11.5" fill="#7f8fc4">源端口</text><text x="1096" y="316" text-anchor="end" font-size="12.5" fill="#ffd54f">10001</text>
+      <text x="824" y="366" font-size="11.5" fill="#7f8fc4">目的 IP</text><text x="1096" y="366" text-anchor="end" font-size="12.5" fill="#eaf2ff">220.181.38.148</text>
+      <text x="824" y="416" font-size="11.5" fill="#7f8fc4">目的端口</text><text x="1096" y="416" text-anchor="end" font-size="12.5" fill="#eaf2ff">443</text>
+      <rect id="qh3a" x="812" y="246" width="296" height="26" rx="6" fill="rgba(55,214,122,0.12)" opacity="0"/>
+    </g>
+
+    <!-- 列间箭头 -->
+    <g id="qa1" opacity="0">
+      <text x="464" y="311" text-anchor="middle" font-size="18" fill="#ffd54f">→</text>
+    </g>
+    <g id="qa2" opacity="0">
+      <text x="794" y="311" text-anchor="middle" font-size="18" fill="#6fe8a4">→</text>
+    </g>
+
+    <!-- 结论条 -->
+    <g id="qNote" opacity="0">
+      <rect x="150" y="450" width="960" height="44" rx="10" fill="rgba(255,213,79,0.06)" stroke="#ffd54f" stroke-opacity="0.4"/>
+      <text x="630" y="477" text-anchor="middle" font-size="13.5" fill="#ffd54f">只有源 IP 和源端口被改写，目的地址全程不动</text>
+    </g>
+    <g id="qBack" opacity="0">
+      <rect x="150" y="504" width="960" height="42" rx="10" fill="rgba(55,214,122,0.06)" stroke="#37d67a" stroke-opacity="0.4"/>
+      <text x="630" y="530" text-anchor="middle" font-size="13.5" fill="#6fe8a4">回程：目的被改回 192.168.1.20 : 5001，源改回 220.181.38.148 : 443</text>
+    </g>
+  </g>
+
+  <!-- ============ SNAT / DNAT 对照 ============ -->
+  <g id="gTwo" opacity="0">
+    <rect x="104" y="118" width="510" height="286" rx="16" fill="rgba(15,21,51,0.96)" stroke="#ffd54f" stroke-width="1.4" stroke-opacity="0.5"/>
+    <text x="359" y="154" text-anchor="middle" font-size="18" font-weight="800" fill="#ffd54f">SNAT · 出去的包</text>
+    <text x="359" y="178" text-anchor="middle" font-size="11" fill="#7f8fc4">Source NAT — 改源地址</text>
+    <g id="two1" opacity="0">
+      <text x="140" y="222" font-size="12" fill="#7f8fc4">改前</text>
+      <text x="210" y="222" font-size="13" fill="#4fc3f7">192.168.1.20:5001</text>
+      <text x="140" y="258" font-size="12" fill="#7f8fc4">改后</text>
+      <text x="210" y="258" font-size="13" font-weight="700" fill="#ffd54f">203.0.113.7:10001</text>
+      <rect x="140" y="290" width="180" height="34" rx="8" fill="rgba(79,195,247,0.08)" stroke="#4fc3f7" stroke-opacity="0.4"/>
+      <text x="230" y="312" text-anchor="middle" font-size="12" fill="#4fc3f7">家里 → 互联网</text>
+      <text x="352" y="312" font-size="15" fill="#8a93b8">→</text>
+      <rect x="376" y="290" width="180" height="34" rx="8" fill="rgba(255,213,79,0.08)" stroke="#ffd54f" stroke-opacity="0.4"/>
+      <text x="466" y="312" text-anchor="middle" font-size="12" fill="#ffd54f">共享公网 IP</text>
+      <text x="359" y="368" text-anchor="middle" font-size="12" fill="#9fb3e8">解决“私有地址出不去”</text>
+    </g>
+
+    <rect x="666" y="118" width="510" height="286" rx="16" fill="rgba(15,21,51,0.96)" stroke="#37d67a" stroke-width="1.4" stroke-opacity="0.5"/>
+    <text x="921" y="154" text-anchor="middle" font-size="18" font-weight="800" fill="#6fe8a4">DNAT · 进来的包</text>
+    <text x="921" y="178" text-anchor="middle" font-size="11" fill="#7f8fc4">Destination NAT — 改目的地址</text>
+    <g id="two2" opacity="0">
+      <text x="702" y="222" font-size="12" fill="#7f8fc4">改前</text>
+      <text x="772" y="222" font-size="13" fill="#9fb3e8">203.0.113.7:8080</text>
+      <text x="702" y="258" font-size="12" fill="#7f8fc4">改后</text>
+      <text x="772" y="258" font-size="13" font-weight="700" fill="#6fe8a4">192.168.1.30:80</text>
+      <rect x="702" y="290" width="180" height="34" rx="8" fill="rgba(255,91,110,0.08)" stroke="#ff5b6e" stroke-opacity="0.4"/>
+      <text x="792" y="312" text-anchor="middle" font-size="12" fill="#ff8a98">外网 → 家里</text>
+      <text x="914" y="312" font-size="15" fill="#8a93b8">→</text>
+      <rect id="mapBox" x="938" y="290" width="180" height="34" rx="8" fill="rgba(55,214,122,0.08)" stroke="#37d67a" stroke-opacity="0.4"/>
+      <text id="mapBoxText" x="1028" y="312" text-anchor="middle" font-size="12" fill="#6fe8a4">端口映射</text>
+      <text x="921" y="368" text-anchor="middle" font-size="12" fill="#9fb3e8">实现“外网能进来”</text>
+    </g>
+
+    <g id="twoDoor" opacity="0">
+      <rect x="180" y="424" width="920" height="46" rx="12" fill="rgba(255,91,110,0.06)" stroke="#ff5b6e" stroke-opacity="0.45"/>
+      <text x="640" y="453" text-anchor="middle" font-size="14" fill="#ff8a98">没登记映射：外网主动连接一律被拒（家里无法被直连、P2P 常连不上）</text>
+    </g>
+    <g id="twoV6" opacity="0">
+      <rect x="180" y="484" width="920" height="46" rx="12" fill="rgba(79,195,247,0.06)" stroke="#4fc3f7" stroke-opacity="0.45"/>
+      <text x="640" y="513" text-anchor="middle" font-size="14" fill="#7fd6ff">IPv6 地址够用：端到端直连，NAT 变成过渡手段</text>
+    </g>
+    <g id="twoFlow" opacity="0">
+      <circle id="tf1" cx="352" cy="307" r="3.6" fill="#ffd54f" filter="url(#glowGold)"/>
+      <circle id="tf2" cx="914" cy="307" r="3.6" fill="#37d67a" filter="url(#glowGreen)"/>
+    </g>
+    <g id="twoCross" opacity="0">
+      <g transform="translate(1124,214)">
+        <circle r="22" fill="rgba(255,91,110,0.10)" stroke="#ff5b6e" stroke-width="1.6" opacity="0.9"/>
+        <line x1="-9" y1="-9" x2="9" y2="9" stroke="#ff5b6e" stroke-width="3.4" stroke-linecap="round"/>
+        <line x1="9" y1="-9" x2="-9" y2="9" stroke="#ff5b6e" stroke-width="3.4" stroke-linecap="round"/>
+      </g>
+      <circle id="crossWave" cx="1124" cy="214" r="10" fill="none" stroke="#ff5b6e" stroke-width="2" opacity="0"/>
+    </g>
+  </g>
+
+  <!-- ============ 小结 ============ -->
+  <g id="gSum" opacity="0">
+    <rect x="120" y="94" width="1040" height="440" rx="20" fill="rgba(15,21,51,0.96)" stroke="#ffd54f" stroke-width="1.5"/>
+    <text x="640" y="146" text-anchor="middle" font-size="27" font-weight="900" fill="#ffd54f">NAT 六句话记住</text>
+    <text x="640" y="172" text-anchor="middle" font-size="12.5" fill="#7f8fc4">Network Address Translation · 网络地址转换</text>
+    <g id="sum1" opacity="0">
+      <rect x="168" y="192" width="450" height="56" rx="12" fill="#111838" stroke="#4fc3f7" stroke-opacity="0.35"/>
+      <rect x="168" y="192" width="4" height="56" fill="#4fc3f7"/>
+      <text x="194" y="227" font-size="15.5" fill="#eaf2ff">① 一个公网 IP，全家共享</text>
+    </g>
+    <g id="sum2" opacity="0">
+      <rect x="662" y="192" width="450" height="56" rx="12" fill="#111838" stroke="#ffd54f" stroke-opacity="0.35"/>
+      <rect x="662" y="192" width="4" height="56" fill="#ffd54f"/>
+      <text x="688" y="227" font-size="15.5" fill="#eaf2ff">② 出去：SNAT 改源地址</text>
+    </g>
+    <g id="sum3" opacity="0">
+      <rect x="168" y="258" width="450" height="56" rx="12" fill="#111838" stroke="#a78bfa" stroke-opacity="0.35"/>
+      <rect x="168" y="258" width="4" height="56" fill="#a78bfa"/>
+      <text x="194" y="293" font-size="15.5" fill="#eaf2ff">③ 端口号区分不同电脑</text>
+    </g>
+    <g id="sum4" opacity="0">
+      <rect x="662" y="258" width="450" height="56" rx="12" fill="#111838" stroke="#37d67a" stroke-opacity="0.35"/>
+      <rect x="662" y="258" width="4" height="56" fill="#37d67a"/>
+      <text x="688" y="293" font-size="15.5" fill="#eaf2ff">④ 进来：DNAT 改目的地址</text>
+    </g>
+    <g id="sum5" opacity="0">
+      <rect x="168" y="324" width="450" height="56" rx="12" fill="#111838" stroke="#ffb85c" stroke-opacity="0.35"/>
+      <rect x="168" y="324" width="4" height="56" fill="#ffb85c"/>
+      <text x="194" y="359" font-size="15.5" fill="#eaf2ff">⑤ 表项有寿命，超时就断</text>
+    </g>
+    <g id="sum6" opacity="0">
+      <rect x="662" y="324" width="450" height="56" rx="12" fill="#111838" stroke="#4fc3f7" stroke-opacity="0.35"/>
+      <rect x="662" y="324" width="4" height="56" fill="#4fc3f7"/>
+      <text x="688" y="359" font-size="15.5" fill="#eaf2ff">⑥ IPv6 端到端直连</text>
+    </g>
+    <text id="sumTail" x="640" y="424" text-anchor="middle" font-size="15.5" fill="#9fb3e8" opacity="0">表在，回程有路；表没了，回程无门</text>
+    <g id="sumNext" opacity="0">
+      <rect x="470" y="452" width="340" height="46" rx="14" fill="rgba(79,195,247,0.08)" stroke="#4fc3f7" stroke-opacity="0.5"/>
+      <text x="640" y="481" text-anchor="middle" font-size="16" font-weight="700" fill="#7fd6ff">接下来 → 随堂练习</text>
+    </g>
+  </g>
+
+  <!-- 段落指示 -->
+  <g id="stepper" opacity="0">
+    <text x="44" y="40" font-size="10.5" fill="#6b7ba8">段落</text>
+    <circle id="sp1" cx="44" cy="62" r="6" fill="#2d3a70"/>
+    <circle id="sp2" cx="70" cy="62" r="6" fill="#2d3a70"/>
+    <circle id="sp3" cx="96" cy="62" r="6" fill="#2d3a70"/>
+    <circle id="sp4" cx="122" cy="62" r="6" fill="#2d3a70"/>
+    <circle id="sp5" cx="148" cy="62" r="6" fill="#2d3a70"/>
+    <circle id="sp6" cx="174" cy="62" r="6" fill="#2d3a70"/>
+    <circle id="sp7" cx="200" cy="62" r="6" fill="#2d3a70"/>
+    <circle id="sp8" cx="226" cy="62" r="6" fill="#2d3a70"/>
+    <circle id="sp9" cx="252" cy="62" r="6" fill="#2d3a70"/>
+    <circle id="sp10" cx="278" cy="62" r="6" fill="#2d3a70"/>
+  </g>
+  <g id="flowLayer"></g>
+  <g id="layerPkts"></g>
+  <g id="burstLayer">
+    <circle id="b1" r="3.4" fill="#ff5b6e" opacity="0"/>
+    <circle id="b2" r="3.4" fill="#ff5b6e" opacity="0"/>
+    <circle id="b3" r="3.4" fill="#ff5b6e" opacity="0"/>
+    <circle id="b4" r="3.4" fill="#ff5b6e" opacity="0"/>
+    <circle id="b5" r="3.4" fill="#ff5b6e" opacity="0"/>
+    <circle id="b6" r="3.4" fill="#ff5b6e" opacity="0"/>
+  </g>
+
+  <rect id="sweep" x="-520" y="-40" width="520" height="800" fill="url(#sweepGrad)" opacity="0"/>
+
+  <!-- 字幕条 -->
+  <g id="subBar">
+    <rect x="0" y="638" width="1280" height="82" fill="url(#subMask)"/>
+    <line x1="0" y1="639" x2="1280" y2="639" stroke="#1e2750" stroke-opacity="0.85"/>
+    <text id="subText" x="640" y="690" text-anchor="middle" font-size="21" fill="#eaf2ff"></text>
+  </g>
+</svg>
+
+<div id="controls">
+  <button id="playBtn">▶</button>
+  <div id="progress"><div id="progressFill"></div></div>
+  <div id="timeLabel">00:00 / 04:15</div>
+</div>
+</div>
+<div id="openHint">播放时字幕与画面同步；空格键也可暂停 / 继续</div>
+
+<script>
+(function(){
+"use strict";
+var NS="http://www.w3.org/2000/svg";
+var FPS=30, TOTAL=7650;
+var $=function(id){return document.getElementById(id);};
+function clamp01(v){return v<0?0:(v>1?1:v);}
+function ease(t){t=clamp01(t);return t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}
+function win(f,a,b,fade){return Math.max(0,Math.min(clamp01((f-a)/fade),clamp01((b-f)/fade)));}
+function so(id,v){var el=$(id);if(el)el.setAttribute("opacity",Math.max(0,Math.min(1,v)));}
+function flashAt(f,a,d){if(f<a)return 0;return 1-clamp01((f-a)/d);}
+
+function mkPath(pts){
+  var segs=[],total=0,i;
+  for(i=1;i<pts.length;i++){
+    var d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+    segs.push(d);total+=d;
+  }
+  return {pts:pts,segs:segs,total:total,at:function(t){
+    t=clamp01(t);var d=t*this.total,i2;
+    for(i2=0;i2<this.segs.length;i2++){
+      if(d<=this.segs[i2]||i2===this.segs.length-1){
+        var u=this.segs[i2]>0?clamp01(d/this.segs[i2]):0;
+        var a=this.pts[i2],b=this.pts[i2+1];
+        return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u];
+      }
+      d-=this.segs[i2];
+    }
+    return this.pts[this.pts.length-1];
+  }};
+}
+
+function mkPacket(w,h,fill,color,size){
+  var g=document.createElementNS(NS,"g");
+  g.setAttribute("opacity","0");
+  var r=document.createElementNS(NS,"rect");
+  r.setAttribute("x",-w/2);r.setAttribute("y",-h/2);r.setAttribute("width",w);r.setAttribute("height",h);
+  r.setAttribute("rx",h/2);r.setAttribute("fill",fill);
+  r.setAttribute("stroke","rgba(255,255,255,0.45)");r.setAttribute("stroke-width","1");
+  var t=document.createElementNS(NS,"text");
+  t.setAttribute("text-anchor","middle");t.setAttribute("y",size*0.36);
+  t.setAttribute("font-size",size);t.setAttribute("font-weight","700");t.setAttribute("fill",color);
+  g.appendChild(r);g.appendChild(t);$("layerPkts").appendChild(g);
+  return {
+    g:g,rect:r,text:t,
+    set:function(x,y){g.setAttribute("transform","translate("+x+","+y+")");},
+    op:function(o){g.setAttribute("opacity",clamp01(o));},
+    label:function(s){if(t.textContent!==s)t.textContent=s;},
+    paint:function(f,c){r.setAttribute("fill",f);t.setAttribute("fill",c);}
+  };
+}
+
+var BLUE_F="#4fc3f7", BLUE_T="#04263d";
+var GOLD_F="#ffd54f", GOLD_T="#2a2103";
+var GREEN_F="#37d67a", GREEN_T="#04240f";
+var RED_F="#ff5b6e", RED_T="#ffffff";
+
+var PRIV=["192.168.1.20:5001","192.168.1.21:5002","192.168.1.22:5003"];
+var PUB=["203.0.113.7:10001","203.0.113.7:10002","203.0.113.7:10003"];
+
+var pkBlock=mkPacket(132,20,RED_F,RED_T,10.2);
+var pkBounce=mkPacket(132,20,RED_F,RED_T,10.2);
+var pkUp=[mkPacket(132,20,BLUE_F,BLUE_T,10.2),mkPacket(132,20,BLUE_F,BLUE_T,10.2),mkPacket(132,20,BLUE_F,BLUE_T,10.2)];
+var pkLoop=[mkPacket(132,20,GOLD_F,GOLD_T,10.2),mkPacket(132,20,GOLD_F,GOLD_T,10.2),mkPacket(132,20,GOLD_F,GOLD_T,10.2)];
+var pkBack=[mkPacket(132,20,GREEN_F,GREEN_T,10.2),mkPacket(132,20,GREEN_F,GREEN_T,10.2),mkPacket(132,20,GREEN_F,GREEN_T,10.2)];
+var pkLate=mkPacket(148,20,GREEN_F,GREEN_T,10.2);
+
+var lanEdge=[
+  mkPath([[330,210],[520,264],[556,297]]),
+  mkPath([[330,294],[520,297],[556,297]]),
+  mkPath([[330,378],[520,330],[556,297]])
+];
+var outPaths=[
+  mkPath([[700,297],[730,270],[985,270]]),
+  mkPath([[700,297],[730,297],[985,297]]),
+  mkPath([[700,297],[730,324],[985,324]])
+];
+var backPipe=[
+  mkPath([[985,270],[730,270],[700,297]]),
+  mkPath([[985,297],[730,297],[700,297]]),
+  mkPath([[985,324],[730,324],[700,297]])
+];
+var backLan=[
+  mkPath([[452,264],[300,210]]),
+  mkPath([[452,297],[300,294]]),
+  mkPath([[452,330],[300,378]])
+];
+var blockPath=mkPath([[330,210],[520,264],[610,297],[700,297],[858,297]]);
+var bouncePath=mkPath([[858,297],[760,297],[640,300],[556,297],[430,250]]);
+var latePath=mkPath([[985,297],[860,297],[760,297],[700,297],[640,297]]);
+
+/* ---------- 时间轴 ---------- */
+var T_A=430, T_B=1150, T_C=1900, T_D=2450, T_E=3150, T_F=3850, T_G=4400, T_H=5000, T_I=5900, T_SUM=6650;
+var UP_START=[2040,2180];
+var ROW_T=[1950,2150,2250];
+var LOOP_A=2450, LOOP_B=3140;
+var BACK_SRV=[3195,3250,3305];
+var BACK_LAN=[3510,3655,3720];
+var QUAD_A=3855, QUAD_B=4395;
+var LIFE_A=4470, LIFE_B=4700;
+var LATE_A=4775, LATE_END=4905;
+var DNAT_A=5090, MAP_A=5300, REQ_A=5515, NAS_A=5655, RESP_A=5795;
+
+var nasIn=mkPath([[556,297],[520,264],[330,210]]);
+var nasOut=mkPath([[330,210],[520,264],[700,297]]);
+var respOut=mkPath([[700,297],[730,270],[985,270]]);
+var extIn=mkPath([[996,270],[860,270],[760,297],[700,297]]);
+
+var RAIN=[];
+(function(){
+  var lay=$("rain");
+  for(var i=0;i<46;i++){
+    var r=document.createElementNS(NS,"rect");
+    var w=Math.random()<0.3?1.6:1;
+    r.setAttribute("width",w.toFixed(1));
+    r.setAttribute("height",(8+Math.random()*22).toFixed(0));
+    r.setAttribute("fill", i%5===0?"#7c5cff":"#4fc3f7");
+    r.setAttribute("opacity",(0.05+Math.random()*0.07).toFixed(3));
+    r.setAttribute("x",(Math.random()*1280).toFixed(0));
+    r.setAttribute("y",(Math.random()*760).toFixed(0));
+    lay.appendChild(r);
+    RAIN.push({el:r,y0:Math.random()*760,v:0.35+Math.random()*0.9,x:Math.random()*1280});
+  }
+})();
+
+var flowEls=[];
+(function(){
+  var lay=$("flowLayer");
+  function mkFlow(path,color,period,phase){
+    var c=document.createElementNS(NS,"circle");
+    c.setAttribute("r","3.2");c.setAttribute("fill",color);c.setAttribute("opacity","0");
+    lay.appendChild(c);
+    flowEls.push({c:c,p:path,period:period,phase:phase});
+  }
+  mkFlow(lanEdge[0],"#4fc3f7",120,0);
+  mkFlow(lanEdge[1],"#4fc3f7",120,40);
+  mkFlow(lanEdge[2],"#4fc3f7",120,80);
+  mkFlow(outPaths[0],"#ffd54f",110,0);
+  mkFlow(outPaths[1],"#ffd54f",110,37);
+  mkFlow(outPaths[2],"#ffd54f",110,74);
+  mkFlow(nasIn,"#37d67a",100,0);
+  mkFlow(extIn,"#ff8a80",100,0);
+})();
+
+var pkReq=mkPacket(172,20,GOLD_F,GOLD_T,10.2);
+var pkResp=mkPacket(172,20,GREEN_F,GREEN_T,10.2);
+
+/* ---------- 字幕（念稿，不上画面） ---------- */
+var SUBS=[
+  [0,150,"同学们好，这节课咱们聊聊 NAT 地址转换。"],
+  [150,290,"说白了就一件事：让全家的设备，共用一个公网 IP 上网。"],
+  [290,430,"先从一个最常见的家庭场景看起。"],
+  [430,560,"三台电脑，一人一个 192.168 开头的小地址。"],
+  [560,690,"这种地址只在屋里管用，出了门，没人认得它。"],
+  [690,810,"可运营商，只给了咱家一个公网 IP。"],
+  [810,930,"一个地址三台机器抢，直接发，发不出去。"],
+  [930,1040,"你看，这个包撞上墙了，原样给退回来。"],
+  [1040,1150,"那总得有人在中间搭把手吧。"],
+  [1150,1270,"这台路由器就干这个活，而且干两件事。"],
+  [1270,1390,"第一件：把包裹上的源地址，改掉。"],
+  [1390,1510,"源 IP，192.168.1.20，换成 203.0.113.7。"],
+  [1510,1640,"端口也跟着换：5001 变 10001。"],
+  [1640,1760,"另外两台，各拿 10002、10003。"],
+  [1760,1900,"看清楚，目的地址一个字没动。"],
+  [1900,2030,"第二件：把这次改动，记进一张表。"],
+  [2030,2140,"谁、哪个端口、换成了什么，一行一条。"],
+  [2140,2260,"三台机器三行，也就是三条连接。"],
+  [2260,2360,"有了这张表，回包才知道往哪儿送。"],
+  [2360,2450,"表要是没了，这条连接也就断了。"],
+  [2450,2580,"现在三个包并排上路，源地址一模一样。"],
+  [2580,2700,"服务器那边看过来，全是 203.0.113.7。"],
+  [2700,2820,"它靠什么分？靠端口：10001、10002、10003。"],
+  [2820,2940,"同一个大门牌，挂三个不同的门牌号。"],
+  [2940,3060,"一个公网 IP，就这么撑起三条连接。"],
+  [3060,3150,"服务器只认这串端口，可认不出你是谁。"],
+  [3150,3270,"百度回包，目的只有一个：203.0.113.7。"],
+  [3270,3380,"到了路由器，第一件事——翻表。"],
+  [3380,3500,"10001，命中第一行，是 PC-A 的。"],
+  [3500,3610,"改回 192.168.1.20:5001，从内网口送出去。"],
+  [3610,3730,"10002 给 PC-B，10003 给 PC-C。"],
+  [3730,3850,"这一步，就是按号入座。"],
+  [3850,3960,"换个角度看：同一个包，三处长得不一样。"],
+  [3960,4090,"在电脑网卡上，源是 192.168.1.20:5001。"],
+  [4090,4200,"出了 WAN 口，源变成 203.0.113.7:10001。"],
+  [4200,4310,"到了服务器，它只认这个公网源。"],
+  [4310,4400,"回来的包，目的又改回 192.168.1.20:5001。"],
+  [4400,4510,"每条表项都有寿命，几十秒到几分钟。"],
+  [4510,4620,"这段时间没新包，倒计时就走完了。"],
+  [4620,4730,"表项被删，这一行，从表里消失。"],
+  [4730,4840,"偏偏这时候，服务器才回包——翻表，找不着。"],
+  [4840,4950,"没有匹配的表项，包只能扔掉。"],
+  [4950,5000,"所以 NAT 的连接，是要保活的。"],
+  [5000,5130,"但 NAT 也能往里走——前提是，你开一扇门。"],
+  [5130,5260,"家里这台 NAS，私网 192.168.1.30，外面够不着。"],
+  [5260,5400,"办法：在路由器上做一条端口映射。"],
+  [5400,5520,"表里多一行：公网 8080，指向内网 80。"],
+  [5520,5650,"外网用户敲 8080，包先到路由器。"],
+  [5650,5780,"路由器把目的改成 192.168.1.30:80，送进去。"],
+  [5780,5900,"NAS 回包，再改回公网地址，原路返回。"],
+  [5900,6030,"所以 NAT 有两个方向，两个名字。"],
+  [6030,6160,"出去改源的，叫 SNAT。"],
+  [6160,6300,"进来改目的的，叫 DNAT，也就是端口映射。"],
+  [6300,6430,"没开映射，外面主动连进来——一律挡在门外。"],
+  [6430,6550,"这就是家里没法被直连、P2P 老连不上的原因。"],
+  [6550,6650,"等 IPv6 铺开，地址够用，NAT 也就慢慢退场。"],
+  [6650,6790,"六句话，收一下。"],
+  [6790,6920,"一个公网 IP，全家共享。"],
+  [6920,7050,"出去改源、记表；进来改目的、开门。"],
+  [7050,7180,"端口号区分不同电脑。"],
+  [7180,7310,"表项有寿命，超时即断。"],
+  [7310,7440,"IPv6 端到端直连，NAT 只是过渡。"],
+  [7440,7650,"好，原理讲完，下面三道随堂练习。"]
+];
+
+/* ---------- 渲染 ---------- */
+var lastSub=-1;
+
+var CAM_KEYS=[
+  [0,1,610,290],[1150,1,610,290],[1240,1.16,648,272],[1840,1.16,648,272],[1950,1,610,290],
+  [2450,1,610,290],[2540,1.14,850,286],[3070,1.14,850,286],[3160,1,610,290],
+  [5040,1,610,290],[5130,1.14,520,300],[5860,1.14,520,300],[5960,1,610,290],[7650,1,610,290]
+];
+var CAM_IDS=["gLan","pcA","pcB","pcC","lans","nasLink","gRouter","gPipe","gServer","gExt","gNas","barrier","aBanner","flowLayer","layerPkts","burstLayer"];
+function camAt(f){
+  for(var i=0;i<CAM_KEYS.length-1;i++){
+    var a=CAM_KEYS[i], b=CAM_KEYS[i+1];
+    if(f>=a[0]&&f<=b[0]){
+      var t=ease(clamp01((f-a[0])/Math.max(1,b[0]-a[0])));
+      return [a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t, a[3]+(b[3]-a[3])*t];
+    }
+  }
+  var l=CAM_KEYS[CAM_KEYS.length-1];
+  return [l[1],l[2],l[3]];
+}
+function pulseEl(id,cx,cy,s){
+  var el=$(id); if(!el) return;
+  if(Math.abs(s-1)<0.0015){ el.setAttribute("transform","translate(0,0)"); return; }
+  el.setAttribute("transform","translate("+(cx*(1-s)).toFixed(1)+","+(cy*(1-s)).toFixed(1)+") scale("+s.toFixed(3)+")");
+}
+function applyCam(f){
+  var ring=$("rtrRing");
+  if(ring) ring.setAttribute("transform","rotate("+(f*0.9).toFixed(1)+" 610 297)");
+}
+function panel(id,op,dy){
+  var el=$(id); if(!el) return;
+  el.setAttribute("opacity",clamp01(op).toFixed(3));
+  el.setAttribute("transform",dy?"translate(0,"+(dy).toFixed(1)+")":"translate(0,0)");
+}
+function drawBurst(f,t0,dur,cx,cy){
+  for(var bi=1;bi<=6;bi++){
+    var el=$("b"+bi);
+    if(f<t0||f>t0+dur){ el.setAttribute("opacity","0"); continue; }
+    var t=(f-t0)/dur;
+    var ang=(bi*60+12)*Math.PI/180;
+    var rr=9+30*t;
+    el.setAttribute("cx",(cx+Math.cos(ang)*rr).toFixed(1));
+    el.setAttribute("cy",(cy+Math.sin(ang)*rr).toFixed(1));
+    el.setAttribute("opacity",(0.9*(1-t)).toFixed(3));
+  }
+}
+
+function render(f){
+  /* 环境微动 */
+  $("bgGrid").setAttribute("transform","translate("+((f*0.25)%64).toFixed(2)+","+((f*0.18)%64).toFixed(2)+")");
+  $("scanBand").setAttribute("y",((f*1.35)%760-46).toFixed(1));
+  $("routerLed").setAttribute("r",(3.6+1.4*Math.sin(f/6)).toFixed(2));
+  applyCam(f);
+  for(var ri=0;ri<RAIN.length;ri++){
+    var rn=RAIN[ri];
+    rn.el.setAttribute("y",(((rn.y0+f*rn.v)%780)+780)%780-20);
+  }
+
+  /* 片头 */
+  var tOp = f<380 ? ease(clamp01(f/80)) : 1-ease(clamp01((f-380)/50));
+  if(f>430) tOp=0;
+  so("gTitle",tOp);
+  if(tOp>0.02){
+    var dp=(f%80)/80;
+    $("titleDot").setAttribute("cx",596+dp*96);
+    $("titleDot").setAttribute("opacity", (dp<0.15?dp/0.15:(dp>0.85?(1-dp)/0.15:1)).toFixed(3));
+  }
+
+  /* 段落指示 */
+  so("stepper",win(f,T_A,T_SUM+40,45));
+  var edges=[T_B,T_C,T_D,T_E,T_F,T_G,T_H,T_I,T_SUM];
+  var segIdx=0;
+  for(var e1=0;e1<edges.length;e1++){ if(f>=edges[e1]) segIdx=e1+1; }
+  for(var si=1;si<=10;si++){
+    var on=(si-1===segIdx);
+    $("sp"+si).setAttribute("r", on?"8":"6");
+    $("sp"+si).setAttribute("fill", on?"#ffd54f":"#2d3a70");
+  }
+
+  /* 过场光带 */
+  var bnds=[T_B,T_C,T_D,T_E,T_F,T_G,T_H,T_I,T_SUM], swOn=false, swX=0;
+  for(var bq=0;bq<bnds.length;bq++){
+    var dq=f-bnds[bq];
+    if(dq>=-16&&dq<=16){ swOn=true; swX=-520+((dq+16)/32)*1860; }
+  }
+  $("sweep").setAttribute("opacity",swOn?"0.9":"0");
+  $("sweep").setAttribute("transform","translate("+swX.toFixed(0)+",0) skewX(-16)");
+
+  /* 段落标签 */
+  function headUl(i,op){
+    var u=$("ul"+i); if(!u) return;
+    var half=34+112*ease(clamp01(op));
+    u.setAttribute("x1",(640-half).toFixed(1));
+    u.setAttribute("x2",(640+half).toFixed(1));
+    u.setAttribute("stroke-opacity",(0.85*clamp01(op)).toFixed(3));
+  }
+  so("hA",win(f,T_A,T_B-30,40)); headUl(1,win(f,T_A,T_B-30,40));
+  so("hB",win(f,T_B-12,T_C-26,40)); headUl(2,win(f,T_B-12,T_C-26,40));
+  so("hC",win(f,T_C-12,T_D-26,40)); headUl(3,win(f,T_C-12,T_D-26,40));
+  so("hD",win(f,T_D-12,T_E-26,40)); headUl(4,win(f,T_D-12,T_E-26,40));
+  so("hE",win(f,T_E-12,T_F-26,40)); headUl(5,win(f,T_E-12,T_F-26,40));
+  so("hF",win(f,T_F-12,T_G-26,40)); headUl(6,win(f,T_F-12,T_G-26,40));
+  so("hG",win(f,T_G-12,T_H-26,40)); headUl(7,win(f,T_G-12,T_H-26,40));
+  so("hH",win(f,T_H-12,T_I-26,40)); headUl(8,win(f,T_H-12,T_I-26,40));
+  so("hI",win(f,T_I-12,T_SUM-26,40)); headUl(9,win(f,T_I-12,T_SUM-26,40));
+
+  /* 链路光子：链路始终是"活"的 */
+  for(var fi=0;fi<flowEls.length;fi++){
+    var fe=flowEls[fi], fbase=0;
+    if(fi<3) fbase=win(f,T_A+150,1180,55);
+    else if(fi<6) fbase=win(f,LOOP_A-30,T_F+10,55);
+    else fbase=win(f,DNAT_A,5925,45);
+    var ftt=(((f+fe.phase)%fe.period)+fe.period)%fe.period/fe.period;
+    var fpp=fe.p.at(ftt);
+    fe.c.setAttribute("cx",fpp[0].toFixed(1));
+    fe.c.setAttribute("cy",fpp[1].toFixed(1));
+    fe.c.setAttribute("opacity",(fbase*(0.26+0.52*Math.sin(Math.PI*ftt))).toFixed(3));
+  }
+  so("rtrRing",win(f,T_B-40,5925,60)*0.5);
+
+  /* 拓扑 */
+  var netDim = (f>=QUAD_A&&f<QUAD_B) ? 0.22 : 1;
+  so("gLan",win(f,T_A+10,5925,60)*netDim);
+  so("pcA",win(f,T_A+20,4995,50)*netDim);
+  so("pcB",win(f,T_A+90,4995,50)*netDim);
+  so("pcC",win(f,T_A+160,4995,50)*netDim);
+  so("lans",win(f,T_A+180,5000,60)*netDim);
+  so("nasLink",win(f,DNAT_A,5925,45)*netDim);
+  so("gRouter",win(f,T_A+280,5925,60)*netDim);
+  so("gServer",win(f,T_A+370,4995,50)*netDim);
+  so("gPipe",win(f,T_A+410,5930,60)*netDim*(f<T_B-20?0.35:1));
+  so("gNas",win(f,DNAT_A,5925,45)*netDim);
+  so("gExt",win(f,DNAT_A+70,5925,45)*netDim);
+
+  /* ① 私有 IP 撞边界：飞过去 → 变红 → 被弹回 → 消失 */
+  so("barrier",win(f,900,T_B-40,22));
+  so("aBanner",win(f,930,T_B-40,22));
+  if(f>=840&&f<T_B-15){
+    if(f<1005){
+      var tB0=(f-840)/165;
+      var pb=blockPath.at(ease(clamp01(tB0)));
+      pkBlock.set(pb[0],pb[1]);
+      pkBlock.op(clamp01((f-840)/18)*(1-clamp01((f-985)/20)));
+      if(tB0>0.86){pkBlock.paint(RED_F,RED_T);}else{pkBlock.paint(BLUE_F,BLUE_T);}
+      pkBlock.label(PRIV[0]);
+    }else{
+      pkBlock.op(0);
+    }
+    var tb2=(f-1005)/110;
+    if(tb2>0&&tb2<1){
+      var pbb=bouncePath.at(ease(clamp01(tb2)));
+      pkBounce.set(pbb[0],pbb[1]);
+      pkBounce.op(clamp01(tb2/0.1)*(1-clamp01((tb2-0.72)/0.28)));
+      pkBounce.paint(RED_F,RED_T);
+      pkBounce.label("丢弃");
+    }else{pkBounce.op(0);}
+  }else{pkBlock.op(0);pkBounce.op(0);}
+
+  var ringOp=0, ringCol="#ffd54f";
+
+  /* ②-1：PC-A 的包飞进路由器 */
+  var pkA=pkUp[0];
+  if(f>=1180&&f<1276){
+    var tA=ease(clamp01((f-1180)/95));
+    var pA=lanEdge[0].at(tA);
+    pkA.set(pA[0],pA[1]);
+    pkA.op(clamp01((f-1180)/16)*(1-clamp01((f-1250)/26)));
+    pkA.paint(BLUE_F,BLUE_T);pkA.label("源 "+PRIV[0]);
+    ringOp=Math.max(ringOp, flashAt(f,1258,45));
+  }else if(f>=1478&&f<1665){
+    var uA=clamp01((f-1478)/150);
+    var qA=outPaths[0].at(0.06+0.9*ease(uA));
+    pkA.set(qA[0],qA[1]);
+    pkA.op(clamp01((f-1478)/12)*(1-clamp01((f-1630)/35)));
+    pkA.paint(GOLD_F,GOLD_T);pkA.label("源 "+PUB[0]);
+    ringOp=Math.max(ringOp, flashAt(f,1478,52));
+  }else{pkA.op(0);}
+
+  /* ②-2：包头特写 */
+  var dOp=win(f,1400,1780,40);
+  panel("gDetail",dOp,(1-ease(dOp))*26);
+  var dsp=clamp01((f-1400)/42);
+  $("dScan").setAttribute("y",(398+dsp*196).toFixed(1));
+  $("dScan").setAttribute("opacity",(dsp>0&&dsp<1?0.75*(1-dsp*0.55):0).toFixed(3));
+  if(dOp>0.02){
+    var s1=clamp01((f-1420)/30);
+    $("dStrike1").setAttribute("x2",(304+172*s1).toFixed(1));
+    $("dOld1").setAttribute("fill", s1>0.35?"#ff8f9c":"#4fc3f7");
+    var pe1=clamp01((f-1446)/34);
+    $("chipOld1").setAttribute("transform","translate("+(-22*pe1).toFixed(1)+","+(40*pe1*pe1).toFixed(1)+") rotate("+(-15*pe1).toFixed(1)+" 390 470)");
+    $("chipOld1").setAttribute("opacity",(1-pe1).toFixed(3));
+    var n1=clamp01((f-1450)/30);
+    so("dNew1",n1);
+    var ov1=1+0.16*Math.sin(clamp01((f-1480)/22)*Math.PI)*(f<1480?0:1);
+    $("dNew1").setAttribute("transform","translate("+((1-n1)*36).toFixed(1)+",0)");
+    $("dNew1Rect").setAttribute("stroke-width",(1.4+2.6*Math.max(0,1-Math.abs(f-1478)/14)).toFixed(2));
+    so("dTag1",clamp01((f-1478)/25));
+
+    var s2=clamp01((f-1560)/30);
+    $("dStrike2").setAttribute("x2",(364+26*s2).toFixed(1));
+    $("dOld2").setAttribute("fill", s2>0.35?"#ff8f9c":"#4fc3f7");
+    var pe2=clamp01((f-1584)/34);
+    $("chipOld2").setAttribute("transform","translate("+(-22*pe2).toFixed(1)+","+(40*pe2*pe2).toFixed(1)+") rotate("+(-15*pe2).toFixed(1)+" 390 518)");
+    $("chipOld2").setAttribute("opacity",(1-pe2).toFixed(3));
+    var n2=clamp01((f-1588)/30);
+    so("dNew2",n2);
+    $("dNew2").setAttribute("transform","translate("+((1-n2)*36).toFixed(1)+",0)");
+    $("dNew2Rect").setAttribute("stroke-width",(1.4+2.6*Math.max(0,1-Math.abs(f-1616)/14)).toFixed(2));
+    so("dTag2",clamp01((f-1613)/25));
+
+    so("dKeep",clamp01((f-1738)/30));
+    so("dTag3",clamp01((f-1766)/25));
+  }
+
+  /* ③ B、C 两台也各改写一次，同时写进表 */
+  for(var i=0;i<2;i++){
+    var st=UP_START[i], pkt=pkUp[i+1];
+    var ta2=(f-st)/95, tb2b=(f-st-120)/125;
+    if(f>=st-8&&f<st+258){
+      var posB,opB;
+      if(tb2b<=0){
+        var a=ease(clamp01(ta2));
+        posB=lanEdge[i+1].at(a);
+        opB=clamp01((f-st)/16)*(1-clamp01((a-0.7)/0.3));
+        pkt.paint(BLUE_F,BLUE_T);pkt.label(PRIV[i+1]);
+      }else{
+        var b=ease(clamp01(tb2b));
+        posB=outPaths[i+1].at(b);
+        opB=clamp01(b*8)*(1-clamp01((tb2b-0.88)/0.12));
+        pkt.paint(GOLD_F,GOLD_T);pkt.label(PUB[i+1]);
+      }
+      pkt.set(posB[0],posB[1]);pkt.op(opB);
+      ringOp=Math.max(ringOp, flashAt(f,st+96,45));
+    }else{
+      pkt.op(0);
+    }
+  }
+
+  /* ④ 公网通道里的三条连接 */
+  pkLoop.forEach(function(p){p.op(0);});
+  var srvOp=0;
+  if(f>=LOOP_A&&f<LOOP_B+120){
+    for(var j=0;j<3;j++){
+      var tt=(((f-LOOP_A+j*40)%130)+130)%130/130;
+      var pl=outPaths[j].at(tt);
+      pkLoop[j].set(pl[0],pl[1]);
+      pkLoop[j].op(clamp01((tt-0.11)/0.15)*clamp01((1-tt)/0.18)*0.95);
+      pkLoop[j].paint(GOLD_F,GOLD_T);
+      pkLoop[j].label(PUB[j]);
+      if(tt>0.86) srvOp=Math.max(srvOp,(tt-0.86)/0.14);
+    }
+  }
+  $("srvPulse").setAttribute("opacity",(srvOp*0.75).toFixed(3));
+  $("srvPulse").setAttribute("r",(14+srvOp*16).toFixed(1));
+  if($("sl1")){
+    $("sl1").setAttribute("opacity",(0.45+0.55*Math.abs(Math.sin(f/11))).toFixed(3));
+    $("sl2").setAttribute("opacity",(0.45+0.55*Math.abs(Math.sin(f/11+1.2))).toFixed(3));
+    $("sl3").setAttribute("opacity",(0.45+0.55*Math.abs(Math.sin(f/11+2.4))).toFixed(3));
+  }
+  so("cChip",win(f,2600,LOOP_B+60,40));
+  so("cLabel",win(f,2700,LOOP_B+60,40));
+
+  /* ⑤ 回包分发 */
+  so("dChip",win(f,T_E+40,T_F,40));
+  var FLIP=[3375,3608,3695];
+  for(var k=0;k<3;k++){
+    var sS=BACK_SRV[k], sL=BACK_LAN[k], fk=FLIP[k];
+    var L1=[270,297,324][k], L2=[264,297,330][k];
+    if(f>=sS&&f<sS+120){
+      var ba=clamp01((f-sS)/120);
+      var bp=backPipe[k].at(ease(ba));
+      var bl=ease(clamp01((ba-0.62)/0.38));
+      pkBack[k].set(bp[0]+34*bl,bp[1]+(L1-bp[1])*bl);
+      pkBack[k].op(clamp01((f-sS)/12));
+      pkBack[k].paint(GOLD_F,GOLD_T);pkBack[k].label(PUB[k]);
+    }else if(f>=sS+120&&f<sL){
+      var mv=ease(clamp01((f-(sL-66))/66));
+      pkBack[k].set(734+(452-734)*mv, L1+(L2-L1)*mv);
+      pkBack[k].op(1);
+      if(f<fk){ pkBack[k].paint(GOLD_F,GOLD_T); pkBack[k].label(PUB[k]); }
+      else { pkBack[k].paint(GREEN_F,GREEN_T); pkBack[k].label(PRIV[k]); }
+      var fl2=flashAt(f,fk,46);
+      if(fl2>ringOp){ringOp=fl2;ringCol="#37d67a";}
+    }else if(f>=sL&&f<sL+112){
+      var bb=clamp01((f-sL)/112);
+      var bp2=backLan[k].at(ease(bb));
+      pkBack[k].set(bp2[0],bp2[1]);
+      pkBack[k].op(clamp01(bb*10)*(1-clamp01((bb-0.74)/0.26)));
+      pkBack[k].paint(GREEN_F,GREEN_T);pkBack[k].label(PRIV[k]);
+      var fg=flashAt(f,sL,42);
+      if(fg>ringOp){ringOp=fg;ringCol="#37d67a";}
+    }else{
+      pkBack[k].op(0);
+    }
+    var rv=flashAt(f,sL+112,55)*win(f,T_A,4995,40);
+    $("rcv"+["A","B","C"][k]).setAttribute("opacity",rv.toFixed(3));
+    $("rcv"+["A","B","C"][k]).setAttribute("r", (10+rv*12).toFixed(1));
+    pulseEl(["pcA","pcB","pcC"][k],180,[210,294,378][k],1+0.05*rv);
+  }
+
+  /* 撞击 / 丢弃粒子 */
+  if(f>=985&&f<1050) drawBurst(f,985,62,866,297);
+  else if(f>=LATE_END&&f<LATE_END+56) drawBurst(f,LATE_END,56,770,297);
+  else drawBurst(-1,0,1,0,0);
+
+  pulseEl("gRouter",610,297,1+0.05*ringOp);
+  pulseEl("gServer",1125,297,1+0.045*srvOp);
+
+  var halo=$("rtrHalo");
+  halo.setAttribute("opacity",(ringOp*0.85).toFixed(3));
+  halo.setAttribute("stroke",ringCol);
+
+  /* NAT 表 */
+  var tblOp=Math.max(win(f,T_C-40,QUAD_A-12,50),win(f,4418,5008,40));
+  panel("gTable",tblOp,(1-ease(tblOp))*26);
+  var tst=(f>=1855&&f<5000)?Math.max(1855,f>=4400?4410:-99):-99;
+  var tsp=(f-tst)/46;
+  if(tsp>0&&tsp<1){
+    $("tScan").setAttribute("y",(398+tsp*192).toFixed(1));
+    $("tScan").setAttribute("opacity",(0.7*(1-tsp*0.5)).toFixed(3));
+  }else{ $("tScan").setAttribute("opacity","0"); }
+  var ROWS=["row1","row2","row3"];
+  for(var m=0;m<3;m++){
+    var ro=clamp01((f-ROW_T[m])/55);
+    if(m===2&&f>=4710) ro*=1-clamp01((f-4710)/45);
+    so(ROWS[m],ro);
+    $(ROWS[m]).setAttribute("transform","translate(0,"+((1-ease(ro))*12).toFixed(1)+")");
+    var fu=m===0?flashAt(f,1450,80):flashAt(f,UP_START[m-1]+100,70);
+    var fb=flashAt(f,BACK_LAN[m]+92,72);
+    var hit=[win(f,3375,3515,28),win(f,3608,3690,20),win(f,3695,3770,20)][m];
+    var hf=Math.max(fu,fb,hit)*0.9;
+    var hl=$("hl"+String(m+1));
+    hl.setAttribute("opacity",hf.toFixed(3));
+    hl.setAttribute("stroke", fb>fu?"#37d67a":"#ffd54f");
+    hl.setAttribute("fill", fb>fu?"rgba(55,214,122,0.10)":"rgba(255,213,79,0.08)");
+  }
+  var scanOn=(f>=3375&&f<3775);
+  for(var d=0;d<3;d++){
+    var ar=$("ar"+(d+1));
+    ar.setAttribute("fill", scanOn?(0.55+0.45*Math.sin((f/9)-d*1.2))>0.75?"#ffd54f":"#7f8fc4":"#7f8fc4");
+  }
+
+  /* ⑦ 表项寿命 + 删除 + 迟到的回包 */
+  so("eNote",win(f,T_G+10,5005,40));
+  var colWin=win(f,4425,4700,40);
+  var ph=Math.sin(f/17);
+  so("colA",colWin*(0.55+0.45*ph)*0.35);
+  so("colB",colWin*(0.55-0.45*ph)*0.35);
+  var life=(f>=LIFE_A&&f<LIFE_B)?1-clamp01((f-LIFE_A)/(LIFE_B-LIFE_A)):0;
+  var lifeOp=(f>=LIFE_A&&f<LIFE_B)?1:0;
+  so("lifeBg",lifeOp);
+  so("lifeBar",lifeOp);
+  $("lifeBar").setAttribute("width",(104*life).toFixed(1));
+  $("lifeBar").setAttribute("fill", life>0.5?"#37d67a":(life>0.22?"#ffb85c":"#ff5b6e"));
+  var st3=$("st3");
+  if(f>=4710){ st3.textContent="已删除"; st3.setAttribute("fill","#ff5b6e"); }
+  else if(f>=LIFE_A+120){ st3.textContent="即将超时"; st3.setAttribute("fill","#ffb85c"); }
+  else { st3.textContent="已建立"; st3.setAttribute("fill","#37d67a"); }
+
+  so("gChip",win(f,4830,4995,24));
+  if(f>=LATE_A&&f<LATE_END+70){
+    var la=(f-LATE_A)/130;
+    var lp=latePath.at(ease(clamp01(la)));
+    pkLate.set(lp[0],lp[1]);
+    if(la<1){
+      pkLate.op(clamp01(la*8));
+      pkLate.paint(f>=4830?RED_F:GREEN_F, f>=4830?RED_T:GREEN_T);
+      pkLate.label("回包 10003");
+    }else{
+      pkLate.set(770,297);
+      pkLate.op(1-clamp01((f-LATE_END)/24));
+      pkLate.paint(RED_F,RED_T);pkLate.label("");
+    }
+  }else{pkLate.op(0);}
+  var dropOp=win(f,LATE_END-6,LATE_END+70,14);
+  so("gDropX",dropOp);
+  $("dropRing").setAttribute("r",(20+6*Math.sin((f-LATE_END)/9)).toFixed(1));
+
+  /* ⑥ 抓包对比 */
+  var qOp=win(f,QUAD_A,QUAD_B,45);
+  panel("gQuad",qOp,(1-ease(qOp))*20);
+  if(qOp>0.02){
+    var q1=Math.max(flashAt(f,3955,50),flashAt(f,3970,50));
+    var q2=Math.max(flashAt(f,4085,55),flashAt(f,4105,55));
+    var q3=flashAt(f,4180,55);
+    so("qh1a",Math.max(0,q1)*0.9); so("qh1b",Math.max(0,q1-0.05)*0.9);
+    so("qh2a",Math.max(0,q2)*0.95); so("qh2b",Math.max(0,q2-0.05)*0.95);
+    so("qh3a",Math.max(0,q3)*0.85);
+    so("qa1",win(f,4065,4185,25));
+    so("qa2",win(f,4180,4290,25));
+    so("qNote",clamp01((f-4210)/40));
+    so("qBack",clamp01((f-4280)/40));
+  }else{
+    so("qh1a",0);so("qh1b",0);so("qh2a",0);so("qh2b",0);so("qh3a",0);
+  }
+
+  /* ⑧ 端口映射 DNAT */
+  var mapOp=win(f,MAP_A,5915,45);
+  panel("gMap",mapOp,(1-ease(mapOp))*26);
+  if(mapOp>0.02){
+    so("mrow1",clamp01((f-MAP_A-45)/45));
+    var mh=Math.max(flashAt(f,REQ_A,60),flashAt(f,RESP_A+40,60));
+    $("mhl1").setAttribute("opacity",(mh*0.9).toFixed(3));
+  }
+  /* 请求包：外网 → 路由器（目的 8080） */
+  var reqOn=false;
+  if(f>=REQ_A&&f<REQ_A+95){
+    var rq=ease(clamp01((f-REQ_A)/95));
+    var rqp=extIn.at(rq);
+    pkReq.set(rqp[0],rqp[1]);
+    pkReq.op(clamp01((f-REQ_A)/16)*(1-clamp01((rq-0.86)/0.14)));
+    pkReq.paint(GOLD_F,GOLD_T);pkReq.label("目的 203.0.113.7:8080");
+    reqOn=true;
+  }
+  /* 改写后送进内网 */
+  if(f>=NAS_A&&f<NAS_A+95){
+    var na=ease(clamp01((f-NAS_A)/95));
+    var nap=nasIn.at(na);
+    pkReq.set(nap[0],nap[1]);
+    pkReq.op(clamp01((f-NAS_A)/14)*(1-clamp01((na-0.86)/0.14)));
+    pkReq.paint(GREEN_F,GREEN_T);pkReq.label("192.168.1.30:80");
+    reqOn=true;
+    ringOp=Math.max(ringOp, flashAt(f,NAS_A+6,40));
+  }
+  if(!reqOn) pkReq.op(0);
+  $("rcvNas").setAttribute("opacity",(flashAt(f,NAS_A+88,55)*win(f,DNAT_A,5925,40)).toFixed(3));
+  $("rcvNas").setAttribute("r",(10+flashAt(f,NAS_A+88,55)*12).toFixed(1));
+  /* 回包：NAS → 路由器改回 → 外网 */
+  if(f>=RESP_A&&f<5925){
+    var rp=ease(clamp01((f-RESP_A)/105));
+    var rpp=nasOut.at(Math.min(rp,1));
+    pkResp.set(rpp[0],rpp[1]);
+    var opv=rp<0.62?clamp01(rp*10):clamp01((1-(rp-0.62)/0.38)*1);
+    pkResp.op(opv);
+    pkResp.paint(GREEN_F,GREEN_T);pkResp.label(rp<0.62?"192.168.1.30:80 回包":"源改回 203.0.113.7:8080");
+    ringOp=Math.max(ringOp, flashAt(f,RESP_A+66,40));
+    if(rp>=0.62){
+      var r2=ease(clamp01((rp-0.62)/0.38));
+      var rpp2=respOut.at(r2);
+      pkResp.set(rpp2[0],rpp2[1]);
+      pkResp.op(clamp01(r2*6)*(1-clamp01((r2-0.85)/0.15)));
+    }
+  }else{pkResp.op(0);}
+
+  /* ⑨ SNAT / DNAT 对照 */
+  var twoOp=win(f,T_I,T_SUM-20,45);
+  so("gTwo",twoOp);
+  if(twoOp>0.02){
+    var o1=clamp01((f-6030)/40), o2=clamp01((f-6160)/40);
+    so("two1",o1); so("two2",o2);
+    $("two1").setAttribute("transform","translate(0,"+((1-o1)*12).toFixed(1)+")");
+    $("two2").setAttribute("transform","translate(0,"+((1-o2)*12).toFixed(1)+")");
+    var cx=win(f,6310,6480,30);
+    so("twoCross",cx);
+    var cw=clamp01((f-6310)/34);
+    so("crossWave",cw<1?(1-cw)*0.85:0);
+    $("crossWave").setAttribute("r",(12+cw*40).toFixed(1));
+    $("mapBox").setAttribute("opacity",cx>0?(0.45-cx*0.2).toFixed(3):"1");
+    $("mapBoxText").setAttribute("opacity",cx>0?"0.55":"1");
+    so("twoFlow",clamp01((f-6160)/40));
+    var tfa=(((f-6160)%54)+54)%54/54;
+    $("tf1").setAttribute("cx",(350+tfa*22).toFixed(1));
+    $("tf2").setAttribute("cx",(1005-tfa*22).toFixed(1));
+    so("twoDoor",clamp01((f-6350)/40));
+    so("twoV6",clamp01((f-6560)/40));
+  }
+
+  /* 小结 */
+  var sumOp=win(f,T_SUM,9999,60);
+  panel("gSum",sumOp,(1-ease(sumOp))*24);
+  if(sumOp>0.02){
+    for(var q=0;q<6;q++){
+      var popped=ease(clamp01((f-T_SUM-10-q*55)/55));
+      var el=$("sum"+(q+1));
+      el.setAttribute("opacity",popped.toFixed(3));
+      el.setAttribute("transform","translate("+((1-popped)*24).toFixed(1)+",0)");
+    }
+    so("sumTail",clamp01((f-7420)/50));
+    so("sumNext",clamp01((f-7500)/50));
+  }
+
+  /* 字幕 */
+  var idx=-1,txt="";
+  for(var s2=0;s2<SUBS.length;s2++){
+    if(f>=SUBS[s2][0]&&f<SUBS[s2][1]){idx=s2;txt=SUBS[s2][2];break;}
+  }
+  var subEl=$("subText");
+  if(idx!==lastSub){subEl.textContent=txt;lastSub=idx;}
+  var sIdx=(idx>=0)?SUBS[idx][0]:0;
+  subEl.setAttribute("opacity",(0.55+0.45*clamp01((f-sIdx)/10)).toFixed(3));
+
+  /* 进度 */
+  $("progressFill").style.width=(f/TOTAL*100)+"%";
+  $("timeLabel").textContent=fmt(f/FPS)+" / "+fmt(TOTAL/FPS);
+}
+
+function fmt(s){var m=Math.floor(s/60),ss=Math.floor(s%60);return (m<10?"0":"")+m+":"+(ss<10?"0":"")+ss;}
+
+/* ---------- 播放控制 ---------- */
+var playing=false,startTime=0,pausedFrames=0,frame=0;
+var btn=$("playBtn");
+function play(){startTime=performance.now()-pausedFrames*1000/FPS;playing=true;btn.textContent="⏸";}
+function pause(){pausedFrames=frame;playing=false;btn.textContent="▶";}
+btn.onclick=function(){return playing?pause():play();};
+$("progress").addEventListener("click",function(ev){
+  var r=ev.target.getBoundingClientRect();
+  var ratio=clamp01((ev.clientX-r.left)/r.width);
+  frame=Math.round(ratio*TOTAL);pausedFrames=frame;
+  if(playing)startTime=performance.now()-frame*1000/FPS;
+});
+document.addEventListener("keydown",function(e){
+  if(e.code==="Space"){e.preventDefault();if(playing){pause();}else{play();}}
+});
+function loop(){
+  if(playing){
+    frame=Math.floor((performance.now()-startTime)/1000*FPS);
+    if(frame>=TOTAL){frame=TOTAL;pause();}
+  }
+  render(frame);
+  requestAnimationFrame(loop);
+}
+render(0);loop();
+window.__natSeek=function(fr){frame=fr;pausedFrames=fr;render(fr);};
+})();
+</script>
+</body>
+</html>
