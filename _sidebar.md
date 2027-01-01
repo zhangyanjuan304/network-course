@@ -2,17 +2,17 @@
 
 - **第一部分·设备与二层交换**
   - [网络设备与命令行基础](device-cli.md)
-  - [ARP 协议](arp.md)
   - [VLAN 基础与单交换机划分](vlan-basic.md)
   - [Trunk 链路与跨交换机 VLAN](vlan-trunk.md)
   - [VLAN 间通信](vlan-interroute.md)
   - [STP 生成树协议](stp.md)
   - [链路聚合 Eth-Trunk](eth-trunk.md)
   - [端口安全（MAC 绑定）](port-security.md)
+  - [ARP 协议](arp.md)
 
-- **第二部分·路由与地址服务**
-  - [静态路由与默认路由](static-route.md)
+- **第二部分·地址与路由**
   - [DHCP 协议](dhcp.md)
+  - [静态路由与默认路由](static-route.md)
   - [OSPF 路由协议](ospf.md)
   - [IS-IS 路由协议](isis.md)
   - [BGP 边界网关协议](bgp.md)
